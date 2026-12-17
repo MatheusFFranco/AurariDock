@@ -37,7 +37,7 @@ function ConvertTo-AppBinary([byte[]]$Bytes) {
 $rawBytes = [System.IO.File]::ReadAllBytes($src)
 $appBytes = ConvertTo-AppBinary $rawBytes
 
-# 1. Update local running folder (D:\Projetos\aurari-dock\app\aurari-dock.exe)
+# 1. Update local running folder (.\app\aurari-dock.exe)
 $appDir = Join-Path $root 'app'
 $appExe = Join-Path $appDir 'aurari-dock.exe'
 New-Item -ItemType Directory -Force -Path $appDir | Out-Null

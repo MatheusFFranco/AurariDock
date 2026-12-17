@@ -34,6 +34,7 @@ Aurari Dock only connects to the internet for features you explicitly enable:
 | **Google Calendar API** (`oauth2.googleapis.com`, `www.googleapis.com/calendar/v3`) | Only after you authorize via Google OAuth 2.0 | Standard OAuth 2.0 PKCE token exchange and requests to read, create, or delete events on your primary Google Calendar |
 | **Gmail IMAP** (`imap.gmail.com:993`) | Only if you configure an App Password | Read-only `STATUS INBOX (UNSEEN)` check for unread badge count |
 | **Open-Meteo** (`open-meteo.com`) | When Weather widgets are used | The city name or coordinates you configured |
+| **ExchangeRate-API** (`open.er-api.com`) | Only when currency conversion is used | Anonymous request for public exchange rates |
 | **LRCLIB** (`lrclib.net`) | Only when "Synced lyrics" is enabled (off by default) | Current song title and artist |
 | **Web search** | Only when you choose "Search the web" | The search query you typed, opened in your default browser |
 
