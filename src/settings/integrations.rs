@@ -114,7 +114,13 @@ pub fn draw_google_oauth(p: &mut Painter, ptr: &Pointer, r: RectF, note: Option<
         hits.push((console, IntHit::GoogleOpenConsole));
     }
 
-    let hint = note.unwrap_or_else(|| tr("Download the Desktop OAuth .json from Google Cloud and click Import JSON & connect."));
+    let hint = note.unwrap_or_else(|| {
+        if connected || has_client {
+            tr("OAuth 2.0 + PKCE (read & write events, DPAPI encrypted, no CASA audit).")
+        } else {
+            tr("Download the Desktop OAuth .json from Google Cloud and click Import JSON & connect.")
+        }
+    });
     let st_h = TextStyle { size: 11.5, color: faint(0x88), ellipsis: true, ..TextStyle::default() };
     p.text(hint, RectF { x: x0, y: r.y + 128.0, w, h: 18.0 }, &st_h);
 }
