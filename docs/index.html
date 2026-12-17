@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aurari Dock — Smart Dock &amp; Dynamic Island for Windows 11</title>
+  <meta name="description" content="Aurari Dock is a lightweight, open-source native Smart Dock and Dynamic Island for Windows 11 written in Rust." />
+  <link rel="icon" type="image/svg+xml" href="logo-mark.svg" />
+  <!-- GOOGLE_SITE_VERIFICATION -->
+  <style>
+    :root {
+      --bg: #0e1017;
+      --surface: #151824;
+      --border: rgba(247, 231, 206, 0.14);
+      --text: #f7e7ce;
+      --muted: rgba(232, 213, 188, 0.74);
+      --accent: #d9b9ae;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at 50% -10%, rgba(217, 185, 174, 0.16), transparent 55%), var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    .wrap { max-width: 880px; margin: 0 auto; padding: 48px 24px 64px; }
+    header { text-align: center; margin-bottom: 44px; }
+    .logo { width: 260px; max-width: 80%; height: auto; margin-bottom: 18px; }
+    h1 { font-size: 2.1rem; margin: 0 0 12px; letter-spacing: -0.02em; }
+    .lead { color: var(--muted); font-size: 1.08rem; max-width: 640px; margin: 0 auto 28px; }
+    .cta { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+    .btn {
+      display: inline-block;
+      padding: 12px 22px;
+      border-radius: 12px;
+      text-decoration: none;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+    .btn-primary { background: var(--accent); color: #12141c; border-color: var(--accent); }
+    .btn-secondary { background: var(--surface); color: var(--text); }
+    .btn:hover { transform: translateY(-1px); border-color: var(--accent); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin: 32px 0; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px 22px;
+    }
+    .card h2 { font-size: 1.08rem; margin: 0 0 8px; color: var(--accent); }
+    .card p { margin: 0; color: var(--muted); font-size: 0.95rem; }
+    .section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px 26px;
+      margin-top: 24px;
+    }
+    .section h2 { margin-top: 0; font-size: 1.25rem; color: var(--accent); }
+    .section p, .section li { color: var(--muted); font-size: 0.96rem; }
+    a { color: var(--accent); }
+    footer {
+      margin-top: 48px;
+      padding-top: 22px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+    footer nav { display: flex; gap: 18px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <img class="logo" src="logo-full.svg" alt="Aurari Dock" />
+      <h1>Aurari Dock</h1>
+      <p class="lead">
+        A lightweight, open-source native <strong>Smart Dock</strong> (62 built-in widgets) and
+        <strong>Dynamic Island</strong> for Windows 11, written in Rust with Direct2D and Windows.UI.Composition.
+      </p>
+      <div class="cta">
+        <a class="btn btn-primary" href="https://github.com/MatheusFFranco/AurariDock/releases/latest/download/AurariDock-Setup.exe">Download for Windows 11</a>
+        <a class="btn btn-secondary" href="https://github.com/MatheusFFranco/AurariDock">View Source on GitHub</a>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Smart Dock (62 Widgets)</h2>
+        <p>Hardware-accelerated glass dock with CPU/GPU/RAM telemetry, audio &amp; media controls, weather, clocks, timers, Pomodoro, notes, and a visual widget gallery.</p>
+      </div>
+      <div class="card">
+        <h2>Dynamic Island</h2>
+        <p>Top-edge pill expanding into Music, Search, Calendar &amp; Reminders, Clipboard History, File Shelf, Screenshots, Task Manager, Notifications, and Quick Controls.</p>
+      </div>
+      <div class="card">
+        <h2>Local-First &amp; Private</h2>
+        <p>Single ~3 MB native executable with no Electron, no telemetry, no developer backend servers, and Windows DPAPI encryption for local credentials.</p>
+      </div>
+    </div>
+
+    <section class="section">
+      <h2>Google Calendar Integration</h2>
+      <p>
+        Aurari Dock includes an optional, user-initiated <strong>Google Calendar</strong> integration using OAuth 2.0 + PKCE.
+        When you choose to sign in with Google inside <strong>Settings &rarr; Calendar</strong>, Aurari Dock requests the
+        <code>https://www.googleapis.com/auth/calendar.events</code> scope solely to:
+      </p>
+      <ul>
+        <li>Display your upcoming primary Google Calendar events inside the Dynamic Island and Smart Dock widgets;</li>
+        <li>Allow you to create or delete calendar events directly from your Windows desktop and sync them with your phone.</li>
+      </ul>
+      <p>
+        All communication happens directly between your Windows PC and Google's servers. Aurari Dock operates no external
+        servers and never sells, shares, or transfers Google user data. See our <a href="privacy.html">Privacy Policy</a>
+        for full details.
+      </p>
+    </section>
+
+    <footer>
+      <span>&copy; 2026 Aurari Dock &middot; Open Source (MIT License)</span>
+      <nav>
+        <a href="privacy.html">Privacy Policy</a>
+        <a href="terms.html">Terms of Service</a>
+        <a href="https://github.com/MatheusFFranco/AurariDock">GitHub</a>
+      </nav>
+    </footer>
+  </div>
+</body>
+</html>
