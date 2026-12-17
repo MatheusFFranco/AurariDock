@@ -1,0 +1,23 @@
+name: Feature request
+description: Suggest a new widget, improvement, or change for Aurari Dock.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to see?
+      description: Describe the feature and where it fits (Smart Dock, Dynamic Island, Settings...).
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why would this help?
+      description: What workflow does it improve?
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Sketches or references
+      description: Optional mockups or examples.

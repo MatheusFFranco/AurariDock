@@ -1,0 +1,18 @@
+/target
+/app
+/dist
+/.tmp
+/.superpowers
+__pycache__/
+*.log
+
+# Private keys, certificates & OAuth secrets — NEVER commit
+*.pfx
+*.pem
+*.key
+*client_secret*.json
+google_oauth_client.json
+google_calendar.json
+gmail_imap.json
+AurariDock-Keys/
+PixelPerch-Keys/

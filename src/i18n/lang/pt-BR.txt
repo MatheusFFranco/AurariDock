@@ -1,0 +1,919 @@
+# Aurari Dock translations: Português (Brasil) (pt-BR)
+#
+# One entry per line: the English text, exactly as in keys.txt, then ONE TAB, then the translation.
+# Keep every {} : a number or a name goes there. You may move it within the sentence,
+# or write {0}, {1}... to put the values in another order.
+# Lines starting with # are comments. Text with no line here shows in English.
+# Don't translate Aurari Dock, Windows, or names of other products.
++{} more	+{} mais
+1 event	1 evento
+25/5/15 focus timer with popover controls and island alerts	Timer Pomodoro 25/5/15 com controles no popover e alertas na ilha
+7 days	7 dias
+A note before events	Um aviso antes dos eventos
+A thin strip at the end of the dock	Uma faixa fina no fim do dock
+AC power	Na tomada
+About & licenses	Sobre e licenças
+About this PC	Sobre este PC
+Accent colour	Cor de destaque
+Accessibility	Acessibilidade
+Activation	Ativação
+Active profile	Perfil ativo
+Active session	Sessão ativa
+Add a task, e.g. Pay rent friday	Adicione uma tarefa, ex.: Pagar o aluguel 18:00
+Add a time, like 6pm or tomorrow	Adicione um horário, como 18:00
+Add reminder	Novo lembrete
+Airplane mode	Modo avião
+All	Tudo
+All apps	Todos os aplicativos
+All day	Dia inteiro
+All-day event on selected date	Evento de dia inteiro na data selecionada
+Allow it in Windows Settings › Privacy & security › Notifications	Permita em Configurações do Windows › Privacidade e segurança › Notificações
+Alt+Space	Alt+Espaço
+Always	Sempre
+Analog minimal	Analógico minimalista
+Animation speed	Velocidade da animação
+App	Aplicativo
+App Passwords	Senhas de app
+Appearance	Aparência
+Apps & files	Apps e arquivos
+Apps listed in the Task Manager tab	Aplicativos listados na guia Gerenciador de Tarefas
+Apps not kept	Apps excluídos do histórico
+Apps on each screen	Aplicativos em cada tela
+Apps show up here once they play something.	Os apps aparecem aqui quando tocam algo.
+Apps, Windows settings and your files, by name	Aplicativos, configurações do Windows e seus arquivos, por nome
+Apr	Abr
+Area	Área
+Audio output	Saída de áudio
+Audio switcher	Seletor de áudio
+Aug	Ago
+Aurari Dock Settings	Configurações do Aurari Dock
+Aurari Dock Setup	Instalação do Aurari Dock
+Aurari Dock is removed	O Aurari Dock foi removido
+Aurari Dock is running	O Aurari Dock está em execução
+Aurari Dock is still in use: {}	O Aurari Dock ainda está em uso: {}
+Aurari Dock is still running and couldn't be closed: {}	O Aurari Dock ainda está em execução e não pôde ser fechado: {}
+Aurari Dock isn't in that folder any more	O Aurari Dock não está mais nessa pasta
+Aurari Dock needs Windows 11.	O Aurari Dock requer o Windows 11.
+Aurari Dock's controls on the island, or Windows' quick settings	Os controles do Aurari Dock na ilha ou as configurações rápidas do Windows
+Aurari Dock's own dock	O dock do próprio Aurari Dock
+Auto	Automático
+Auto-hide	Ocultar automaticamente
+Auto-switch profiles	Alternar perfis automaticamente
+Automatic	Automático
+Background	Tela de fundo
+Battery	Bateria
+Battery core	Bateria núcleo
+Battery dots	Bateria pontos
+Battery gauge	Bateria medidor
+Battery opens	A bateria abre
+Battery percentage and charging status pill	Pílula com porcentagem e status de carregamento da bateria
+Battery ring	Bateria anel
+Behaviour	Comportamento
+Black	Preto
+Bluetooth	Bluetooth
+Bluetooth and devices	Bluetooth e dispositivos
+Bluetooth devices	Dispositivos Bluetooth
+Bluetooth devices disconnecting	Dispositivos Bluetooth desconectando
+Bluetooth is off	O Bluetooth está desativado
+Bottom	Inferior
+Break finished — ready to focus	Pausa concluída — pronto para focar
+Brightness	Brilho
+Brightness can't be changed on this screen	Não é possível mudar o brilho desta tela
+Built-in screen	Tela integrada
+Busy	Ocupado
+CPU	CPU
+CPU usage	Uso da CPU
+Calendar	Calendário
+Calendar tear-off badge showing today's day number	Folha de calendário mostrando o dia de hoje
+Calm	Calma
+Camera	Câmera
+Can't be read	Não pode ser lido
+Cancel	Cancelar
+Caps Lock	Caps Lock
+Capture a region or full screen from the dock	Capture uma área ou a tela inteira direto do dock
+Cast	Transmitir
+Change	Alterar
+Charging	Carregando
+Check for updates	Verificar atualizações
+Checking Gmail inbox…	Verificando caixa de entrada do Gmail…
+Checking the link…	Verificando o link…
+Choose files	Escolher arquivos
+Circular battery ring indicator	Indicador circular de bateria
+Clear	Limpar
+Clear all	Limpar tudo
+Clear all?	Limpar tudo?
+Clear sky	Céu limpo
+Clear unpinned?	Limpar não fixados?
+Click any visual widget card to add or remove it from the Smart Dock	Clique em qualquer card visual para adicionar ou remover da Smart Dock
+Clicking an item also pastes it where you were typing	Clicar em um item também o cola onde você estava digitando
+Client JSON updated (DPAPI).	JSON do cliente atualizado (DPAPI).
+Client credentials saved (DPAPI).	Credenciais do cliente salvas (DPAPI).
+Clipboard	Área de transferência
+Clipboard history	Histórico da área de transferência
+Clipboard history, screenshots and wallpapers	Histórico da área de transferência, capturas de tela e papéis de parede
+Clipboard settings	Configurações da área de transferência
+Clock	Relógio
+Clock & weather	Relógio e clima
+Clock on the dock	Relógio no dock
+Clock while music plays	Relógio enquanto toca música
+Clocks	Relógios
+Close	Fechar
+Close after leaving	Fechar ao sair
+Close all windows	Fechar todas as janelas
+Close window	Fechar janela
+Closed corners	Cantos (fechada)
+Closed height	Altura (fechada)
+Closed width	Largura (fechada)
+Closing…	Fechando…
+Cloudy	Nublado
+Color filters	Filtros de cor
+Colors	Cores
+Colours of the island	Cores da ilha
+Commands	Comandos
+Compact weekday and calendar date pill	Pílula compacta com dia da semana e data
+Connect	Conectar
+Connect with Google	Conectar com Google
+Connected	Conectado
+Connected (read & write) · {} events synced	Conectado (leitura e escrita) · {} eventos sincronizados
+Connected (read-only) · {} events · Reconnect to enable writing	Conectado (somente leitura) · {} eventos · Reconecte para escrever
+Connected, secured	Conectado, protegida
+Convert	Converter
+Convert files	Converter arquivos
+Converted	Convertido
+Copied, and kept in the Tools tab	Copiado e guardado na guia Ferramentas
+Copy	Copiar
+Copy "you@gmail.com xxxx xxxx xxxx xxxx" and press Paste email & password.	Copie "seu@gmail.com xxxx xxxx xxxx xxxx" e clique em Colar e-mail e senha.
+Copy screenshots	Copiar capturas de tela
+Copy text, links, pictures or files and they show up here	Copie textos, links, imagens ou arquivos e eles aparecem aqui
+Copy the ICS link, then press Paste link.	Copie o link ICS e pressione Colar link.
+Copy the link, then press Paste link.	Copie o link e pressione Colar link.
+Copy “Secret address in iCal format”, then press Paste link.	Copie “Endereço secreto no formato iCal” e pressione Colar link.
+Couldn't be opened	Não foi possível abrir
+Couldn't delete event — reconnect Google Calendar	Não foi possível excluir — reconecte o Google Calendar
+Couldn't save event — reconnect Google Calendar	Não foi possível salvar — reconecte o Google Calendar
+Countdown finished	Contagem regressiva finalizada
+Counts an app's new notifications on its icon	Conta as novas notificações de um aplicativo no ícone dele
+Credentials ready — press Connect to sign in with Google.	Credenciais prontas — clique em Conectar com Google.
+Crisp digital time and short date pill	Relógio digital nítido com data curta
+Ctrl+Print Screen	Ctrl+Print Screen
+Ctrl+Shift+S	Ctrl+Shift+S
+Ctrl+Space	Ctrl+Espaço
+Currency	Câmbio
+Current day name and month summary	Resumo do dia da semana e mês atual
+Current sky icon and live temperature (Open-Meteo)	Ícone do tempo e temperatura ao vivo (Open-Meteo)
+Current time paired with live Open-Meteo temperature	Hora atual ao lado da temperatura ao vivo
+DISK	DISCO
+Data & about	Dados e sobre
+Data folder	Pasta de dados
+Data usage	Uso de dados
+Date	Data
+Date and time	Data e hora
+Day	Dia
+Day number	Número do dia
+Day progress	Progresso do dia
+Dec	Dez
+Default apps	Aplicativos padrão
+Delete it?	Excluir?
+Delete settings and history too	Excluir também configurações e histórico
+Desktop PCs only	Só PCs de mesa
+Digital UTC clock with world time zones popover	Relógio digital UTC com popover de fusos horários
+Digital clock	Relógio digital
+Disconnect	Desconectar
+Disconnected	Desconectado
+Disconnected from Google Calendar.	Desconectado do Google Calendar.
+Display	Tela
+Display brightness level with interactive slider popover	Nível de brilho da tela com popover deslizante
+Divider	Divisor
+Do Not Disturb	Não Perturbe
+Dock widgets	Widgets do Dock
+Down and up beside the icon, every second	Download e upload ao lado do ícone, a cada segundo
+Download	Download
+Download the Desktop OAuth .json from Google Cloud and click Import JSON & connect.	Baixe o .json OAuth Desktop no Google Cloud e clique em Importar JSON e conectar.
+Drag all	Arrastar tudo
+Drag over an area, or click a window  ·  Enter takes everything  ·  Esc	Arraste sobre uma área ou clique em uma janela  ·  Enter captura tudo  ·  Esc
+Drag widget pills directly on the dock to reorder them	Arraste as pílulas direto na dock para reordená-las
+Drive {}	Unidade {}
+Drives	Unidades
+Drizzle	Garoa
+Drop files here	Solte arquivos aqui
+Drop pictures, videos or documents here	Solte imagens, vídeos ou documentos aqui
+Duplicate	Duplicar
+Dynamic Island and dock	Dynamic Island e dock
+Empty	Esvaziar
+Empty pill	Pílula vazia
+End	Finalizar
+End task	Finalizar tarefa
+Energy saver	Economia de energia
+Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes	Enter abre  ·  Ctrl+Enter mostra a pasta  ·  Esc fecha
+Event title…	Título do evento…
+Events from the calendars you use	Eventos dos calendários que você usa
+Every screen	Todas as telas
+Extend	Estender
+Feb	Fev
+Feels like	Sensação
+Fetched from LRCLIB using only the song title and artist	Obtida do LRCLIB usando só o título e o artista da música
+File shelf	Prateleira de arquivos
+Files	Arquivos
+Filled vertical power core meter	Medidor vertical preenchido de bateria
+Find an app	Encontrar um app
+Find “Calendar Subscription URL” (or a project's “Project calendar feed”).	Encontre “URL de assinatura do calendário” (ou o “Feed do calendário do projeto” de um projeto).
+Fit	Ajustar
+Fitted to its apps, or along the whole edge like Windows' taskbar	Ajustado aos apps ou por toda a borda, como a barra de tarefas do Windows
+Five-dot segmented battery level	Nível de bateria em cinco pontos
+Flip clock	Relógio Flip
+Floating	Flutuante
+Floating shape only	Só na forma flutuante
+Focus	Foco
+Focus session complete — time for a break	Sessão de foco concluída — hora de uma pausa
+Focused screen	Tela em foco
+Fog	Neblina
+Folder	Pasta
+Folder with 1 item	Pasta com 1 item
+Folder with 10,000 items or more	Pasta com 10.000 itens ou mais
+Folder with {} items	Pasta com {} itens
+Follow mouse	Seguir o mouse
+Fonts	Fontes
+For the weather in the Widgets tab	Para o clima na guia Widgets
+Force end	Forçar fim
+Forest	Floresta
+Found 1 event in {} ✓	1 evento encontrado em {} ✓
+Found {} events in {} ✓	{} eventos encontrados em {} ✓
+Free	Livre
+Frequent	Frequentes
+Fri	Sex
+Full now playing pill with playback controls popover	Pílula completa do que está tocando com popover de controles
+Full over maximised windows	Largura total sobre janelas maximizadas
+Full screen	Tela cheia
+Full width	Largura total
+GPU	GPU
+GPU temperature	Temperatura da GPU
+Game Mode	Modo de Jogo
+Gamer	Gamer
+Games and videos get the whole screen	Jogos e vídeos ficam com a tela inteira
+Gap from edge	Margem da borda
+Gap from top	Margem superior
+General	Geral
+Get LibreOffice	Obter o LibreOffice
+GitHub couldn't be asked	Não foi possível consultar o GitHub
+Glass	Vidro
+Gmail	Gmail
+Gmail (IMAP)	Gmail (IMAP)
+Google Calendar	Google Calendar
+Google Calendar (OAuth)	Google Calendar (OAuth)
+Google Calendar, Outlook or Todoist, by their secret link	Google Calendar, Outlook ou Todoist, pelo link secreto
+Google Cloud	Google Cloud
+Graphite	Grafite
+Hang from the edge like the notch, or float above it	Preso à borda como o notch, ou flutuando acima dela
+Hanging	Suspensa
+Hanging joins the top edge like a laptop notch	Suspensa se une à borda superior como o notch de um notebook
+Heavy rain	Chuva forte
+Hidden	Oculta
+Hidden (password). Click to copy it again.	Oculto (senha). Clique para copiar de novo.
+Hidden on screen and encrypted for your Windows account	Ocultas na tela e criptografadas para sua conta do Windows
+Hide in fullscreen	Ocultar em tela cheia
+Hide the dock	Ocultar o dock
+Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.	Oculta a barra de tarefas do Windows enquanto ativado. Clique com o botão direito no dock para Mostrar barra de tarefas do Windows.
+Hides the dock and island with zero timer overhead in fullscreen games	Oculta o dock e a ilha com zero gasto de timers em jogos em tela cheia
+Hold it down and drag	Mantenha pressionado e arraste
+Hottest running app by CPU with quick End task popover	App com maior uso de CPU e popover para finalizar tarefa
+Hourly weather	Clima por hora
+How fast the dock moves	A rapidez com que o dock se move
+How large the app icons are	O tamanho dos ícones dos aplicativos
+How long the pointer rests before it opens	Quanto tempo o ponteiro fica parado antes de abrir
+How long volume, caps lock… popups stay	Quanto tempo ficam os pop-ups de volume, caps lock…
+How quickly the island opens and closes	A rapidez com que a ilha abre e fecha
+How thick the dock is	A espessura do dock
+How thick the line is over maximised windows	A espessura da linha sobre janelas maximizadas
+IMAP active · {}	IMAP ativo · {}
+Icon size	Tamanho dos ícones
+Icon zoom	Zoom dos ícones
+Icons grow under the pointer	Os ícones crescem sob o ponteiro
+Images	Imagens
+Import JSON	Importar JSON
+Import JSON & connect	Importar JSON e conectar
+In Explorer and on the desktop; arrow keys go on, Space or Esc closes	No Explorador e na área de trabalho; as setas avançam, Espaço ou Esc fecha
+In {} days	Em {} dias
+Inbox zero	Caixa de entrada limpa
+Independent fork of PixelPerch (MIT) © 2026 Rover1218 · Built with Rust & windows-rs	Fork independente do PixelPerch (MIT) © 2026 Rover1218 · Feito em Rust e windows-rs
+Install	Instalar
+Install and restart	Instalar e reiniciar
+Install update	Instalar atualização
+Installed apps	Aplicativos instalados
+Installing. Windows asks for your permission for notifications…	Instalando. O Windows pede sua permissão para notificações…
+Installing…	Instalando…
+Into Word it needs Office or LibreOffice	Para Word, precisa do Office ou LibreOffice
+Into another format	Para outro formato
+Island	Ilha
+Island in the music's colour	Ilha na cor da música
+It couldn't be put in that folder: {}	Não foi possível colocar nessa pasta: {}
+It couldn't be saved	Não foi possível salvar a captura
+It couldn't be started: {}	Não foi possível iniciar: {}
+It is in {}	Está em {}
+It starts with Windows, for this account only.	Ele inicia com o Windows, só nesta conta.
+Items to keep	Itens a manter
+Its level; a click opens the volume, the wheel over it turns it	Mostra o volume; um clique o abre e a roda sobre ele o ajusta
+Its settings and history are gone too.	As configurações e o histórico também foram apagados.
+Its settings are kept for the next time.	As configurações ficam guardadas para a próxima vez.
+JSON imported — opening browser for Google sign-in…	JSON importado — abrindo navegador para login do Google…
+JSON saved (DPAPI) — opening browser for Google sign-in…	JSON salvo (DPAPI) — abrindo navegador para login do Google…
+Jan	Jan
+Jul	Jul
+Jun	Jun
+Keep on the shelf	Manter na prateleira
+Keep password copies	Guardar cópias de senhas
+Keep pill	Manter pílula
+Keep room for the island	Reservar espaço para a ilha
+Keep what you copy	Guardar o que você copia
+Kept in the Tools tab	Guardado na guia Ferramentas
+Keyboard language	Idioma do teclado
+Language	Idioma
+Language and region	Idioma e região
+Lap	Volta
+Largest app in memory with quick End task popover	App com maior uso de RAM e popover para finalizar tarefa
+Last: {}	Última: {}
+Last: {} · {}	Última: {} · {}
+Left	Esquerda
+Length	Comprimento
+LibreOffice couldn't convert that file	O LibreOffice não conseguiu converter esse arquivo
+LibreOffice isn't there any more	O LibreOffice não está mais instalado
+LibreOffice took too long	O LibreOffice demorou demais
+Line on Show desktop	Linha no Mostrar área de trabalho
+Links	Links
+Live RAM ring and gigabytes used	Anel de RAM ao vivo e gigabytes em uso
+Live USD/EUR/GBP to BRL exchange rates (no API key)	Cotação ao vivo de USD/EUR/GBP em BRL (sem chave de API)
+Live captions	Legenda ao vivo
+Live download and upload throughput with sparkline	Velocidade de download e upload ao vivo com mini gráfico
+Live inbox unread count and preview via Google App Password (DPAPI)	Contagem e prévia ao vivo da caixa de entrada via Senha de App (DPAPI)
+Live processor load ring with Task Manager popover	Anel de carga da CPU ao vivo com acesso ao Gerenciador de Tarefas
+Loading controls…	Carregando controles…
+Local	Local
+Local drive usage pill with drive list popover	Uso do disco local com popover de todas as unidades
+Location	Localização
+Lock PC	Bloquear PC
+Lock screen	Tela de bloqueio
+Long break	Pausa longa
+Look for updates	Procurar atualizações
+Looking outside…	Olhando lá fora…
+Looking…	Procurando…
+Looking… Windows may ask for your location first	Procurando… O Windows pode pedir sua localização antes
+Lower shows more of what is behind the island and the dock	Mais baixa mostra mais do que está atrás da ilha e do dock
+Lyrics and colours while something plays	Letras e cores enquanto algo toca
+Magnifier	Lupa
+Mail	E-mail
+Main screen	Tela principal
+Make it…	Converter em…
+Make them… (one PDF for all)	Converter em… (um PDF para todas)
+Mar	Mar
+Maximised and snapped windows stop below it	Janelas maximizadas e encaixadas ficam abaixo dela
+May	Mai
+Measuring…	Medindo…
+Media	Mídia
+Media & audio	Mídia e áudio
+Memory	Memória
+Memory usage	Uso de memória
+Microphone	Microfone
+Microphone in use	Microfone em uso
+Microphone is muted	O microfone está mudo
+Microphone mute	Microfone mudo
+Microphone on the dock	Microfone no dock
+Microphone toggle	Alternar microfone
+Midnight	Meia-noite
+Minimal vector watch face with live hands	Mostrador vetorial minimalista com ponteiros ao vivo
+Mirror Windows notifications in the island	Espelhar as notificações do Windows na ilha
+Mobile hotspot	Hotspot móvel
+Mobile hotspot isn't available on this connection	O hotspot móvel não está disponível nesta conexão
+Mon	Seg
+Mono	Cinza
+Mono audio	Áudio mono
+Month	Mês
+Month progress	Progresso do mês
+More	Mais
+More Bluetooth settings	Mais configurações de Bluetooth
+More Wi-Fi settings	Mais configurações de Wi-Fi
+More accessibility settings	Mais configurações de acessibilidade
+More apps	Mais aplicativos
+More display settings	Mais configurações de tela
+More files	Mais arquivos
+Mostly clear	Céu quase limpo
+Mouse	Mouse
+Move	Mover
+Multitasking	Multitarefa
+Music	Música
+Muted	Mudo
+Muted apps	Aplicativos silenciados
+NET	REDE
+NVIDIA GPU temperature in user mode (no kernel driver)	Temperatura da GPU NVIDIA em modo usuário (sem driver de kernel)
+Narrator	Narrador
+Nearby sharing	Compartilhamento por proximidade
+Needs Office or LibreOffice (free)	Precisa do Office ou LibreOffice (gratuito)
+Needs a password: opening Windows' Wi-Fi list	Requer senha: abrindo a lista de Wi-Fi do Windows
+Network and internet	Rede e Internet
+Network on the dock	Rede no dock
+Network speed	Velocidade de rede
+Network speed always shown	Velocidade da rede sempre visível
+Never	Nunca
+New event	Novo evento
+New note	Nova nota
+New notifications drop down from the island	Novas notificações descem da ilha
+New notifications from your apps show up here	Novas notificações dos seus aplicativos aparecem aqui
+Next Google Calendar or iCal event with live countdown	Próximo evento do Google Calendar ou iCal com contagem regressiva
+Next display	Próxima tela
+Next to the original, which is unchanged	Ao lado do original, que não é alterado
+Next: {}	Próximo: {}
+Night light	Luz noturna
+Night light can't be changed on this Windows build	Não é possível mudar a Luz noturna nesta versão do Windows
+No Google OAuth JSON found. Use Import JSON or copy the client_secret JSON file.	Nenhum JSON OAuth encontrado. Use Importar JSON ou copie o arquivo client_secret.
+No Wi-Fi adapter	Sem adaptador Wi-Fi
+No app is playing sound	Nenhum aplicativo está tocando som
+No app matches	Nenhum app corresponde
+No audio devices	Nenhum dispositivo de áudio
+No lyrics for this track	Sem letra para esta faixa
+No matches	Nenhum resultado
+No more fit	Não cabe mais
+No networks found	Nenhuma rede encontrada
+No notes yet	Nenhuma nota ainda
+No output device	Nenhum dispositivo de saída
+No paired devices	Nenhum dispositivo emparelhado
+No place by that name	Nenhum lugar com esse nome
+No recent files	Nenhum arquivo recente
+No screenshot	Falha na captura
+No sound device	Nenhum dispositivo de som
+No unread WhatsApp messages	Sem mensagens não lidas no WhatsApp
+No unread messages	Nenhuma mensagem não lida
+No upcoming events	Nenhum evento próximo
+No wireless displays found	Nenhuma tela sem fio encontrada
+None. Use the bell-off button on a notification to mute its app.	Nenhum. Use o botão de sino cortado em uma notificação para silenciar o aplicativo.
+None. Use the button on a clipboard item to skip its app.	Nenhum. Para excluir um app do histórico, use o botão de um dos itens copiados dele na área de transferência.
+Normal	Normal
+Not adjustable on this screen	Não ajustável nesta tela
+Not all converted	Nem tudo foi convertido
+Not available	Não disponível
+Not connected	Não conectado
+Not converted	Não convertido
+Not converted: {}	Não convertido: {}
+Not converted: {} and {} more	Não convertidos: {} e mais {}
+Not read yet	Ainda não lido
+Not set up	Não configurado
+Not supported on this Windows build	Sem suporte nesta versão do Windows
+Not there now	Não está mais lá
+Notch	Notch
+Notes	Notas
+Nothing came out of that file	A conversão não gerou nenhum arquivo
+Nothing copied yet	Nada copiado ainda
+Nothing on this day	Nada neste dia
+Nothing playing	Nada tocando
+Nothing to do	Nada a fazer
+Notification access is off	O acesso às notificações está desativado
+Notifications	Notificações
+Notifications aren't set up: {}. You can do it later in the Notifications tab.	Notificações não configuradas: {}. Você pode fazer isso depois na guia Notificações.
+Notifications couldn't be set up: {}	Não foi possível configurar as notificações: {}
+Notifications in the island	Notificações na ilha
+Notifications need your permission	As notificações precisam da sua permissão
+Notifications pill	Pílula de notificações
+Notifications: not set up yet: see the Notifications tab	Notificações: ainda não configuradas: veja a guia Notificações
+Notifications: set up	Notificações: configuradas
+Nov	Nov
+Now	agora
+Now playing	Tocando agora
+Now playing bar	Tocando agora (barra)
+Now playing compact	Tocando agora (compacto)
+Now playing mini	Tocando agora (mini)
+OAuth 2.0 + PKCE (read & write events, DPAPI encrypted, no CASA audit).	OAuth 2.0 + PKCE (leitura e escrita de eventos, DPAPI, sem auditoria CASA).
+Ocean	Oceano
+Oct	Out
+Of the words in the island, the dock and Settings	Dos textos da ilha, do dock e das Configurações
+Off	Desativado
+Off: the Windows key still opens Start	Desligado: a tecla Windows continua abrindo o Iniciar
+Office couldn't be started	Não foi possível iniciar o Office
+Office couldn't convert that file	O Office não conseguiu converter esse arquivo
+Office took too long	O Office demorou demais
+On	Ativado
+On GitHub, every 10 minutes; they are installed when you say so	No GitHub, a cada 10 minutos; são instaladas quando você quiser
+On battery	Na bateria
+On the closed island, between the cover and the bars	Na ilha fechada, entre a capa e as barras
+On the island, 10 minutes before each one starts	Na ilha, 10 minutos antes de cada um começar
+On the left, under “Settings for my calendars”, pick a calendar.	À esquerda, em “Configurações das minhas agendas”, escolha uma agenda.
+One moment	Um momento
+One-click popover for Wi-Fi, Bluetooth, Hotspot and Airplane	Popover rápido para Wi-Fi, Bluetooth, Hotspot e Modo Avião
+Only icons on the buttons	Apenas ícones nos botões
+Only read: Aurari Dock never changes your calendar.	Somente leitura: o Aurari Dock nunca altera seu calendário.
+Only that screen's	Só os daquela tela
+Opacity	Opacidade
+Open	Abrir
+Open Aurari Dock Search directly from the dock	Abrir a Busca do Aurari Dock direto da barra
+Open Aurari Dock when you sign in	Abrir o Aurari Dock ao entrar
+Open Calendar	Abrir Calendário
+Open Gmail	Abrir Gmail
+Open Google Calendar's settings with the button below.	Abra as configurações do Google Calendar com o botão abaixo.
+Open Notes	Abrir Notas
+Open Outlook's shared calendar settings with the button below.	Abra as configurações de calendário compartilhado do Outlook com o botão abaixo.
+Open Task Manager	Abrir Gerenciador de Tarefas
+Open Todo	Abrir Tarefas
+Open Todoist's integration settings with the button below.	Abra as configurações de integrações do Todoist com o botão abaixo.
+Open Widgets	Abrir Widgets
+Open Windows on-screen touch keyboard in one click	Abrir o teclado virtual do Windows em um clique
+Open after hovering	Abrir ao passar o ponteiro
+Open config file	Abrir arquivo de configuração
+Open corners	Cantos (aberta)
+Open data folder	Abrir pasta de dados
+Open height	Altura (aberta)
+Open licenses	Abrir licenças
+Open network	Rede aberta
+Open task badge shared live with the Island Todo tab	Contador de tarefas abertas sincronizado com a aba Tarefas da ilha
+Open width	Largura (aberta)
+Open {}	Abrir {}
+Open-source attribution and MIT license	Atribuições open-source e licença MIT
+Opening browser for Google Calendar sign-in…	Abrindo navegador para login do Google Calendar…
+Opens Windows' search	Abre a pesquisa do Windows
+Opens the Search tab from any app	Abre a guia Pesquisar de qualquer aplicativo
+Over maximised windows	Sobre janelas maximizadas
+PC screen only	Somente tela do PC
+Paired	Emparelhado
+Partly cloudy	Parcialmente nublado
+Paste JSON	Colar JSON
+Paste email & password	Colar e-mail e senha
+Paste link	Colar link
+Paste on click	Colar ao clicar
+Pause	Pausar
+Pause in games	Pausar em jogos
+Pause notch	Pausar notch
+Paused	Pausado
+Permission wasn't given	a permissão não foi concedida
+Pick an area or a window, from any app	Escolha uma área ou janela, em qualquer aplicativo
+Pin to taskbar	Fixar na barra de tarefas
+Pinned	Fixados
+Pinned items are always kept	Itens fixados são sempre mantidos
+Play/pause icon pill with full media popover	Ícone de reproduzir/pausar com popover completo de mídia
+Player to follow	Player preferido
+Pomodoro	Pomodoro
+Pop up when Windows' banners are off	Mostrar avisos mesmo sem banners do Windows
+Popup time	Tempo dos pop-ups
+Popups	Pop-ups
+Power and battery	Energia e bateria
+Precision stopwatch with lap history popover	Cronômetro preciso com histórico de voltas no popover
+Press Enter to save	Pressione Enter para salvar
+Preview files with Space	Visualizar arquivos com Espaço
+Printers and scanners	Impressoras e scanners
+Privacy and security	Privacidade e segurança
+Productivity	Produtividade
+Profile	Perfil
+Profile: {}	Perfil: {}
+Project	Projetar
+Push the pointer against the edge to bring the dock back	Empurre o ponteiro contra a borda para trazer o dock de volta
+Quick	Rápida
+Quick Controls	Quick controls
+Quick controls	Quick controls
+Quick countdown presets (5, 15, 25, 60 min) in one click	Atalhos rápidos de timer (5, 15, 25, 60 min) em um clique
+Quick microphone mute button with live in-use indicator	Botão rápido para mutar o microfone com indicador de uso
+Quick notes preview shared with the Island Notes tab	Prévia de notas rápidas sincronizada com a aba Notas da ilha
+Quick popover listing recently opened files	Popover rápido listando arquivos abertos recentemente
+Quick search	Busca rápida
+Quick settings	Configurações rápidas
+Quick settings button	Botão de configurações rápidas
+Quick system actions launcher (Lock, Sleep, Settings…)	Atalho rápido de ações do sistema (Bloquear, Suspender, Ajustes…)
+Quick toggles	Atalhos rápidos
+Quit	Sair
+RAM	RAM
+Rain	Chuva
+Reading drives…	Lendo discos…
+Ready to paste; each one is saved in your Screenshots folder too	Prontas para colar; cada uma também é salva na sua pasta Capturas de Tela
+Recent	Recentes
+Recently opened	Abertos recentemente
+Reconnect	Reconectar
+Recovery	Recuperação
+Recycle Bin	Lixeira
+Recycle Bin is empty	A Lixeira está vazia
+Refresh	Atualizar
+Reminder	Lembrete
+Remote Desktop	Área de Trabalho Remota
+Remove	Remover
+Remove Aurari Dock	Remover o Aurari Dock
+Remove Aurari Dock from this PC?	Remover o Aurari Dock deste PC?
+Removing. Windows may ask for your permission…	Removendo. O Windows pode pedir sua permissão…
+Reset	Zerar
+Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.	Pare o ponteiro sobre a ilha no topo da tela para abri-la. Ela inicia com o Windows; isso e todo o resto está nas Configurações dela.
+Restart	Reiniciar
+Retro split-flap dark tiles for hours and minutes	Cartões retrô escuros para horas e minutos
+Reverted to Windows notifications mode.	Modo de notificações do Windows restaurado.
+Right	Direita
+Rose	Rosa
+Same as Windows	Igual ao Windows
+Sampling processes…	Lendo processos…
+Sat	Sáb
+Save	Salvar
+Saved as {}	Salvo como {}
+Saved just now	Salvo agora mesmo
+Saved {} (DPAPI) — checking inbox…	Salvo {} (DPAPI) — verificando caixa de entrada…
+Saved {} ago	Salvo há {}
+Say Yes when Windows asks	Diga Sim quando o Windows perguntar
+Screen	Tela
+Screen {}	Tela {}
+Screens	Telas
+Screenshot	Captura de tela
+Screenshot capture	Captura de tela
+Screenshot key	Tecla de captura
+Screenshot taken	Captura feita
+Scroll over the dock to turn the volume	Role sobre o dock para mudar o volume
+Search	Pesquisar
+Search key	Tecla de pesquisa
+Search on the dock	Pesquisa no dock
+Search the web for “{}”	Pesquisar “{}” na web
+Second screen only	Somente segunda tela
+Secured	Protegida
+Segment clock	Relógio de 7 segmentos
+Semicircular arc battery gauge	Medidor semicircular de bateria
+Sep	Set
+Set a city in the Widgets tab	Defina uma cidade na aba Widgets
+Set up	Configurar
+Set up IMAP App Password in Settings for live inbox sync	Configure a Senha de App IMAP em Configurações para sincronizar ao vivo
+Setting up	Configurando
+Settings	Configurações
+Settings and clipboard history live here	As configurações e o histórico da área de transferência ficam aqui
+Settings error	Erro nas configurações
+Seven-day week strip highlighting today	Faixa de sete dias destacando hoje
+Seven-segment digital clock display	Relógio digital em display de 7 segmentos
+Shape	Forma
+Short break	Pausa curta
+Shorter track pill for tighter docks	Pílula de música mais curta para docks compactos
+Show Windows taskbar	Mostrar barra de tarefas do Windows
+Show Windows' taskbar	Mostrar a barra de tarefas do Windows
+Show desktop	Mostrar área de trabalho
+Show hidden icons	Mostrar ícones ocultos
+Show it	Mostrar
+Show notch	Mostrar notch
+Show notifications	Mostrar notificações
+Show tray icon	Mostrar ícone da bandeja
+Showers	Pancadas de chuva
+Shown when you have more than one; a click switches	Aparece se houver vários idiomas do teclado. Clique para mudar de idioma
+Shows item count with quick open and empty actions	Mostra a contagem de itens com ações rápidas para abrir e esvaziar
+Shows when it's muted or in use; a click opens its settings	Aparece se o microfone estiver em uso ou sem som. Clique para abrir as configurações dele
+Shrink to a thin line so it never covers tabs	Encolher para uma linha fina e nunca cobrir abas
+Side	Lado
+Sign-in options	Opções de entrada
+Silence Windows notification toasts in one click	Silencie avisos do Windows em um clique
+Size	Tamanho
+Sky icon paired with current weather condition	Ícone do céu com a condição climática atual
+Sleep	Suspender
+Snow	Neve
+Solid when closed	Opaca quando fechada
+Some files are still in use: {}	Alguns arquivos ainda estão em uso: {}
+Song title on the closed island	Título da música na ilha fechada
+Sound	Som
+Sound on the dock	Som no dock
+Sound output	Saída de som
+Space between an island dock and the screen edge	Espaço entre um dock em ilha e a borda da tela
+Speakers	Alto-falantes
+Start	Iniciar
+Start button	Botão Iniciar
+Start on the dock	Iniciar no dock
+Start settings	Configurações de Iniciar
+Start with Windows	Iniciar com o Windows
+Startup apps	Aplicativos de inicialização
+Startup, updates and where the island shows	Inicialização, atualizações e onde a ilha aparece
+Sticky keys	Teclas de aderência
+Sticky keys aren't available	Teclas de aderência não disponíveis
+Stopped; the rest wasn't converted	Parado; o resto não foi convertido
+Stopwatch	Cronômetro
+Storage	Armazenamento
+Sun	Dom
+Sunrise & sunset	Nascer e pôr do sol
+Sunset	Pôr do sol
+Switch Smart Dock widget presets (also in the dock right-click menu)	Alterna conjuntos de widgets na Smart Dock (também no menu direito da dock)
+Switch Windows between Dark and Light mode in one click	Alterne o Windows entre modo Escuro e Claro em um clique
+Switch to Work or Gamer automatically when matching apps are focused	Alterna para Trabalho ou Gamer automaticamente conforme o app em foco
+Sync now	Sincronizar
+Sync, create and delete events directly with your phone and Google account	Sincronize, crie e exclua eventos direto com seu celular e conta Google
+Synced lyrics	Letras sincronizadas
+Syncing Google Calendar…	Sincronizando Google Calendar…
+System	Sistema
+System monitor	Monitor do sistema
+Tabs	Guias
+Task Manager	Gerenciador de Tarefas
+Task Manager order	Ordem do Gerenciador de Tarefas
+Task Manager rows	Linhas do Gerenciador de Tarefas
+Taskbar	Barra de tarefas
+Taskbar settings	Configurações da barra de tarefas
+Tasks	Tarefas
+Temperature	Temperatura
+Temperature alongside humidity and wind speed	Temperatura com umidade e velocidade do vento
+Text	Texto
+Text size	Tamanho do texto
+That PDF can't be read	Não é possível ler esse PDF
+That calendar is here already.	Esse calendário já está aqui.
+That device can only be connected from Windows' Bluetooth settings	Esse dispositivo só pode ser conectado pelas configurações de Bluetooth do Windows
+That didn't work	Não funcionou
+That file can't be read	Não é possível ler esse arquivo
+That file has a password	Esse arquivo tem senha
+That file has no name	Esse arquivo não tem nome
+That folder can't be written to	Não é possível gravar nessa pasta
+That isn't a calendar link: copy the link first, then press Paste link.	Isso não é um link de calendário: copie o link primeiro e pressione Colar link.
+That kind of file can't be converted	Esse tipo de arquivo não pode ser convertido
+That link gives a web page, not a calendar: copy the secret (iCal) address.	Esse link leva a uma página da web, não a um calendário: copie o endereço secreto (iCal).
+That picture couldn't be written	Não foi possível gravar essa imagem
+That time is over	Esse horário já passou
+The Windows logo in your accent colour, or in Windows' blue	O logotipo do Windows na sua cor de destaque ou no azul do Windows
+The closed island stays a thin line; hover it to see the music	A ilha fechada continua uma linha fina; passe o ponteiro para ver a música
+The dock sits in the middle of this edge	O dock fica no meio desta borda
+The last ones show here	Suas capturas recentes aparecem aqui
+The link didn't answer: check the internet connection, or copy it again.	O link não respondeu: verifique a conexão com a internet ou copie-o de novo.
+The notch already shows the time when nothing is playing	O notch já mostra a hora quando nada está tocando
+The one playing	Player ativo
+The shelf is full	A prateleira está cheia
+The update couldn't be put in place. Nothing has changed.	Não foi possível aplicar a atualização. Nada foi alterado.
+The update is being fetched again	A atualização está sendo baixada de novo
+The weather service didn't answer	O serviço de clima não respondeu
+The window couldn't be opened.	Não foi possível abrir a janela.
+Their copies stay out of the history	O que você copiar desses apps não aparecerá no histórico.
+Theme	Tema
+Theme toggle	Alternar tema
+Theme, shape and size of the island	Tema, forma e tamanho da ilha
+Themes	Temas
+Themes without an accent of their own use it, and follow when it changes	Temas sem destaque próprio usam essa cor e a acompanham quando muda
+Then go to another folder or app and drag them out again	Depois vá a outra pasta ou aplicativo e arraste-os para fora
+There is no room for the pictures	Não há espaço para as imagens
+There is no room to work in	Não foi possível criar a pasta temporária
+There is no update	Não há atualização
+These never pop up	As notificações desses apps não aparecem como pop-ups na ilha
+Thin line	Linha fina
+Thin line thickness	Espessura da linha fina
+Thin line while music plays	Linha fina enquanto toca música
+This file can't be made into that format	Este arquivo não pode ser convertido nesse formato
+This file can't be read: {}	Não é possível ler este arquivo: {}
+This file couldn't be converted	Não foi possível converter este arquivo
+This file isn't whole ({} names)	Este arquivo está incompleto ({} nomes)
+This is Aurari Dock {}	Este é o Aurari Dock {}
+This is the newest	Esta é a versão mais recente
+This needs Microsoft Office or LibreOffice	Isso requer o Microsoft Office ou o LibreOffice
+Three mini analog dials for global time zones	Três mostradores analógicos para fusos globais
+Thu	Qui
+Thunderstorm	Tempestade
+Time progress	Progresso do tempo
+Time's up	Tempo esgotado
+Timer	Temporizador
+To drag out again anywhere	Para arrastar de novo para qualquer lugar
+To {}  ·  {}%	Para {}  ·  {}%
+To-dos	Tarefas
+Today	Hoje
+Today & forecast	Hoje e previsão
+Today {} to {}	Hoje de {} a {}
+Today's high and low temperatures with 3-day outlook	Máxima e mínima de hoje com previsão de 3 dias
+Today's sunrise and sunset times	Horários de nascer e pôr do sol de hoje
+Todo	Tarefas
+Tomorrow	Amanhã
+Tools	Ferramentas
+Top	Superior
+Top CPU	Maior uso de CPU
+Top RAM	Maior uso de RAM
+Touch keyboard	Teclado virtual
+Touchpad	Touchpad
+Town or city	Cidade ou município
+Track title paired with live playback progress bar	Título da faixa com barra de progresso ao vivo
+Tray icons	Ícones da bandeja
+Troubleshoot	Solução de problemas
+Try another word, or another tab	Tente outra palavra ou outra guia
+Tue	Ter
+Turn auto-hide off	Desativar ocultar automaticamente
+Turn auto-hide on	Ativar ocultar automaticamente
+Turn off an app's banners in Windows to see it only here	Desative os banners do app no Windows para ver os avisos só na ilha
+Turn on location for desktop apps to see networks	Ative a localização para aplicativos da área de trabalho para ver redes
+Turn on the color filter shortcut in Settings once	Ative o atalho do filtro de cor nas Configurações uma vez
+Type your town to see it here	Digite sua cidade para vê-la aqui
+Typing	Digitação
+Unavailable	Indisponível
+Under the record: the apps' icons, without their names	Sob o disco: os ícones dos apps, sem os nomes
+Under “Publish a calendar”, pick a calendar and “Can view all details”, then Publish.	Em “Publicar um calendário”, escolha um calendário e “Pode exibir todos os detalhes”, depois Publicar.
+Unknown title	Título desconhecido
+Unpin from taskbar	Desafixar da barra de tarefas
+Unread WhatsApp badge and message preview from Windows notifications	Contador e prévia do WhatsApp pelas notificações do Windows
+Unread badges	Selos de não lidas
+Unread count and inbox preview via notifications or read-only IMAP	Contador e prévia de não lidos por notificações ou IMAP somente leitura
+Unread notification count; click opens Notifications	Contagem de notificações não lidas; clique para abrir
+Until {}	Até {}
+Untitled window	Janela sem título
+Up to 8 calendars can be followed.	É possível seguir até 8 calendários.
+Upcoming hours temperature strip	Faixa de temperatura das próximas horas
+Update	Atualizar
+Update ready	Atualização pronta
+Updated	Atualizado
+Updates	Atualizações
+Updates come from the Microsoft Store	As atualizações vêm da Microsoft Store
+Upload	Upload
+Use Aurari Dock's taskbar	Usar a barra de tarefas do Aurari Dock
+Using Windows notifications (no login required). Optional: IMAP App Password.	Usando notificações do Windows (sem login). Opcional: Senha de App IMAP.
+VPN	VPN
+Version {}	Versão {}
+Violet	Violeta
+Visual dot progress of the current day	Progresso visual em pontos do dia atual
+Visual dot progress of the current month	Progresso visual em pontos do mês atual
+Visual dot progress of the current year	Progresso visual em pontos do ano atual
+Voice access	Acesso por voz
+Volume	Volume
+Volume bar and one-click audio output switcher	Barra de volume e troca da saída de áudio em um clique
+Volume mixer	Mixer de volume
+Volume per app	Volume por aplicativo
+Volume with the wheel	Volume com a roda do mouse
+Volume, Wi-Fi and more in one click	Volume, Wi-Fi e mais em um clique
+Wait for this one first	Aguarde este terminar
+Waiting for sign-in in your browser…	Aguardando login no navegador…
+Weather	Clima
+Weather details	Detalhes do clima
+Weather status	Condição do clima
+Wed	Qua
+What drops down from the island	O que desce da ilha
+What the closed island shows	O que a ilha fechada mostra
+What you copy, kept for later	O que você copia, guardado para depois
+Whatever you start shows up here	O que você tocar aparece aqui
+WhatsApp	WhatsApp
+When a network connects or disconnects	Quando uma rede se conecta ou se desconecta
+When nothing is playing	Quando nada está tocando
+When several apps have music, the island shows this one	Quando vários apps tocam música, a ilha mostra o player escolhido
+Where Aurari Dock goes	Onde o Aurari Dock fica
+Where things are kept, and the version	Onde as coisas ficam guardadas e a versão
+Which monitor shows the island	Qual monitor mostra a ilha
+Which tabs the open island has, and their keys	Quais guias a ilha aberta tem e suas teclas
+While something plays	Enquanto algo toca
+White	Branco
+Wi-Fi	Wi-Fi
+Wi-Fi is off	O Wi-Fi está desativado
+Wi-Fi or cable; a click shows how fast it is	Wi-Fi ou cabo. Clique para ver a velocidade da rede
+Wider while music plays, with the title and artist beside the cover	Mais larga enquanto toca música, com o título e o artista ao lado da capa
+Widget	Widget
+Widget gallery	Galeria de widgets
+Widgets	Widgets
+Windows	Windows
+Windows Security	Segurança do Windows
+Windows Update	Windows Update
+Windows accent colour	Cor de destaque do Windows
+Windows asks for your permission once	O Windows pede sua permissão uma vez
+Windows asks once; Aurari Dock then restarts	O Windows pergunta uma vez; depois o Aurari Dock reinicia
+Windows behind don't show through; music colours still do	As janelas atrás não aparecem; as cores da música, sim
+Windows blue	Azul do Windows
+Windows can't read that picture	O Windows não consegue ler essa imagem
+Windows couldn't join {}	O Windows não conseguiu se conectar a {}
+Windows couldn't list Wi-Fi networks	O Windows não conseguiu listar as redes Wi-Fi
+Windows couldn't switch the display mode	O Windows não conseguiu trocar o modo de exibição
+Windows didn't allow it just now	O Windows não permitiu agora
+Windows didn't change the mobile hotspot	O Windows não alterou o hotspot móvel
+Windows didn't take the certificate	O Windows não aceitou o certificado
+Windows didn't turn {} on	O Windows não ativou {}
+Windows go under the dock	Janelas passam sob o dock
+Windows has no support for this file's format	O Windows não dá suporte ao formato deste arquivo
+Windows hasn't found your Bluetooth devices. If its own Bluetooth page keeps searching too, Windows can look for the problem.	O Windows não encontrou seus dispositivos Bluetooth. Se a própria página de Bluetooth dele também continuar procurando, o Windows pode procurar o problema.
+Windows kept {} on	O Windows manteve {} ativado
+Windows notifications in the island	Notificações do Windows na ilha
+Windows refused the change	O Windows recusou a alteração
+Windows refused the change ({})	O Windows recusou a alteração ({})
+Windows' folder wasn't found	A pasta do Windows não foi encontrada
+Windows' picture support is missing	O suporte a imagens do Windows está ausente
+Windows' search isn't running, so files are left out	A pesquisa do Windows não está em execução, então os arquivos ficam de fora
+Wired	Cabo
+With Auto-hide off: maximised windows fill the screen	Com Ocultar automaticamente desativado: janelas maximizadas ocupam a tela inteira
+With Auto-hide on	Com Ocultar automaticamente ativado
+With more than one screen	Com mais de uma tela
+Without it, right-click the island for Settings and Quit	Sem ele, clique com o botão direito na ilha para Configurações e Sair
+Without it, the strip lights up only under the pointer	Sem ela, a faixa só se acende sob o ponteiro
+Work	Trabalho
+Working on it…	Trabalhando nisso…
+World clocks	Relógios mundiais
+World time	Hora mundial
+Write something down…	Anote algo…
+W{}	S{}
+Year progress	Progresso do ano
+Yesterday	Ontem
+You're all caught up	Você está em dia
+Your calendars	Seus calendários
+Your info	Suas informações
+Your {} minute timer	Seu temporizador de {} minutos
+admin	admin
+min	min
+not on this PC yet	ainda não está neste PC
+now	agora
+permission wasn't given	a permissão não foi concedida
+there is no app to update	não há aplicativo para atualizar
+{} PDFs	{} PDFs
+{} bytes	{} bytes
+{} days ago	Há {} dias
+{} documents	{} documentos
+{} done	{} concluídas
+{} events	{} eventos
+{} files saved	{} arquivos salvos
+{} free	{} livres
+{} is out of range	{} está fora de alcance
+{} is ready	{} está pronto
+{} is taken by another app. Pick other keys in Settings, Tabs.	{} está em uso por outro aplicativo. Escolha outras teclas em Configurações, Guias.
+{} items · {}	{} itens · {}
+{} more, scroll here	Mais {}, role aqui
+{} on the shelf	{} na prateleira
+{} pictures	{} imagens
+{} presentations	{} apresentações
+{} sound files	{} arquivos de som
+{} spreadsheets	{} planilhas
+{} unread	{} não lidos
+{} videos	{} vídeos
+{} · {} active	{} · {} ativos
+{} — {} windows	{} — {} janelas
+{}, feels like {}	{}, sensação de {}
+{}: open the island and click Update	{}: abra a ilha e clique em Atualizar
+{}d	{}d
+{}h	{}h
+{}m	{}min

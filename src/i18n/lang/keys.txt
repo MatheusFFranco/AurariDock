@@ -1,0 +1,912 @@
++{} more
+1 event
+25/5/15 focus timer with popover controls and island alerts
+7 days
+A note before events
+A thin strip at the end of the dock
+AC power
+About & licenses
+About this PC
+Accent colour
+Accessibility
+Activation
+Active profile
+Active session
+Add a task, e.g. Pay rent friday
+Add a time, like 6pm or tomorrow
+Add reminder
+Airplane mode
+All
+All apps
+All day
+All-day event on selected date
+Allow it in Windows Settings › Privacy & security › Notifications
+Alt+Space
+Always
+Analog minimal
+Animation speed
+App
+App Passwords
+Appearance
+Apps & files
+Apps listed in the Task Manager tab
+Apps not kept
+Apps on each screen
+Apps show up here once they play something.
+Apps, Windows settings and your files, by name
+Apr
+Area
+Audio output
+Audio switcher
+Aug
+Aurari Dock Settings
+Aurari Dock Setup
+Aurari Dock is removed
+Aurari Dock is running
+Aurari Dock is still in use: {}
+Aurari Dock is still running and couldn't be closed: {}
+Aurari Dock isn't in that folder any more
+Aurari Dock needs Windows 11.
+Aurari Dock's controls on the island, or Windows' quick settings
+Aurari Dock's own dock
+Auto
+Auto-hide
+Auto-switch profiles
+Automatic
+Background
+Battery
+Battery core
+Battery dots
+Battery gauge
+Battery opens
+Battery percentage and charging status pill
+Battery ring
+Behaviour
+Black
+Bluetooth
+Bluetooth and devices
+Bluetooth devices
+Bluetooth devices disconnecting
+Bluetooth is off
+Bottom
+Break finished — ready to focus
+Brightness
+Brightness can't be changed on this screen
+Built-in screen
+Busy
+CPU
+CPU usage
+Calendar
+Calendar tear-off badge showing today's day number
+Calm
+Camera
+Can't be read
+Cancel
+Caps Lock
+Capture a region or full screen from the dock
+Cast
+Change
+Charging
+Check for updates
+Checking Gmail inbox…
+Checking the link…
+Choose files
+Circular battery ring indicator
+Clear
+Clear all
+Clear all?
+Clear sky
+Clear unpinned?
+Click any visual widget card to add or remove it from the Smart Dock
+Clicking an item also pastes it where you were typing
+Client JSON updated (DPAPI).
+Client credentials saved (DPAPI).
+Clipboard
+Clipboard history
+Clipboard history, screenshots and wallpapers
+Clipboard settings
+Clock
+Clock & weather
+Clock on the dock
+Clock while music plays
+Clocks
+Close
+Close after leaving
+Close all windows
+Close window
+Closed corners
+Closed height
+Closed width
+Closing…
+Cloudy
+Color filters
+Colors
+Colours of the island
+Commands
+Compact weekday and calendar date pill
+Connect
+Connect with Google
+Connected
+Connected (read & write) · {} events synced
+Connected (read-only) · {} events · Reconnect to enable writing
+Connected, secured
+Convert
+Convert files
+Converted
+Copied, and kept in the Tools tab
+Copy
+Copy "you@gmail.com xxxx xxxx xxxx xxxx" and press Paste email & password.
+Copy screenshots
+Copy text, links, pictures or files and they show up here
+Copy the ICS link, then press Paste link.
+Copy the link, then press Paste link.
+Copy “Secret address in iCal format”, then press Paste link.
+Couldn't be opened
+Couldn't delete event — reconnect Google Calendar
+Couldn't save event — reconnect Google Calendar
+Countdown finished
+Counts an app's new notifications on its icon
+Credentials ready — press Connect to sign in with Google.
+Crisp digital time and short date pill
+Ctrl+Print Screen
+Ctrl+Shift+S
+Ctrl+Space
+Currency
+Current day name and month summary
+Current sky icon and live temperature (Open-Meteo)
+Current time paired with live Open-Meteo temperature
+DISK
+Data & about
+Data folder
+Data usage
+Date
+Date and time
+Day
+Day number
+Day progress
+Dec
+Default apps
+Delete it?
+Delete settings and history too
+Desktop PCs only
+Digital UTC clock with world time zones popover
+Digital clock
+Disconnect
+Disconnected
+Disconnected from Google Calendar.
+Display
+Display brightness level with interactive slider popover
+Divider
+Do Not Disturb
+Dock widgets
+Down and up beside the icon, every second
+Download
+Download the Desktop OAuth .json from Google Cloud and click Import JSON & connect.
+Drag all
+Drag over an area, or click a window  ·  Enter takes everything  ·  Esc
+Drag widget pills directly on the dock to reorder them
+Drive {}
+Drives
+Drizzle
+Drop files here
+Drop pictures, videos or documents here
+Duplicate
+Dynamic Island and dock
+Empty
+Empty pill
+End
+End task
+Energy saver
+Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes
+Event title…
+Events from the calendars you use
+Every screen
+Extend
+Feb
+Feels like
+Fetched from LRCLIB using only the song title and artist
+File shelf
+Files
+Filled vertical power core meter
+Find an app
+Find “Calendar Subscription URL” (or a project's “Project calendar feed”).
+Fit
+Fitted to its apps, or along the whole edge like Windows' taskbar
+Five-dot segmented battery level
+Flip clock
+Floating
+Floating shape only
+Focus
+Focus session complete — time for a break
+Focused screen
+Fog
+Folder
+Folder with 1 item
+Folder with 10,000 items or more
+Folder with {} items
+Follow mouse
+Fonts
+For the weather in the Widgets tab
+Force end
+Forest
+Found 1 event in {} ✓
+Found {} events in {} ✓
+Free
+Frequent
+Fri
+Full now playing pill with playback controls popover
+Full over maximised windows
+Full screen
+Full width
+GPU
+GPU temperature
+Game Mode
+Gamer
+Games and videos get the whole screen
+Gap from edge
+Gap from top
+General
+Get LibreOffice
+GitHub couldn't be asked
+Glass
+Gmail
+Gmail (IMAP)
+Google Calendar
+Google Calendar (OAuth)
+Google Calendar, Outlook or Todoist, by their secret link
+Google Cloud
+Graphite
+Hang from the edge like the notch, or float above it
+Hanging
+Hanging joins the top edge like a laptop notch
+Heavy rain
+Hidden
+Hidden (password). Click to copy it again.
+Hidden on screen and encrypted for your Windows account
+Hide in fullscreen
+Hide the dock
+Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.
+Hides the dock and island with zero timer overhead in fullscreen games
+Hold it down and drag
+Hottest running app by CPU with quick End task popover
+Hourly weather
+How fast the dock moves
+How large the app icons are
+How long the pointer rests before it opens
+How long volume, caps lock… popups stay
+How quickly the island opens and closes
+How thick the dock is
+How thick the line is over maximised windows
+IMAP active · {}
+Icon size
+Icon zoom
+Icons grow under the pointer
+Images
+Import JSON
+Import JSON & connect
+In Explorer and on the desktop; arrow keys go on, Space or Esc closes
+In {} days
+Inbox zero
+Independent fork of PixelPerch (MIT) © 2026 Rover1218 · Built with Rust & windows-rs
+Install
+Install and restart
+Install update
+Installed apps
+Installing. Windows asks for your permission for notifications…
+Installing…
+Into Word it needs Office or LibreOffice
+Into another format
+Island
+Island in the music's colour
+It couldn't be put in that folder: {}
+It couldn't be saved
+It couldn't be started: {}
+It is in {}
+It starts with Windows, for this account only.
+Items to keep
+Its level; a click opens the volume, the wheel over it turns it
+Its settings and history are gone too.
+Its settings are kept for the next time.
+JSON imported — opening browser for Google sign-in…
+JSON saved (DPAPI) — opening browser for Google sign-in…
+Jan
+Jul
+Jun
+Keep on the shelf
+Keep password copies
+Keep pill
+Keep room for the island
+Keep what you copy
+Kept in the Tools tab
+Keyboard language
+Language
+Language and region
+Lap
+Largest app in memory with quick End task popover
+Last: {}
+Last: {} · {}
+Left
+Length
+LibreOffice couldn't convert that file
+LibreOffice isn't there any more
+LibreOffice took too long
+Line on Show desktop
+Links
+Live RAM ring and gigabytes used
+Live USD/EUR/GBP to BRL exchange rates (no API key)
+Live captions
+Live download and upload throughput with sparkline
+Live inbox unread count and preview via Google App Password (DPAPI)
+Live processor load ring with Task Manager popover
+Loading controls…
+Local
+Local drive usage pill with drive list popover
+Location
+Lock PC
+Lock screen
+Long break
+Look for updates
+Looking outside…
+Looking…
+Looking… Windows may ask for your location first
+Lower shows more of what is behind the island and the dock
+Lyrics and colours while something plays
+Magnifier
+Mail
+Main screen
+Make it…
+Make them… (one PDF for all)
+Mar
+Maximised and snapped windows stop below it
+May
+Measuring…
+Media
+Media & audio
+Memory
+Memory usage
+Microphone
+Microphone in use
+Microphone is muted
+Microphone mute
+Microphone on the dock
+Microphone toggle
+Midnight
+Minimal vector watch face with live hands
+Mirror Windows notifications in the island
+Mobile hotspot
+Mobile hotspot isn't available on this connection
+Mon
+Mono
+Mono audio
+Month
+Month progress
+More
+More Bluetooth settings
+More Wi-Fi settings
+More accessibility settings
+More apps
+More display settings
+More files
+Mostly clear
+Mouse
+Move
+Multitasking
+Music
+Muted
+Muted apps
+NET
+NVIDIA GPU temperature in user mode (no kernel driver)
+Narrator
+Nearby sharing
+Needs Office or LibreOffice (free)
+Needs a password: opening Windows' Wi-Fi list
+Network and internet
+Network on the dock
+Network speed
+Network speed always shown
+Never
+New event
+New note
+New notifications drop down from the island
+New notifications from your apps show up here
+Next Google Calendar or iCal event with live countdown
+Next display
+Next to the original, which is unchanged
+Next: {}
+Night light
+Night light can't be changed on this Windows build
+No Google OAuth JSON found. Use Import JSON or copy the client_secret JSON file.
+No Wi-Fi adapter
+No app is playing sound
+No app matches
+No audio devices
+No lyrics for this track
+No matches
+No more fit
+No networks found
+No notes yet
+No output device
+No paired devices
+No place by that name
+No recent files
+No screenshot
+No sound device
+No unread WhatsApp messages
+No unread messages
+No upcoming events
+No wireless displays found
+None. Use the bell-off button on a notification to mute its app.
+None. Use the button on a clipboard item to skip its app.
+Normal
+Not adjustable on this screen
+Not all converted
+Not available
+Not connected
+Not converted
+Not converted: {}
+Not converted: {} and {} more
+Not read yet
+Not set up
+Not supported on this Windows build
+Not there now
+Notch
+Notes
+Nothing came out of that file
+Nothing copied yet
+Nothing on this day
+Nothing playing
+Nothing to do
+Notification access is off
+Notifications
+Notifications aren't set up: {}. You can do it later in the Notifications tab.
+Notifications couldn't be set up: {}
+Notifications in the island
+Notifications need your permission
+Notifications pill
+Notifications: not set up yet: see the Notifications tab
+Notifications: set up
+Nov
+Now
+Now playing
+Now playing bar
+Now playing compact
+Now playing mini
+OAuth 2.0 + PKCE (read & write events, DPAPI encrypted, no CASA audit).
+Ocean
+Oct
+Of the words in the island, the dock and Settings
+Off
+Off: the Windows key still opens Start
+Office couldn't be started
+Office couldn't convert that file
+Office took too long
+On
+On GitHub, every 10 minutes; they are installed when you say so
+On battery
+On the closed island, between the cover and the bars
+On the island, 10 minutes before each one starts
+On the left, under “Settings for my calendars”, pick a calendar.
+One moment
+One-click popover for Wi-Fi, Bluetooth, Hotspot and Airplane
+Only icons on the buttons
+Only read: Aurari Dock never changes your calendar.
+Only that screen's
+Opacity
+Open
+Open Aurari Dock Search directly from the dock
+Open Aurari Dock when you sign in
+Open Calendar
+Open Gmail
+Open Google Calendar's settings with the button below.
+Open Notes
+Open Outlook's shared calendar settings with the button below.
+Open Task Manager
+Open Todo
+Open Todoist's integration settings with the button below.
+Open Widgets
+Open Windows on-screen touch keyboard in one click
+Open after hovering
+Open config file
+Open corners
+Open data folder
+Open height
+Open licenses
+Open network
+Open task badge shared live with the Island Todo tab
+Open width
+Open {}
+Open-source attribution and MIT license
+Opening browser for Google Calendar sign-in…
+Opens Windows' search
+Opens the Search tab from any app
+Over maximised windows
+PC screen only
+Paired
+Partly cloudy
+Paste JSON
+Paste email & password
+Paste link
+Paste on click
+Pause
+Pause in games
+Pause notch
+Paused
+Permission wasn't given
+Pick an area or a window, from any app
+Pin to taskbar
+Pinned
+Pinned items are always kept
+Play/pause icon pill with full media popover
+Player to follow
+Pomodoro
+Pop up when Windows' banners are off
+Popup time
+Popups
+Power and battery
+Precision stopwatch with lap history popover
+Press Enter to save
+Preview files with Space
+Printers and scanners
+Privacy and security
+Productivity
+Profile
+Profile: {}
+Project
+Push the pointer against the edge to bring the dock back
+Quick
+Quick Controls
+Quick controls
+Quick countdown presets (5, 15, 25, 60 min) in one click
+Quick microphone mute button with live in-use indicator
+Quick notes preview shared with the Island Notes tab
+Quick popover listing recently opened files
+Quick search
+Quick settings
+Quick settings button
+Quick system actions launcher (Lock, Sleep, Settings…)
+Quick toggles
+Quit
+RAM
+Rain
+Reading drives…
+Ready to paste; each one is saved in your Screenshots folder too
+Recent
+Recently opened
+Reconnect
+Recovery
+Recycle Bin
+Recycle Bin is empty
+Refresh
+Reminder
+Remote Desktop
+Remove
+Remove Aurari Dock
+Remove Aurari Dock from this PC?
+Removing. Windows may ask for your permission…
+Reset
+Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.
+Restart
+Retro split-flap dark tiles for hours and minutes
+Reverted to Windows notifications mode.
+Right
+Rose
+Same as Windows
+Sampling processes…
+Sat
+Save
+Saved as {}
+Saved just now
+Saved {} (DPAPI) — checking inbox…
+Saved {} ago
+Say Yes when Windows asks
+Screen
+Screen {}
+Screens
+Screenshot
+Screenshot capture
+Screenshot key
+Screenshot taken
+Scroll over the dock to turn the volume
+Search
+Search key
+Search on the dock
+Search the web for “{}”
+Second screen only
+Secured
+Segment clock
+Semicircular arc battery gauge
+Sep
+Set a city in the Widgets tab
+Set up
+Set up IMAP App Password in Settings for live inbox sync
+Setting up
+Settings
+Settings and clipboard history live here
+Settings error
+Seven-day week strip highlighting today
+Seven-segment digital clock display
+Shape
+Short break
+Shorter track pill for tighter docks
+Show Windows taskbar
+Show Windows' taskbar
+Show desktop
+Show hidden icons
+Show it
+Show notch
+Show notifications
+Show tray icon
+Showers
+Shown when you have more than one; a click switches
+Shows item count with quick open and empty actions
+Shows when it's muted or in use; a click opens its settings
+Shrink to a thin line so it never covers tabs
+Side
+Sign-in options
+Silence Windows notification toasts in one click
+Size
+Sky icon paired with current weather condition
+Sleep
+Snow
+Solid when closed
+Some files are still in use: {}
+Song title on the closed island
+Sound
+Sound on the dock
+Sound output
+Space between an island dock and the screen edge
+Speakers
+Start
+Start button
+Start on the dock
+Start settings
+Start with Windows
+Startup apps
+Startup, updates and where the island shows
+Sticky keys
+Sticky keys aren't available
+Stopped; the rest wasn't converted
+Stopwatch
+Storage
+Sun
+Sunrise & sunset
+Sunset
+Switch Smart Dock widget presets (also in the dock right-click menu)
+Switch Windows between Dark and Light mode in one click
+Switch to Work or Gamer automatically when matching apps are focused
+Sync now
+Sync, create and delete events directly with your phone and Google account
+Synced lyrics
+Syncing Google Calendar…
+System
+System monitor
+Tabs
+Task Manager
+Task Manager order
+Task Manager rows
+Taskbar
+Taskbar settings
+Tasks
+Temperature
+Temperature alongside humidity and wind speed
+Text
+Text size
+That PDF can't be read
+That calendar is here already.
+That device can only be connected from Windows' Bluetooth settings
+That didn't work
+That file can't be read
+That file has a password
+That file has no name
+That folder can't be written to
+That isn't a calendar link: copy the link first, then press Paste link.
+That kind of file can't be converted
+That link gives a web page, not a calendar: copy the secret (iCal) address.
+That picture couldn't be written
+That time is over
+The Windows logo in your accent colour, or in Windows' blue
+The closed island stays a thin line; hover it to see the music
+The dock sits in the middle of this edge
+The last ones show here
+The link didn't answer: check the internet connection, or copy it again.
+The notch already shows the time when nothing is playing
+The one playing
+The shelf is full
+The update couldn't be put in place. Nothing has changed.
+The update is being fetched again
+The weather service didn't answer
+The window couldn't be opened.
+Their copies stay out of the history
+Theme
+Theme toggle
+Theme, shape and size of the island
+Themes
+Themes without an accent of their own use it, and follow when it changes
+Then go to another folder or app and drag them out again
+There is no room for the pictures
+There is no room to work in
+There is no update
+These never pop up
+Thin line
+Thin line thickness
+Thin line while music plays
+This file can't be made into that format
+This file can't be read: {}
+This file couldn't be converted
+This file isn't whole ({} names)
+This is Aurari Dock {}
+This is the newest
+This needs Microsoft Office or LibreOffice
+Three mini analog dials for global time zones
+Thu
+Thunderstorm
+Time progress
+Time's up
+Timer
+To drag out again anywhere
+To {}  ·  {}%
+To-dos
+Today
+Today & forecast
+Today {} to {}
+Today's high and low temperatures with 3-day outlook
+Today's sunrise and sunset times
+Todo
+Tomorrow
+Tools
+Top
+Top CPU
+Top RAM
+Touch keyboard
+Touchpad
+Town or city
+Track title paired with live playback progress bar
+Tray icons
+Troubleshoot
+Try another word, or another tab
+Tue
+Turn auto-hide off
+Turn auto-hide on
+Turn off an app's banners in Windows to see it only here
+Turn on location for desktop apps to see networks
+Turn on the color filter shortcut in Settings once
+Type your town to see it here
+Typing
+Unavailable
+Under the record: the apps' icons, without their names
+Under “Publish a calendar”, pick a calendar and “Can view all details”, then Publish.
+Unknown title
+Unpin from taskbar
+Unread WhatsApp badge and message preview from Windows notifications
+Unread badges
+Unread count and inbox preview via notifications or read-only IMAP
+Unread notification count; click opens Notifications
+Until {}
+Untitled window
+Up to 8 calendars can be followed.
+Upcoming hours temperature strip
+Update
+Update ready
+Updated
+Updates
+Updates come from the Microsoft Store
+Upload
+Use Aurari Dock's taskbar
+Using Windows notifications (no login required). Optional: IMAP App Password.
+VPN
+Version {}
+Violet
+Visual dot progress of the current day
+Visual dot progress of the current month
+Visual dot progress of the current year
+Voice access
+Volume
+Volume bar and one-click audio output switcher
+Volume mixer
+Volume per app
+Volume with the wheel
+Volume, Wi-Fi and more in one click
+Wait for this one first
+Waiting for sign-in in your browser…
+Weather
+Weather details
+Weather status
+Wed
+What drops down from the island
+What the closed island shows
+What you copy, kept for later
+Whatever you start shows up here
+WhatsApp
+When a network connects or disconnects
+When nothing is playing
+When several apps have music, the island shows this one
+Where Aurari Dock goes
+Where things are kept, and the version
+Which monitor shows the island
+Which tabs the open island has, and their keys
+While something plays
+White
+Wi-Fi
+Wi-Fi is off
+Wi-Fi or cable; a click shows how fast it is
+Wider while music plays, with the title and artist beside the cover
+Widget
+Widget gallery
+Widgets
+Windows
+Windows Security
+Windows Update
+Windows accent colour
+Windows asks for your permission once
+Windows asks once; Aurari Dock then restarts
+Windows behind don't show through; music colours still do
+Windows blue
+Windows can't read that picture
+Windows couldn't join {}
+Windows couldn't list Wi-Fi networks
+Windows couldn't switch the display mode
+Windows didn't allow it just now
+Windows didn't change the mobile hotspot
+Windows didn't take the certificate
+Windows didn't turn {} on
+Windows go under the dock
+Windows has no support for this file's format
+Windows hasn't found your Bluetooth devices. If its own Bluetooth page keeps searching too, Windows can look for the problem.
+Windows kept {} on
+Windows notifications in the island
+Windows refused the change
+Windows refused the change ({})
+Windows' folder wasn't found
+Windows' picture support is missing
+Windows' search isn't running, so files are left out
+Wired
+With Auto-hide off: maximised windows fill the screen
+With Auto-hide on
+With more than one screen
+Without it, right-click the island for Settings and Quit
+Without it, the strip lights up only under the pointer
+Work
+Working on it…
+World clocks
+World time
+Write something down…
+W{}
+Year progress
+Yesterday
+You're all caught up
+Your calendars
+Your info
+Your {} minute timer
+admin
+min
+not on this PC yet
+now
+permission wasn't given
+there is no app to update
+{} PDFs
+{} bytes
+{} days ago
+{} documents
+{} done
+{} events
+{} files saved
+{} free
+{} is out of range
+{} is ready
+{} is taken by another app. Pick other keys in Settings, Tabs.
+{} items · {}
+{} more, scroll here
+{} on the shelf
+{} pictures
+{} presentations
+{} sound files
+{} spreadsheets
+{} unread
+{} videos
+{} · {} active
+{} — {} windows
+{}, feels like {}
+{}: open the island and click Update
+{}d
+{}h
+{}m

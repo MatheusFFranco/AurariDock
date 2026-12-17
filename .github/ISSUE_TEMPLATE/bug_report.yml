@@ -1,0 +1,57 @@
+name: Bug report
+description: Something in Aurari Dock doesn't work as expected.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please check [open issues](https://github.com/MatheusFFranco/AurariDock/issues) first.
+        Before uploading screenshots, hide personal information (emails, tokens, Wi-Fi names, messages).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you see, and what did you expect instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the island or dock
+        2. Click ...
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Aurari Dock version
+      description: Shown in Settings → Data & about.
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: Installation method
+      options:
+        - Setup installer (AurariDock-Setup.exe)
+        - Portable ZIP
+        - Built from source
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      description: Press Win+R, type winver, and press Enter.
+      placeholder: "Windows 11 25H2, build 26300"
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Additional context
+      description: Screenshots, multi-monitor setup, or other taskbar utilities.

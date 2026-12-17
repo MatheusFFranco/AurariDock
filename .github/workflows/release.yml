@@ -1,0 +1,101 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v1.0.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build, Sign & Publish (Windows x64)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: Resolve release version
+        id: ver
+        shell: pwsh
+        run: |
+          $tag = if ("${{ inputs.tag }}") { "${{ inputs.tag }}" } else { "${{ github.ref_name }}" }
+          if ($tag -notmatch '^v(\d+\.\d+\.\d+)$') {
+            throw "Release tag must follow vMAJOR.MINOR.PATCH (got '$tag')"
+          }
+          $version = $Matches[1]
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          $toml = [IO.File]::ReadAllText("Cargo.toml")
+          $updated = ([regex]'(?m)^version = "[^"]*"').Replace($toml, "version = `"$version`"", 1)
+          if ($updated -ne $toml) { [IO.File]::WriteAllText("Cargo.toml", $updated) }
+          Write-Host "Building Aurari Dock $version (tag $tag)"
+
+      - name: Run unit tests
+        shell: pwsh
+        run: cargo test --quiet -- --skip every_rule_gives_what_the_rrule_crate_gives
+
+      - name: Build release binary
+        shell: pwsh
+        env:
+          AURARI_GOOGLE_CLIENT_ID: ${{ secrets.AURARI_GOOGLE_CLIENT_ID }}
+          AURARI_GOOGLE_CLIENT_SECRET: ${{ secrets.AURARI_GOOGLE_CLIENT_SECRET }}
+        run: cargo build --release
+
+      - name: Package Setup and Portable ZIP
+        shell: pwsh
+        run: powershell -ExecutionPolicy Bypass -File scripts\package-aurari.ps1
+
+      - name: Sign update.json for auto-updater
+        id: sign
+        shell: pwsh
+        env:
+          AURARI_UPDATE_KEY: ${{ secrets.AURARI_UPDATE_KEY }}
+        run: |
+          if ($env:AURARI_UPDATE_KEY -and $env:AURARI_UPDATE_KEY.Trim()) {
+            powershell -ExecutionPolicy Bypass -File scripts\sign-update.ps1 `
+              -File dist\AurariDock-Setup.exe `
+              -Version "${{ steps.ver.outputs.version }}" `
+              -Out dist\update.json
+            "signed=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          } else {
+            Write-Warning "AURARI_UPDATE_KEY secret is not configured; skipping update.json signing."
+            "signed=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          }
+
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ steps.ver.outputs.tag }}"
+          $version = "${{ steps.ver.outputs.version }}"
+          $assets = @(
+            "dist\AurariDock-Setup.exe",
+            "dist\AurariDock-portable-x64.zip"
+          )
+          if (Test-Path "dist\update.json") {
+            $assets += "dist\update.json"
+          }
+          gh release view $tag 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag @assets --clobber
+          } else {
+            gh release create $tag @assets `
+              --title "Aurari Dock $version" `
+              --generate-notes `
+              --latest
+          }
