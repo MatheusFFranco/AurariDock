@@ -2,9 +2,9 @@
 
 <img src="Logo/logo-FULLNAME.svg" width="300" alt="Aurari Dock">
 
-### Lightweight native Smart Dock & Dynamic Island for Windows 11
+### Lightweight native Smart Dock, Dynamic Island & Aurari Studio for Windows 11
 
-**Written in Rust · Direct2D & Windows.UI.Composition · ~3 MB single binary · No Electron, no WebView2**
+**Written in Rust · Direct2D & Windows.UI.Composition · ~3.3 MB single binary · No Electron, no WebView2**
 
 [![Latest Release](https://img.shields.io/github/v/release/MatheusFFranco/AurariDock)](https://github.com/MatheusFFranco/AurariDock/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
@@ -16,17 +16,37 @@
 
 ---
 
-**Aurari Dock** replaces the Windows 11 taskbar with a hardware-accelerated glass **Smart Dock** featuring **62 built-in widgets** and pairs it with a top **Dynamic Island** — built natively with Rust 2024, `windows-rs`, `Direct2D`, `DirectWrite`, and `Windows.UI.Composition`.
+**Aurari Dock** brings together three native desktop tools in one lightweight binary: a hardware-accelerated **Smart Dock** with **62 built-in widgets**, a top **Dynamic Island**, and **Aurari Studio** (an Obsidian-compatible Markdown, Canvas & Graph workspace) — built with Rust 2024, `windows-rs`, `Direct2D`, `DirectWrite`, and `Windows.UI.Composition`.
 
 ## Highlights
 
-- **Ultra-lightweight (~3 MB binary):** Native Win32/Direct2D rendering with idle GPU/working-set trimming and automatic pause during fullscreen games.
-- **Smart Dock with 62 built-in widgets:** System telemetry (CPU, GPU, RAM, Disk, Network, Battery, Fan/Temp), Media & Audio controls, Apps & Recent Files, Clocks & World Time, Productivity (Pomodoro, Timer, Stopwatch, Todo, Notes, Clipboard, Calendar), Weather (Open-Meteo), and Gmail unread badge.
-- **Visual Widget Gallery:** Browse, search, filter by category, and toggle widgets from a visual settings gallery — plus drag-and-drop app reordering and Start Menu positioning above the dock.
-- **Dynamic Island:** Top-edge pill that expands into Music (with synced lyrics), Search (`Alt+Space`), Calendar & Reminders, Notes, File Shelf, Widgets (Weather, Drives, Timer), Tools (Screenshots & File Converter), Task Manager, Clipboard History, Notifications, Quick Controls, and Todo.
-- **Google Calendar OAuth 2.0 (Read & Write):** Syncs events directly with your phone and lets you create or delete calendar events with quick date/time selectors and a manual Sync button right inside the Island.
-- **Signature "Aurari" Theme & Glass Effects:** Layered acrylic/glass depth, smooth spring animations, customizable accents, and Windows 11 24H2/25H2 native shell integration.
+- **Ultra-lightweight (~3.3 MB binary):** Native Win32/Direct2D rendering with idle GPU/working-set trimming and automatic pause during fullscreen games.
+- **Aurari Studio (`Ctrl+Alt+N`):** Standalone Obsidian-compatible workspace with:
+  - **Notes (Read / Edit / Split):** Inline images (`![[image.png]]` and `![alt](image.png)` even mid-paragraph), clickable `[[wikilinks]]`, `#tags`, PDF cards, and Backlinks.
+  - **Canvas (`.canvas` JSON 1.0):** Infinite pan/zoom dot grid, zoom-invariant crisp borders, opaque app-themed cards with live Markdown formatting, right-click menu (Heading, Bold, Italic, List, Add/Remove arrows, Colors, Duplicate, Delete), `Ctrl+Z` / `Ctrl+Y` undo/redo, and collapsible sidebar (`Ctrl+B`).
+  - **Graph View:** Local & Global force-directed graph with `#tag` filtering and auto-sleep physics.
+  - **Drop to Notes Folder:** Drag images, PDFs, or `.md`/`.canvas` files onto the Island File Shelf to save them directly into your active notes folder or existing Obsidian vault.
+- **Smart Dock with 62 built-in widgets:** System telemetry (CPU, GPU, RAM, Disk, Network, Battery), Media & Audio controls, Apps & Recent Files, Clocks & World Time, Productivity (customizable Pomodoro with automatic Focus ↔ Break switching, Timer, Stopwatch, Todo, Notes, WhatsApp, Currency, Calendar), Weather, and Gmail unread badge.
+- **Visual Widget Gallery & Profiles:** Browse, filter by category, and toggle widgets visually — with `Normal`, `Work`, and `Gamer` profiles (auto-switchable by focused app), drag-and-drop reordering directly on the dock, and DPI-aware Start Menu alignment above the dock.
+- **Dynamic Island:** Top-edge pill that expands into Music (with synced lyrics), Search (`Alt+Space`), Calendar & Reminders, Notes (synced with your vault), File Shelf, Widgets (Weather, Drives, Timer), Tools (Screenshots & File Converter), Task Manager, Clipboard History, Notifications, Quick Controls, and Todo.
+- **Guided Welcome & What's New:** 5-step first-run setup wizard (live theme picker, taskbar toggle, optional weather city, optional Obsidian folder, startup & updates) plus a post-update **What's New** summary on every upgrade (Setup, Portable, or Store). Re-open both anytime in **Settings → Data & about**.
+- **13 Languages & Clear Copy:** Localized across 13 languages with clean, jargon-free wording — English, Portuguese (BR), Spanish, French, German, Chinese (Simplified), Japanese, Korean, Hindi, Russian, Vietnamese, Turkish, and Hebrew.
+- **Signature "Aurari" Theme:** Enabled by default with layered glass effects on the Island and Dock, solid theme-matched surfaces in Aurari Studio, smooth spring animations, and customizable accents.
+- **Google Calendar (Read & Write):** Syncs events directly with your phone and lets you create or delete events with quick date/time selectors and a manual Sync button right inside the Island.
 - **Local-first Privacy:** No tracking, no telemetry, no cloud account required. Tokens and sensitive clipboard items are encrypted per Windows user with DPAPI. See [PRIVACY.md](PRIVACY.md).
+
+## Keyboard Shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| `Ctrl+Alt+N` | Open **Aurari Studio** (Notes, Canvas & Graph) |
+| `Alt+Space` | Toggle quick Search in the Island |
+| `Ctrl+Print Screen` | Capture a region or window screenshot |
+| `Space` | Quick file preview in Windows Explorer / Desktop |
+| `Win+1..9` | Switch or launch pinned apps on the Dock |
+| `Ctrl+E` | Toggle Read / Edit mode inside Aurari Studio Notes |
+| `Ctrl+B` | Collapse or expand the Aurari Studio sidebar |
+| `Ctrl+Z` / `Ctrl+Y` | Undo / Redo in Aurari Studio Canvas and editors |
 
 ## Installation (Windows 11)
 
@@ -41,7 +61,7 @@ Download [AurariDock-portable-x64.zip](https://github.com/MatheusFFranco/AurariD
 
 ## Signed Auto-Updates
 
-Non-Store installations check [GitHub Releases](https://github.com/MatheusFFranco/AurariDock/releases/latest) for `update.json` and verify its **ECDSA P-256 + SHA-256** signature against the embedded public key in [res/update-key.txt](res/update-key.txt) before offering an update. Nothing is installed without your confirmation.
+Non-Store installations automatically check [GitHub Releases](https://github.com/MatheusFFranco/AurariDock/releases/latest) for `update.json` (enabled by default; toggleable in **Welcome** or **Settings → General**) and verify its **ECDSA P-256 + SHA-256** signature against the embedded public key in [res/update-key.txt](res/update-key.txt) before offering an update. Nothing is installed without your confirmation.
 
 ## Building from Source
 
