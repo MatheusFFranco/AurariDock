@@ -14,8 +14,13 @@ use std::time::UNIX_EPOCH;
 
 use chrono::Local;
 use serde::{Deserialize, Serialize};
+use windows::Win32::Foundation::HWND;
+use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree};
+use windows::Win32::UI::Shell::{FOS_FORCEFILESYSTEM, FOS_PICKFOLDERS, FileOpenDialog, IFileOpenDialog, SIGDN_FILESYSPATH};
+use windows::core::HSTRING;
 
 use crate::config::data_dir;
+use crate::i18n::tr;
 use crate::kept;
 use graph::{ForceGraph, GraphEdge, GraphNode};
 use markdown::{LinkRef, parse_markdown};
@@ -476,23 +481,164 @@ pub fn save_attachment(root: &Path, filename: &str, bytes: &[u8]) -> Result<Stri
     }
     let dir = root.join("attachments");
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let mut candidate = dir.join(base);
-    if candidate.exists() {
-        let p = Path::new(base);
-        let stem = p.file_stem().and_then(|s| s.to_str()).unwrap_or("file");
-        let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("");
-        for n in 2..1000u32 {
-            let name = if ext.is_empty() { format!("{stem}-{n}") } else { format!("{stem}-{n}.{ext}") };
-            let next = dir.join(&name);
-            if !next.exists() {
-                candidate = next;
-                break;
-            }
-        }
-    }
+    let candidate = collision_free_path(&dir, base);
     std::fs::write(&candidate, bytes).map_err(|e| e.to_string())?;
     let rel = candidate.strip_prefix(root).map_err(|e| e.to_string())?;
     Ok(rel.to_string_lossy().replace('\\', "/"))
+}
+
+fn collision_free_path(dir: &Path, filename: &str) -> PathBuf {
+    let first = dir.join(filename);
+    if !first.exists() {
+        return first;
+    }
+    let p = Path::new(filename);
+    let stem = p.file_stem().and_then(|s| s.to_str()).unwrap_or("file");
+    let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("");
+    for n in 2..1000u32 {
+        let name = if ext.is_empty() { format!("{stem}-{n}") } else { format!("{stem}-{n}.{ext}") };
+        let next = dir.join(&name);
+        if !next.exists() {
+            return next;
+        }
+    }
+    dir.join(format!("{stem}-{}", Local::now().format("%H%M%S")))
+}
+
+/// Derives a clean, unique `.md` filename inside `root` from a note's first non-empty line.
+pub fn unique_note_name(root: &Path, desired_title: &str) -> String {
+    let raw_line = desired_title
+        .lines()
+        .map(str::trim)
+        .find(|l| !l.is_empty())
+        .unwrap_or("")
+        .trim_start_matches('#')
+        .trim();
+    let mut clean: String = raw_line
+        .chars()
+        .map(|c| {
+            if matches!(c, '\\' | '/' | ':' | '*' | '?' | '"' | '<' | '>' | '|') || c.is_control() {
+                ' '
+            } else {
+                c
+            }
+        })
+        .collect();
+    // Collapse consecutive spaces and strip trailing dots/spaces (Windows path rule).
+    clean = clean.split_whitespace().collect::<Vec<_>>().join(" ");
+    let clean: String = clean.trim_matches(|c: char| c == '.' || c.is_whitespace()).chars().take(64).collect();
+    let base = if clean.trim().is_empty() {
+        format!("Note {}", Local::now().format("%Y-%m-%d %H-%M"))
+    } else {
+        clean.trim().to_string()
+    };
+
+    let first = format!("{base}.md");
+    if !root.join(&first).exists() {
+        return first;
+    }
+    for n in 2..1000u32 {
+        let cand = format!("{base} {n}.md");
+        if !root.join(&cand).exists() {
+            return cand;
+        }
+    }
+    format!("{base} {}.md", Local::now().format("%H%M%S"))
+}
+
+/// One-time migration of legacy `data\notes.json` into the built-in `data\vault\` folder.
+/// Never runs on custom Obsidian vaults selected by the user.
+pub fn migrate_legacy_notes_if_needed(root: &Path) {
+    if root != default_vault_dir() {
+        return;
+    }
+    let marker = root.join(".aurari_migrated_notes");
+    if marker.exists() {
+        return;
+    }
+    let legacy = crate::notes::tidied(&kept::load::<Vec<crate::notes::Note>>(&data_dir().join("notes.json")));
+    for note in &legacy {
+        let rel = unique_note_name(root, note.title());
+        let _ = write_note(root, &rel, &note.text);
+    }
+    let _ = std::fs::write(&marker, b"1");
+}
+
+/// Deletes a file inside `root` safely (rejecting path traversal).
+pub fn delete_note(root: &Path, rel_path: &str) -> Result<(), String> {
+    let path = safe_join(root, rel_path).ok_or_else(|| "Invalid vault path".to_string())?;
+    if path.is_file() {
+        std::fs::remove_file(&path).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+/// Imports external files (`.md`, `.canvas`, images, PDFs, assets) into `root`.
+/// Markdown & Canvas files are placed at `root`; attachments go into `attachments/`
+/// and are referenced inside `Inbox.md` so they show up immediately in notes & graph.
+pub fn import_files_into_vault(root: &Path, files: &[String]) -> Result<Vec<String>, String> {
+    std::fs::create_dir_all(root).map_err(|e| e.to_string())?;
+    let mut imported = Vec::new();
+    for src_str in files {
+        let src = Path::new(src_str);
+        if !src.is_file() {
+            continue;
+        }
+        let Some(fname) = src.file_name().and_then(|n| n.to_str()) else { continue };
+        let Ok(bytes) = std::fs::read(src) else { continue };
+        let kind = FileKind::from_path(src);
+        match kind {
+            FileKind::Markdown | FileKind::Canvas => {
+                let dst = collision_free_path(root, fname);
+                if std::fs::write(&dst, &bytes).is_ok()
+                    && let Ok(rel) = dst.strip_prefix(root)
+                {
+                    imported.push(rel.to_string_lossy().replace('\\', "/"));
+                }
+            }
+            _ => {
+                if let Ok(rel) = save_attachment(root, fname, &bytes) {
+                    let link = if matches!(kind, FileKind::Image | FileKind::Pdf) {
+                        format!("![[{rel}]]")
+                    } else {
+                        format!("[[{rel}]]")
+                    };
+                    let _ = append_quick_capture(root, &link);
+                    imported.push(rel);
+                }
+            }
+        }
+    }
+    if imported.is_empty() {
+        Err("No files could be imported".into())
+    } else {
+        Ok(imported)
+    }
+}
+
+/// Native Windows folder picker to connect any Obsidian or local Vault directory.
+pub fn pick_vault_folder(owner: HWND) -> Option<PathBuf> {
+    unsafe {
+        let dialog: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).ok()?;
+        let opts = dialog.GetOptions().ok()?;
+        dialog.SetOptions(opts | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM).ok()?;
+        let _ = dialog.SetTitle(&HSTRING::from(tr("Choose Vault folder")));
+        dialog.Show(Some(owner)).ok()?;
+        let item = dialog.GetResult().ok()?;
+        let ptr = item.GetDisplayName(SIGDN_FILESYSPATH).ok()?;
+        let path = ptr.to_string().ok().map(PathBuf::from);
+        CoTaskMemFree(Some(ptr.0 as *const _));
+        path
+    }
+}
+
+/// Short display name of the active vault folder (e.g. `"vault"` or `"DesignVault"`).
+pub fn vault_display_name(root: &Path) -> String {
+    root.file_name()
+        .and_then(|n| n.to_str())
+        .filter(|s| !s.is_empty())
+        .unwrap_or("Vault")
+        .to_string()
 }
 
 #[cfg(test)]
@@ -533,6 +679,27 @@ mod tests {
 
         // Path traversal must be rejected
         assert!(safe_join(&dir, "../escape.md").is_none());
+        assert!(delete_note(&dir, "../escape.md").is_err());
+
+        // Unique naming + Windows char sanitization
+        assert_eq!(unique_note_name(&dir, "# Color: Study? / UI"), "Color Study UI.md");
+        assert_eq!(unique_note_name(&dir, "# Color"), "Color 2.md");
+
+        // Import external files (.md to root, image to attachments + Inbox.md)
+        let ext_src = dir.join("_src");
+        std::fs::create_dir_all(&ext_src).unwrap();
+        let src_md = ext_src.join("Imported.md");
+        let src_img = ext_src.join("mood.png");
+        std::fs::write(&src_md, "# Imported").unwrap();
+        std::fs::write(&src_img, b"PNGDATA").unwrap();
+        let added = import_files_into_vault(&dir, &[src_md.to_string_lossy().into(), src_img.to_string_lossy().into()]).unwrap();
+        assert!(added.iter().any(|p| p == "Imported.md"));
+        assert!(added.iter().any(|p| p == "attachments/mood.png"));
+        let inbox = std::fs::read_to_string(dir.join("Inbox.md")).unwrap();
+        assert!(inbox.contains("![[attachments/mood.png]]"));
+
+        delete_note(&dir, "Imported.md").unwrap();
+        assert!(!dir.join("Imported.md").exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

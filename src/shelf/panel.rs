@@ -30,13 +30,11 @@ const GAP: f32 = 6.0;
 const PICTURE: f32 = 44.0;
 const SWITCH_W: f32 = 112.0;
 const RADIUS: f32 = 14.0;
-/// How much of the width the shelf has while files that can be converted are
-/// over the island.
-const KEEP_PART: f32 = 0.6;
 /// Explorer moves files after the drop.
 const MOVED_AFTER: Duration = Duration::from_millis(1500);
 
 const GLYPH_SHELF: char = '\u{E7B8}';
+const GLYPH_VAULT: char = '\u{E70B}';
 const GLYPH_CONVERT: char = '\u{E90F}';
 const GLYPH_FILE: char = '\u{E7C3}';
 const GLYPH_REMOVE: char = '\u{E711}';
@@ -77,13 +75,27 @@ fn faint(c: Rgba, a: u8) -> Rgba {
     Rgba(c.0, c.1, c.2, a)
 }
 
-/// Where to drop to keep files, and to convert them.
-fn zones(area: RectF, convert: bool) -> (RectF, Option<RectF>) {
+/// Where to drop to keep files, save into the active Vault, or convert them.
+fn zones(area: RectF, convert: bool) -> (RectF, RectF, Option<RectF>) {
     if !convert {
-        return (area, None);
+        let avail = (area.w - GAP).max(1.0);
+        let w_keep = avail * 0.54;
+        let w_vault = avail - w_keep;
+        return (
+            RectF { w: w_keep, ..area },
+            RectF { x: area.x + w_keep + GAP, w: w_vault, ..area },
+            None,
+        );
     }
-    let w = (area.w - GAP) * KEEP_PART;
-    (RectF { w, ..area }, Some(RectF { x: area.x + w + GAP, w: area.w - w - GAP, ..area }))
+    let avail = (area.w - 2.0 * GAP).max(1.0);
+    let w_keep = avail * 0.36;
+    let w_vault = avail * 0.34;
+    let w_tools = avail - w_keep - w_vault;
+    (
+        RectF { w: w_keep, ..area },
+        RectF { x: area.x + w_keep + GAP, w: w_vault, ..area },
+        Some(RectF { x: area.x + w_keep + GAP + w_vault + GAP, w: w_tools, ..area }),
+    )
 }
 
 /// A glyph, a title and a line below it, in the middle of `r`.
@@ -142,7 +154,12 @@ impl ShelfPanel {
 
     /// The pointer is where files are converted, not kept.
     fn for_tools(&self, convert: bool) -> bool {
-        zones(self.area, convert).1.is_some_and(|z| z.contains(self.at.0, self.at.1))
+        zones(self.area, convert).2.is_some_and(|z| z.contains(self.at.0, self.at.1))
+    }
+
+    /// The pointer is over the middle "Save to Vault" drop zone.
+    fn for_vault(&self, convert: bool) -> bool {
+        zones(self.area, convert).1.contains(self.at.0, self.at.1)
     }
 
     fn take(&mut self, files: &[String]) {
@@ -180,13 +197,17 @@ impl ShelfPanel {
 
     fn draw_zones(&self, p: &mut Painter, area: RectF, convert: bool) {
         let theme = p.theme.clone();
-        let (keep, to_tools) = zones(area, convert);
+        let (keep, to_vault, to_tools) = zones(area, convert);
         let for_tools = self.for_tools(convert);
+        let for_vault = !for_tools && self.for_vault(convert);
+        let for_keep = !for_tools && !for_vault;
+        let vault_name = crate::vault::vault_display_name(&crate::vault::VaultConfig::load().active_root());
         let mut zone = |r: RectF, glyph, title: &str, detail: &str, on: bool| {
             p.round_rect(r, RADIUS, if on { faint(theme.accent, 0x3A) } else { faint(theme.text, 0x12) });
             sign(p, r, glyph, if on { theme.accent } else { theme.subtext }, title, detail);
         };
-        zone(keep, GLYPH_SHELF, tr("Keep on the shelf"), tr("To drag out again anywhere"), !for_tools);
+        zone(keep, GLYPH_SHELF, tr("Keep on the shelf"), tr("Drag out again anywhere"), for_keep);
+        zone(to_vault, GLYPH_VAULT, tr("Save to Vault"), &vault_name, for_vault);
         if let Some(r) = to_tools {
             zone(r, GLYPH_CONVERT, tr("Convert"), tr("Into another format"), for_tools);
         }
@@ -356,6 +377,19 @@ impl Panel for ShelfPanel {
                     ctx.tx.send(AppEvent::Tool(tools::News::Files(files.clone())));
                     return true;
                 }
+                if self.for_vault(*convert) {
+                    let root = crate::vault::VaultConfig::load().active_root();
+                    crate::vault::ensure_default_vault(&root);
+                    if let Ok(added) = crate::vault::import_files_into_vault(&root, files) {
+                        ctx.tx.send(AppEvent::VaultChanged);
+                        ctx.tx.send(AppEvent::Note {
+                            glyph: GLYPH_VAULT,
+                            title: tr("Vault").to_string(),
+                            detail: trf("{} saved to Vault", &[&added.len()]),
+                        });
+                    }
+                    return true;
+                }
                 self.load(data_dir().join("shelf.json"));
                 self.take(files);
                 self.look(Duration::ZERO, ctx.tx);
@@ -418,8 +452,11 @@ mod tests {
         let mut s = ShelfPanel { area: RectF { x: 0.0, y: 40.0, w: 500.0, h: 200.0 }, ..ShelfPanel::default() };
         s.on_hover(450.0, 100.0);
         assert!(s.for_tools(true) && !s.for_tools(false));
-        s.on_hover(100.0, 100.0);
-        assert!(!s.for_tools(true));
+        assert!(s.for_vault(false));
+        s.on_hover(260.0, 100.0);
+        assert!(!s.for_tools(true) && s.for_vault(true));
+        s.on_hover(60.0, 100.0);
+        assert!(!s.for_tools(true) && !s.for_vault(true) && !s.for_vault(false));
     }
 
     fn filled(p: &mut Painter) -> ShelfPanel {

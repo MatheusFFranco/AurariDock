@@ -429,7 +429,6 @@ No app matches	没有匹配的应用
 No audio devices	未找到音频设备
 No lyrics for this track	此曲目没有歌词
 No matches	无匹配项
-No more fit	已满
 No networks found	未找到网络
 No notes yet	No notes yet
 No output device	没有输出设备
@@ -750,7 +749,6 @@ Thunderstorm	雷暴
 Time progress	时间进度
 Time's up	时间到
 Timer	计时器
-To drag out again anywhere	可随时拖出到任意位置
 To {}  ·  {}%	转换为 {}  ·  {}%
 To-dos	To-dos
 Today	今天
@@ -876,7 +874,6 @@ Work	Work
 Working on it…	正在处理…
 World clocks	世界时钟
 World time	世界时间
-Write something down…	写点什么…
 W{}	第 {} 周
 Year progress	今年进度
 Yesterday	昨天
@@ -917,3 +914,10 @@ there is no app to update	没有要更新的应用
 {}d	{}天
 {}h	{}小时
 {}m	{}分钟
+Vault	Vault
+Choose Vault folder	Choose Vault folder
+Write Markdown here…	Write Markdown here…
+Expand	Expand
+Save to Vault	Save to Vault
+Drag out again anywhere	Drag out again anywhere
+{} saved to Vault	{} saved to Vault

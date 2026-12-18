@@ -429,7 +429,6 @@ No app matches	일치하는 앱 없음
 No audio devices	오디오 장치 없음
 No lyrics for this track	이 곡의 가사가 없습니다
 No matches	일치 항목 없음
-No more fit	더 이상 추가할 수 없음
 No networks found	네트워크를 찾을 수 없음
 No notes yet	No notes yet
 No output device	출력 장치 없음
@@ -750,7 +749,6 @@ Thunderstorm	뇌우
 Time progress	시간 진행률
 Time's up	시간 종료
 Timer	타이머
-To drag out again anywhere	어디로든 다시 끌어 놓을 수 있습니다
 To {}  ·  {}%	{}(으)로  ·  {}%
 To-dos	To-dos
 Today	오늘
@@ -876,7 +874,6 @@ Work	Work
 Working on it…	처리 중…
 World clocks	세계 시계
 World time	세계 시각
-Write something down…	메모를 입력하세요…
 W{}	{}주차
 Year progress	연간 진행률
 Yesterday	어제
@@ -917,3 +914,10 @@ there is no app to update	업데이트할 앱이 없음
 {}d	{}일
 {}h	{}시간
 {}m	{}분
+Vault	Vault
+Choose Vault folder	Choose Vault folder
+Write Markdown here…	Write Markdown here…
+Expand	Expand
+Save to Vault	Save to Vault
+Drag out again anywhere	Drag out again anywhere
+{} saved to Vault	{} saved to Vault

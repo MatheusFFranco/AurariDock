@@ -429,7 +429,6 @@ No app matches	Không có ứng dụng nào khớp
 No audio devices	Không có thiết bị âm thanh
 No lyrics for this track	Không có lời cho bài hát này
 No matches	Không có kết quả khớp
-No more fit	Không còn chỗ chứa thêm
 No networks found	Không tìm thấy mạng nào
 No notes yet	No notes yet
 No output device	Không có thiết bị đầu ra
@@ -750,7 +749,6 @@ Thunderstorm	Dông
 Time progress	Time progress
 Time's up	Hết giờ
 Timer	Hẹn giờ
-To drag out again anywhere	Để kéo ra lại ở bất cứ đâu
 To {}  ·  {}%	Đến {}  ·  {}%
 To-dos	To-dos
 Today	Hôm nay
@@ -876,7 +874,6 @@ Work	Work
 Working on it…	Đang xử lý…
 World clocks	World clocks
 World time	World time
-Write something down…	Ghi gì đó xuống…
 W{}	Tuần {}
 Year progress	Year progress
 Yesterday	Hôm qua
@@ -917,3 +914,10 @@ there is no app to update	không có ứng dụng để cập nhật
 {}d	{}ng
 {}h	{}g
 {}m	{}p
+Vault	Vault
+Choose Vault folder	Choose Vault folder
+Write Markdown here…	Write Markdown here…
+Expand	Expand
+Save to Vault	Save to Vault
+Drag out again anywhere	Drag out again anywhere
+{} saved to Vault	{} saved to Vault

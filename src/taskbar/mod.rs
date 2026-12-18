@@ -224,6 +224,8 @@ enum Deferred {
     CalendarsChanged,
     /// Shared `todos.json` updated.
     TodosChanged,
+    /// Active Vault updated.
+    VaultChanged,
     /// Automatic profile override from foreground process rules (`None` = manual profile).
     AutoProfile(Option<ProfileMode>),
 }
@@ -441,6 +443,7 @@ fn run(job: Deferred) {
         Deferred::Gmail(g) => slot.iter_mut().for_each(|h| h.on_gmail(g.clone())),
         Deferred::CalendarsChanged => slot.iter_mut().for_each(Host::on_calendars_changed),
         Deferred::TodosChanged => slot.iter_mut().for_each(Host::on_todos_changed),
+        Deferred::VaultChanged => slot.iter_mut().for_each(Host::refresh_notes),
         Deferred::AutoProfile(p) => slot.iter_mut().for_each(|h| h.on_auto_profile(p)),
     });
 }
@@ -529,6 +532,7 @@ pub fn on_event(e: &AppEvent) {
         AppEvent::Gmail(g) => run(Deferred::Gmail(g.clone())),
         AppEvent::CalendarsChanged => run(Deferred::CalendarsChanged),
         AppEvent::TodosChanged => run(Deferred::TodosChanged),
+        AppEvent::VaultChanged => run(Deferred::VaultChanged),
         AppEvent::Notifications(all) => {
             // An app turned off in Windows gets no badge either.
             use crate::notifications::windows_settings::{Allowed, for_app};
@@ -1176,6 +1180,16 @@ impl Host {
             self.redraw_all();
         }
         if self.flyout.as_ref().and_then(|f| f.popover.as_ref()).is_some_and(|p| p.widget == slots::WidgetId::Todos) {
+            self.refresh_widget_popover(false);
+        }
+    }
+
+    pub(crate) fn refresh_notes(&mut self) {
+        self.widget_data.notes = widgets_prod::load_notes();
+        if self.slots.iter().any(|s| s.id == slots::WidgetId::Notes) {
+            self.redraw_all();
+        }
+        if self.flyout.as_ref().and_then(|f| f.popover.as_ref()).is_some_and(|p| p.widget == slots::WidgetId::Notes) {
             self.refresh_widget_popover(false);
         }
     }

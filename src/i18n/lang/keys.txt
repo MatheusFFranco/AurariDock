@@ -90,6 +90,7 @@ Charging
 Check for updates
 Checking Gmail inbox…
 Checking the link…
+Choose Vault folder
 Choose files
 Circular battery ring indicator
 Clear
@@ -183,6 +184,7 @@ Down and up beside the icon, every second
 Download
 Download the Desktop OAuth .json from Google Cloud and click Import JSON & connect.
 Drag all
+Drag out again anywhere
 Drag over an area, or click a window  ·  Enter takes everything  ·  Esc
 Drag widget pills directly on the dock to reorder them
 Drive {}
@@ -201,6 +203,7 @@ Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes
 Event title…
 Events from the calendars you use
 Every screen
+Expand
 Extend
 Feb
 Feels like
@@ -422,7 +425,6 @@ No app matches
 No audio devices
 No lyrics for this track
 No matches
-No more fit
 No networks found
 No notes yet
 No output device
@@ -594,6 +596,7 @@ Same as Windows
 Sampling processes…
 Sat
 Save
+Save to Vault
 Saved as {}
 Saved just now
 Saved {} (DPAPI) — checking inbox…
@@ -743,7 +746,6 @@ Thunderstorm
 Time progress
 Time's up
 Timer
-To drag out again anywhere
 To {}  ·  {}%
 To-dos
 Today
@@ -794,6 +796,7 @@ Upload
 Use Aurari Dock's taskbar
 Using Windows notifications (no login required). Optional: IMAP App Password.
 VPN
+Vault
 Version {}
 Violet
 Visual dot progress of the current day
@@ -869,7 +872,7 @@ Work
 Working on it…
 World clocks
 World time
-Write something down…
+Write Markdown here…
 W{}
 Year progress
 Yesterday
@@ -899,6 +902,7 @@ there is no app to update
 {} on the shelf
 {} pictures
 {} presentations
+{} saved to Vault
 {} sound files
 {} spreadsheets
 {} unread

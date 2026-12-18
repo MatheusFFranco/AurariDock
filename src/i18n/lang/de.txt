@@ -429,7 +429,6 @@ No app matches	Keine App passt
 No audio devices	Keine Audiogeräte
 No lyrics for this track	Kein Songtext für diesen Titel
 No matches	Keine Treffer
-No more fit	Kein Platz mehr
 No networks found	Keine Netzwerke gefunden
 No notes yet	No notes yet
 No output device	Kein Ausgabegerät
@@ -750,7 +749,6 @@ Thunderstorm	Gewitter
 Time progress	Zeitfortschritt
 Time's up	Zeit abgelaufen
 Timer	Timer
-To drag out again anywhere	Zum späteren Herausziehen an beliebiger Stelle
 To {}  ·  {}%	In {}  ·  {} %
 To-dos	To-dos
 Today	Heute
@@ -876,7 +874,6 @@ Work	Work
 Working on it…	Wird ausgeführt…
 World clocks	Weltuhren
 World time	Weltzeit
-Write something down…	Etwas notieren…
 W{}	KW {}
 Year progress	Jahresfortschritt
 Yesterday	Gestern
@@ -917,3 +914,10 @@ there is no app to update	keine App zum Aktualisieren
 {}d	{} Tg.
 {}h	{} Std.
 {}m	{} Min.
+Vault	Vault
+Choose Vault folder	Choose Vault folder
+Write Markdown here…	Write Markdown here…
+Expand	Expand
+Save to Vault	Save to Vault
+Drag out again anywhere	Drag out again anywhere
+{} saved to Vault	{} saved to Vault

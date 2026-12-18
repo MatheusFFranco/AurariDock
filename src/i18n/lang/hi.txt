@@ -429,7 +429,6 @@ No app matches	कोई ऐप नहीं मिला
 No audio devices	कोई ऑडियो डिवाइस नहीं
 No lyrics for this track	इस गाने के बोल नहीं हैं
 No matches	कोई मिलान नहीं
-No more fit	और जगह नहीं
 No networks found	कोई नेटवर्क नहीं मिला
 No notes yet	No notes yet
 No output device	कोई आउटपुट डिवाइस नहीं
@@ -750,7 +749,6 @@ Thunderstorm	आँधी-तूफ़ान
 Time progress	Time progress
 Time's up	समय समाप्त
 Timer	टाइमर
-To drag out again anywhere	कहीं भी फिर से बाहर खींचने के लिए
 To {}  ·  {}%	{} में  ·  {}%
 To-dos	To-dos
 Today	आज
@@ -876,7 +874,6 @@ Work	Work
 Working on it…	काम चल रहा है…
 World clocks	World clocks
 World time	World time
-Write something down…	कुछ लिखें…
 W{}	सप्ताह {}
 Year progress	Year progress
 Yesterday	बीता कल
@@ -917,3 +914,10 @@ there is no app to update	अपडेट करने के लिए को�
 {}d	{}दि
 {}h	{}घं
 {}m	{}मि
+Vault	Vault
+Choose Vault folder	Choose Vault folder
+Write Markdown here…	Write Markdown here…
+Expand	Expand
+Save to Vault	Save to Vault
+Drag out again anywhere	Drag out again anywhere
+{} saved to Vault	{} saved to Vault

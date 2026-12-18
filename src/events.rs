@@ -104,6 +104,10 @@ pub enum AppEvent {
     Gmail(crate::services::gmail::GmailState),
     /// Todos file changed from Smart Dock popover; reload Todo tab.
     TodosChanged,
+    /// Active Vault changed (notes added/edited/deleted, files dropped, or folder switched).
+    VaultChanged,
+    /// Expand button requested opening the standalone Vault Studio / Explorer target.
+    OpenVaultStudio { rel_path: Option<String> },
     /// Short notification banner to show on the Dynamic Island (e.g. Pomodoro/Timer done).
     Note { glyph: char, title: String, detail: String },
     /// Found by the Search tab's background threads.

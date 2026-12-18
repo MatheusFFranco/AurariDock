@@ -429,7 +429,6 @@ No app matches	Ninguna app coincide
 No audio devices	No hay dispositivos de audio
 No lyrics for this track	No hay letra para esta canción
 No matches	Sin resultados
-No more fit	No caben más
 No networks found	No se encontraron redes
 No notes yet	No notes yet
 No output device	Ningún dispositivo de salida
@@ -750,7 +749,6 @@ Thunderstorm	Tormenta
 Time progress	Progreso del tiempo
 Time's up	Se acabó el tiempo
 Timer	Temporizador
-To drag out again anywhere	Para arrastrar de nuevo a cualquier sitio
 To {}  ·  {}%	A {}  ·  {}%
 To-dos	To-dos
 Today	Hoy
@@ -876,7 +874,6 @@ Work	Work
 Working on it…	Trabajando en ello…
 World clocks	Relojes mundiales
 World time	Hora mundial
-Write something down…	Escribe algo…
 W{}	S{}
 Year progress	Progreso del año
 Yesterday	Ayer
@@ -917,3 +914,10 @@ there is no app to update	no hay ninguna aplicación que actualizar
 {}d	{} d
 {}h	{} h
 {}m	{} min
+Vault	Vault
+Choose Vault folder	Choose Vault folder
+Write Markdown here…	Write Markdown here…
+Expand	Expand
+Save to Vault	Save to Vault
+Drag out again anywhere	Drag out again anywhere
+{} saved to Vault	{} saved to Vault

@@ -430,7 +430,6 @@ No app matches	אין יישום מתאים
 No audio devices	אין התקני שמע
 No lyrics for this track	אין מילים לשיר הזה
 No matches	אין תוצאות
-No more fit	אין מקום ליותר
 No networks found	לא נמצאו רשתות
 No notes yet	No notes yet
 No output device	אין התקן פלט
@@ -751,7 +750,6 @@ Thunderstorm	סופת רעמים
 Time progress	Time progress
 Time's up	הזמן נגמר
 Timer	טיימר
-To drag out again anywhere	כדי לגרור החוצה שוב לכל מקום
 To {}  ·  {}%	ל-{}  ·  {}%
 To-dos	To-dos
 Today	היום
@@ -877,7 +875,6 @@ Work	Work
 Working on it…	עובד על זה…
 World clocks	World clocks
 World time	World time
-Write something down…	רשום משהו…
 W{}	שבוע {}
 Year progress	Year progress
 Yesterday	אתמול
@@ -918,3 +915,10 @@ there is no app to update	אין יישום לעדכן
 {}d	{} ימ'
 {}h	{} שע'
 {}m	{} דק'
+Vault	Vault
+Choose Vault folder	Choose Vault folder
+Write Markdown here…	Write Markdown here…
+Expand	Expand
+Save to Vault	Save to Vault
+Drag out again anywhere	Drag out again anywhere
+{} saved to Vault	{} saved to Vault

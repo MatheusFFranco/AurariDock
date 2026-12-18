@@ -388,8 +388,30 @@ pub fn toggle_todo(idx: usize) -> Vec<Todo> {
     list
 }
 
-/// Loads tidied Notes from `data\notes.json` (shared with the Island Notes tab).
+/// Loads recent Markdown notes from the active Vault (falling back to legacy `data\notes.json`).
 pub fn load_notes() -> Vec<Note> {
+    let cfg = crate::vault::VaultConfig::load();
+    let root = cfg.active_root();
+    if root.is_dir() {
+        let index = crate::vault::VaultIndex::scan(&root);
+        let vault_notes: Vec<Note> = index
+            .entries
+            .into_iter()
+            .filter(|e| e.kind == crate::vault::FileKind::Markdown)
+            .take(20)
+            .map(|e| {
+                let text = if e.excerpt.is_empty() {
+                    e.title
+                } else {
+                    format!("{}\n{}", e.title, e.excerpt)
+                };
+                Note { text, at_ms: e.modified_ms }
+            })
+            .collect();
+        if !vault_notes.is_empty() {
+            return vault_notes;
+        }
+    }
     let path = data_dir().join("notes.json");
     notes::tidied(&kept::load::<Vec<Note>>(&path))
 }

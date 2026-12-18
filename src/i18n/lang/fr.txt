@@ -429,7 +429,6 @@ No app matches	Aucune app ne correspond
 No audio devices	Aucun périphérique audio
 No lyrics for this track	Pas de paroles pour ce titre
 No matches	Aucun résultat
-No more fit	Plus de place
 No networks found	Aucun réseau trouvé
 No notes yet	No notes yet
 No output device	Aucun périphérique de sortie
@@ -750,7 +749,6 @@ Thunderstorm	Orage
 Time progress	Avancement du temps
 Time's up	Temps écoulé
 Timer	Minuteur
-To drag out again anywhere	Pour les faire glisser à nouveau n'importe où
 To {}  ·  {}%	Vers {}  ·  {} %
 To-dos	To-dos
 Today	Aujourd'hui
@@ -876,7 +874,6 @@ Work	Work
 Working on it…	En cours…
 World clocks	Horloges mondiales
 World time	Heure mondiale
-Write something down…	Notez quelque chose…
 W{}	S{}
 Year progress	Avancement annuel
 Yesterday	Hier
@@ -917,3 +914,10 @@ there is no app to update	aucune application à mettre à jour
 {}d	{} j
 {}h	{} h
 {}m	{} min
+Vault	Vault
+Choose Vault folder	Choose Vault folder
+Write Markdown here…	Write Markdown here…
+Expand	Expand
+Save to Vault	Save to Vault
+Drag out again anywhere	Drag out again anywhere
+{} saved to Vault	{} saved to Vault

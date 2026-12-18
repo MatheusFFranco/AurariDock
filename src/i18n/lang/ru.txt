@@ -429,7 +429,6 @@ No app matches	Нет подходящих приложений
 No audio devices	Нет аудиоустройств
 No lyrics for this track	Нет текста для этой песни
 No matches	Нет совпадений
-No more fit	Больше не помещается
 No networks found	Сети не найдены
 No notes yet	No notes yet
 No output device	Нет устройства вывода
@@ -750,7 +749,6 @@ Thunderstorm	Гроза
 Time progress	Прогресс времени
 Time's up	Время вышло
 Timer	Таймер
-To drag out again anywhere	Чтобы потом перетащить куда угодно
 To {}  ·  {}%	В {}  ·  {}%
 To-dos	To-dos
 Today	Сегодня
@@ -876,7 +874,6 @@ Work	Work
 Working on it…	Выполняется…
 World clocks	Мировые часы
 World time	Мировое время
-Write something down…	Запишите что-нибудь…
 W{}	Нед. {}
 Year progress	Прогресс года
 Yesterday	Вчера
@@ -917,3 +914,10 @@ there is no app to update	нет приложения для обновлени�
 {}d	{} дн.
 {}h	{} ч
 {}m	{} мин
+Vault	Vault
+Choose Vault folder	Choose Vault folder
+Write Markdown here…	Write Markdown here…
+Expand	Expand
+Save to Vault	Save to Vault
+Drag out again anywhere	Drag out again anywhere
+{} saved to Vault	{} saved to Vault

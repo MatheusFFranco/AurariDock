@@ -429,7 +429,6 @@ No app matches	Eşleşen uygulama yok
 No audio devices	Ses aygıtı yok
 No lyrics for this track	Bu parça için şarkı sözü yok
 No matches	Eşleşme yok
-No more fit	Yer kalmadı
 No networks found	Ağ bulunamadı
 No notes yet	No notes yet
 No output device	Çıkış cihazı yok
@@ -750,7 +749,6 @@ Thunderstorm	Gök gürültülü fırtına
 Time progress	Time progress
 Time's up	Süre doldu
 Timer	Zamanlayıcı
-To drag out again anywhere	İstediğiniz yere yeniden sürüklemek için
 To {}  ·  {}%	{} biçimine  ·  %{}
 To-dos	To-dos
 Today	Bugün
@@ -876,7 +874,6 @@ Work	Work
 Working on it…	Üzerinde çalışılıyor…
 World clocks	World clocks
 World time	World time
-Write something down…	Bir şeyler yazın…
 W{}	H{}
 Year progress	Year progress
 Yesterday	Dün
@@ -917,3 +914,10 @@ there is no app to update	güncellenecek uygulama yok
 {}d	{} g
 {}h	{} sa
 {}m	{} dk
+Vault	Vault
+Choose Vault folder	Choose Vault folder
+Write Markdown here…	Write Markdown here…
+Expand	Expand
+Save to Vault	Save to Vault
+Drag out again anywhere	Drag out again anywhere
+{} saved to Vault	{} saved to Vault

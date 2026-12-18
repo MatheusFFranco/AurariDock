@@ -429,7 +429,6 @@ No app matches	一致するアプリはありません
 No audio devices	オーディオデバイスなし
 No lyrics for this track	この曲の歌詞はありません
 No matches	一致する項目はありません
-No more fit	いっぱいです
 No networks found	ネットワークが見つかりません
 No notes yet	No notes yet
 No output device	出力デバイスがありません
@@ -750,7 +749,6 @@ Thunderstorm	雷雨
 Time progress	時間の進捗
 Time's up	時間です
 Timer	タイマー
-To drag out again anywhere	どこにでもドラッグして取り出せます
 To {}  ·  {}%	{} に変換  ·  {}%
 To-dos	To-dos
 Today	今日
@@ -876,7 +874,6 @@ Work	Work
 Working on it…	処理中…
 World clocks	世界時計
 World time	世界時刻
-Write something down…	何か書き留めましょう…
 W{}	第 {} 週
 Year progress	年の進捗
 Yesterday	昨日
@@ -917,3 +914,10 @@ there is no app to update	更新するアプリがありません
 {}d	{}日
 {}h	{}時間
 {}m	{}分
+Vault	Vault
+Choose Vault folder	Choose Vault folder
+Write Markdown here…	Write Markdown here…
+Expand	Expand
+Save to Vault	Save to Vault
+Drag out again anywhere	Drag out again anywhere
+{} saved to Vault	{} saved to Vault
