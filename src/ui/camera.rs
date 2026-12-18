@@ -5,17 +5,17 @@ use windows::Foundation::Numerics::Matrix3x2;
 
 use crate::layout::RectF;
 
-const MIN_ZOOM: f32 = 0.15;
+const MIN_ZOOM: f32 = 0.05;
 const MAX_ZOOM: f32 = 4.0;
 
 /// Level of Detail threshold for smooth high-node-count zooming.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Lod {
-    /// Normal / zoomed in (`zoom >= 0.55`): full cards, markdown preview, embeds, labels.
+    /// Normal / zoomed in (`zoom >= 0.35`): full cards, markdown preview, embeds, labels.
     Full,
-    /// Medium (`0.30 <= zoom < 0.55`): titles and structural outlines only.
+    /// Medium (`0.15 <= zoom < 0.35`): titles, image previews, and structural outlines.
     TitlesOnly,
-    /// Overview (`zoom < 0.30`): colored silhouettes / graph dots only.
+    /// Overview (`zoom < 0.15`): colored card silhouettes and graph dots.
     BlocksOnly,
 }
 
@@ -90,9 +90,9 @@ impl Camera2D {
     }
 
     pub fn lod(&self) -> Lod {
-        if self.zoom >= 0.55 {
+        if self.zoom >= 0.35 {
             Lod::Full
-        } else if self.zoom >= 0.30 {
+        } else if self.zoom >= 0.15 {
             Lod::TitlesOnly
         } else {
             Lod::BlocksOnly
@@ -142,9 +142,14 @@ mod tests {
         assert!(cam.is_visible(RectF { x: 1050.0, y: 1050.0, w: 100.0, h: 100.0 }, vp));
         assert_eq!(cam.lod(), Lod::Full);
 
-        cam.zoom = 0.4;
+        cam.zoom = 0.40;
+        assert_eq!(cam.lod(), Lod::Full);
+        cam.zoom = 0.20;
         assert_eq!(cam.lod(), Lod::TitlesOnly);
-        cam.zoom = 0.2;
+        cam.zoom = 0.10;
         assert_eq!(cam.lod(), Lod::BlocksOnly);
+
+        cam.zoom_at(0.0, 0.0, 0.01);
+        assert!((cam.zoom - 0.05).abs() < 1e-4);
     }
 }

@@ -14,7 +14,9 @@ Active profile
 Active session
 Add a task, e.g. Pay rent friday
 Add a time, like 6pm or tomorrow
+Add arrow
 Add card
+Add card here
 Add reminder
 Airplane mode
 All
@@ -72,6 +74,7 @@ Bluetooth and devices
 Bluetooth devices
 Bluetooth devices disconnecting
 Bluetooth is off
+Bold
 Bottom
 Break finished — ready to focus
 Brightness
@@ -89,6 +92,7 @@ Cancel
 Canvas
 Caps Lock
 Capture a region or full screen from the dock
+Card color
 Cast
 Change
 Charging
@@ -103,6 +107,7 @@ Clear all
 Clear all?
 Clear sky
 Clear unpinned?
+Click another card to connect · Esc to cancel
 Click any visual widget card to add or remove it from the Smart Dock
 Clicking an item also pastes it where you were typing
 Client JSON updated (DPAPI).
@@ -172,6 +177,7 @@ Day number
 Day progress
 Dec
 Default apps
+Delete
 Delete it?
 Delete settings and history too
 Desktop PCs only
@@ -201,6 +207,7 @@ Duplicate
 Dynamic Island and dock
 Edit
 Edit card text…
+Edit text
 Empty
 Empty pill
 End
@@ -271,6 +278,7 @@ Graphite
 Hang from the edge like the notch, or float above it
 Hanging
 Hanging joins the top edge like a laptop notch
+Heading
 Heavy rain
 Hidden
 Hidden (password). Click to copy it again.
@@ -315,6 +323,7 @@ It couldn't be saved
 It couldn't be started: {}
 It is in {}
 It starts with Windows, for this account only.
+Italic
 Items to keep
 Its level; a click opens the volume, the wheel over it turns it
 Its settings and history are gone too.
@@ -344,6 +353,7 @@ LibreOffice isn't there any more
 LibreOffice took too long
 Line on Show desktop
 Links
+List
 Live RAM ring and gigabytes used
 Live USD/EUR/GBP to BRL exchange rates (no API key)
 Live captions
@@ -597,6 +607,7 @@ Remote Desktop
 Remove
 Remove Aurari Dock
 Remove Aurari Dock from this PC?
+Remove arrows
 Removing. Windows may ask for your permission…
 Reset
 Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.
@@ -792,6 +803,7 @@ Typing
 Unavailable
 Under the record: the apps' icons, without their names
 Under “Publish a calendar”, pick a calendar and “Can view all details”, then Publish.
+Undo
 Unknown title
 Unpin from taskbar
 Unread WhatsApp badge and message preview from Windows notifications

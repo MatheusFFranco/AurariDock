@@ -1,10 +1,3 @@
-# Aurari Dock translations: Português (Brasil) (pt-BR)
-#
-# One entry per line: the English text, exactly as in keys.txt, then ONE TAB, then the translation.
-# Keep every {} : a number or a name goes there. You may move it within the sentence,
-# or write {0}, {1}... to put the values in another order.
-# Lines starting with # are comments. Text with no line here shows in English.
-# Don't translate Aurari Dock, Windows, or names of other products.
 +{} more	+{} mais
 1 event	1 evento
 25/5/15 focus timer with popover controls and island alerts	Timer Pomodoro 25/5/15 com controles no popover e alertas na ilha
@@ -21,11 +14,15 @@ Active profile	Perfil ativo
 Active session	Sessão ativa
 Add a task, e.g. Pay rent friday	Adicione uma tarefa, ex.: Pagar o aluguel 18:00
 Add a time, like 6pm or tomorrow	Adicione um horário, como 18:00
+Add arrow	Adicionar seta
+Add card	Novo card
+Add card here	Adicionar card aqui
 Add reminder	Novo lembrete
 Airplane mode	Modo avião
 All	Tudo
 All apps	Todos os aplicativos
 All day	Dia inteiro
+All tags	Todas as tags
 All-day event on selected date	Evento de dia inteiro na data selecionada
 Allow it in Windows Settings › Privacy & security › Notifications	Permita em Configurações do Windows › Privacidade e segurança › Notificações
 Alt+Space	Alt+Espaço
@@ -56,11 +53,13 @@ Aurari Dock isn't in that folder any more	O Aurari Dock não está mais nessa pa
 Aurari Dock needs Windows 11.	O Aurari Dock requer o Windows 11.
 Aurari Dock's controls on the island, or Windows' quick settings	Os controles do Aurari Dock na ilha ou as configurações rápidas do Windows
 Aurari Dock's own dock	O dock do próprio Aurari Dock
+Aurari Studio	Aurari Studio
 Auto	Automático
 Auto-hide	Ocultar automaticamente
 Auto-switch profiles	Alternar perfis automaticamente
 Automatic	Automático
 Background	Tela de fundo
+Backlinks ({})	Backlinks ({})
 Battery	Bateria
 Battery core	Bateria núcleo
 Battery dots	Bateria pontos
@@ -75,6 +74,7 @@ Bluetooth and devices	Bluetooth e dispositivos
 Bluetooth devices	Dispositivos Bluetooth
 Bluetooth devices disconnecting	Dispositivos Bluetooth desconectando
 Bluetooth is off	O Bluetooth está desativado
+Bold	Negrito
 Bottom	Inferior
 Break finished — ready to focus	Pausa concluída — pronto para focar
 Brightness	Brilho
@@ -89,14 +89,17 @@ Calm	Calma
 Camera	Câmera
 Can't be read	Não pode ser lido
 Cancel	Cancelar
+Canvas	Canvas
 Caps Lock	Caps Lock
 Capture a region or full screen from the dock	Capture uma área ou a tela inteira direto do dock
+Card color	Cor do card
 Cast	Transmitir
 Change	Alterar
 Charging	Carregando
 Check for updates	Verificar atualizações
 Checking Gmail inbox…	Verificando caixa de entrada do Gmail…
 Checking the link…	Verificando o link…
+Choose Vault folder	Escolher pasta do Vault
 Choose files	Escolher arquivos
 Circular battery ring indicator	Indicador circular de bateria
 Clear	Limpar
@@ -104,6 +107,7 @@ Clear all	Limpar tudo
 Clear all?	Limpar tudo?
 Clear sky	Céu limpo
 Clear unpinned?	Limpar não fixados?
+Click another card to connect · Esc to cancel	Clique em outro card para conectar · Esc para cancelar
 Click any visual widget card to add or remove it from the Smart Dock	Clique em qualquer card visual para adicionar ou remover da Smart Dock
 Clicking an item also pastes it where you were typing	Clicar em um item também o cola onde você estava digitando
 Client JSON updated (DPAPI).	JSON do cliente atualizado (DPAPI).
@@ -173,6 +177,7 @@ Day number	Número do dia
 Day progress	Progresso do dia
 Dec	Dez
 Default apps	Aplicativos padrão
+Delete	Excluir
 Delete it?	Excluir?
 Delete settings and history too	Excluir também configurações e histórico
 Desktop PCs only	Só PCs de mesa
@@ -190,6 +195,7 @@ Down and up beside the icon, every second	Download e upload ao lado do ícone, a
 Download	Download
 Download the Desktop OAuth .json from Google Cloud and click Import JSON & connect.	Baixe o .json OAuth Desktop no Google Cloud e clique em Importar JSON e conectar.
 Drag all	Arrastar tudo
+Drag out again anywhere	Arraste para qualquer lugar
 Drag over an area, or click a window  ·  Enter takes everything  ·  Esc	Arraste sobre uma área ou clique em uma janela  ·  Enter captura tudo  ·  Esc
 Drag widget pills directly on the dock to reorder them	Arraste as pílulas direto na dock para reordená-las
 Drive {}	Unidade {}
@@ -199,6 +205,9 @@ Drop files here	Solte arquivos aqui
 Drop pictures, videos or documents here	Solte imagens, vídeos ou documentos aqui
 Duplicate	Duplicar
 Dynamic Island and dock	Dynamic Island e dock
+Edit	Editar
+Edit card text…	Edite o texto do card…
+Edit text	Editar texto
 Empty	Esvaziar
 Empty pill	Pílula vazia
 End	Finalizar
@@ -208,6 +217,7 @@ Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes	Enter abre  ·  Ctr
 Event title…	Título do evento…
 Events from the calendars you use	Eventos dos calendários que você usa
 Every screen	Todas as telas
+Expand	Expandir
 Extend	Estender
 Feb	Fev
 Feels like	Sensação
@@ -256,16 +266,19 @@ General	Geral
 Get LibreOffice	Obter o LibreOffice
 GitHub couldn't be asked	Não foi possível consultar o GitHub
 Glass	Vidro
+Global	Global
 Gmail	Gmail
 Gmail (IMAP)	Gmail (IMAP)
 Google Calendar	Google Calendar
 Google Calendar (OAuth)	Google Calendar (OAuth)
 Google Calendar, Outlook or Todoist, by their secret link	Google Calendar, Outlook ou Todoist, pelo link secreto
 Google Cloud	Google Cloud
+Graph	Grafo
 Graphite	Grafite
 Hang from the edge like the notch, or float above it	Preso à borda como o notch, ou flutuando acima dela
 Hanging	Suspensa
 Hanging joins the top edge like a laptop notch	Suspensa se une à borda superior como o notch de um notebook
+Heading	Título
 Heavy rain	Chuva forte
 Hidden	Oculta
 Hidden (password). Click to copy it again.	Oculto (senha). Clique para copiar de novo.
@@ -310,6 +323,7 @@ It couldn't be saved	Não foi possível salvar a captura
 It couldn't be started: {}	Não foi possível iniciar: {}
 It is in {}	Está em {}
 It starts with Windows, for this account only.	Ele inicia com o Windows, só nesta conta.
+Italic	Itálico
 Items to keep	Itens a manter
 Its level; a click opens the volume, the wheel over it turns it	Mostra o volume; um clique o abre e a roda sobre ele o ajusta
 Its settings and history are gone too.	As configurações e o histórico também foram apagados.
@@ -339,6 +353,7 @@ LibreOffice isn't there any more	O LibreOffice não está mais instalado
 LibreOffice took too long	O LibreOffice demorou demais
 Line on Show desktop	Linha no Mostrar área de trabalho
 Links	Links
+List	Lista
 Live RAM ring and gigabytes used	Anel de RAM ao vivo e gigabytes em uso
 Live USD/EUR/GBP to BRL exchange rates (no API key)	Cotação ao vivo de USD/EUR/GBP em BRL (sem chave de API)
 Live captions	Legenda ao vivo
@@ -412,6 +427,7 @@ Network on the dock	Rede no dock
 Network speed	Velocidade de rede
 Network speed always shown	Velocidade da rede sempre visível
 Never	Nunca
+New canvas	Novo canvas
 New event	Novo evento
 New note	Nova nota
 New notifications drop down from the island	Novas notificações descem da ilha
@@ -422,11 +438,13 @@ Next to the original, which is unchanged	Ao lado do original, que não é altera
 Next: {}	Próximo: {}
 Night light	Luz noturna
 Night light can't be changed on this Windows build	Não é possível mudar a Luz noturna nesta versão do Windows
+No Canvas open in this Vault	Nenhum Canvas aberto neste Vault
 No Google OAuth JSON found. Use Import JSON or copy the client_secret JSON file.	Nenhum JSON OAuth encontrado. Use Importar JSON ou copie o arquivo client_secret.
 No Wi-Fi adapter	Sem adaptador Wi-Fi
 No app is playing sound	Nenhum aplicativo está tocando som
 No app matches	Nenhum app corresponde
 No audio devices	Nenhum dispositivo de áudio
+No linked notes or cards found yet	Nenhuma nota ou card conectado ainda
 No lyrics for this track	Sem letra para esta faixa
 No matches	Nenhum resultado
 No networks found	Nenhuma rede encontrada
@@ -574,6 +592,7 @@ Quick toggles	Atalhos rápidos
 Quit	Sair
 RAM	RAM
 Rain	Chuva
+Read	Ler
 Reading drives…	Lendo discos…
 Ready to paste; each one is saved in your Screenshots folder too	Prontas para colar; cada uma também é salva na sua pasta Capturas de Tela
 Recent	Recentes
@@ -588,6 +607,7 @@ Remote Desktop	Área de Trabalho Remota
 Remove	Remover
 Remove Aurari Dock	Remover o Aurari Dock
 Remove Aurari Dock from this PC?	Remover o Aurari Dock deste PC?
+Remove arrows	Remover setas
 Removing. Windows may ask for your permission…	Removendo. O Windows pode pedir sua permissão…
 Reset	Zerar
 Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.	Pare o ponteiro sobre a ilha no topo da tela para abri-la. Ela inicia com o Windows; isso e todo o resto está nas Configurações dela.
@@ -600,6 +620,7 @@ Same as Windows	Igual ao Windows
 Sampling processes…	Lendo processos…
 Sat	Sáb
 Save	Salvar
+Save to Vault	Salvar no Vault
 Saved as {}	Salvo como {}
 Saved just now	Salvo agora mesmo
 Saved {} (DPAPI) — checking inbox…	Salvo {} (DPAPI) — verificando caixa de entrada…
@@ -620,6 +641,7 @@ Search the web for “{}”	Pesquisar “{}” na web
 Second screen only	Somente segunda tela
 Secured	Protegida
 Segment clock	Relógio de 7 segmentos
+Select or create a Markdown note	Selecione ou crie uma nota Markdown
 Semicircular arc battery gauge	Medidor semicircular de bateria
 Sep	Set
 Set a city in the Widgets tab	Defina uma cidade na aba Widgets
@@ -662,6 +684,7 @@ Sound on the dock	Som no dock
 Sound output	Saída de som
 Space between an island dock and the screen edge	Espaço entre um dock em ilha e a borda da tela
 Speakers	Alto-falantes
+Split	Dividido
 Start	Iniciar
 Start button	Botão Iniciar
 Start on the dock	Iniciar no dock
@@ -780,6 +803,7 @@ Typing	Digitação
 Unavailable	Indisponível
 Under the record: the apps' icons, without their names	Sob o disco: os ícones dos apps, sem os nomes
 Under “Publish a calendar”, pick a calendar and “Can view all details”, then Publish.	Em “Publicar um calendário”, escolha um calendário e “Pode exibir todos os detalhes”, depois Publicar.
+Undo	Desfazer
 Unknown title	Título desconhecido
 Unpin from taskbar	Desafixar da barra de tarefas
 Unread WhatsApp badge and message preview from Windows notifications	Contador e prévia do WhatsApp pelas notificações do Windows
@@ -799,6 +823,7 @@ Upload	Upload
 Use Aurari Dock's taskbar	Usar a barra de tarefas do Aurari Dock
 Using Windows notifications (no login required). Optional: IMAP App Password.	Usando notificações do Windows (sem login). Opcional: Senha de App IMAP.
 VPN	VPN
+Vault	Vault
 Version {}	Versão {}
 Violet	Violeta
 Visual dot progress of the current day	Progresso visual em pontos do dia atual
@@ -874,6 +899,7 @@ Work	Trabalho
 Working on it…	Trabalhando nisso…
 World clocks	Relógios mundiais
 World time	Hora mundial
+Write Markdown here…	Escreva em Markdown aqui…
 W{}	S{}
 Year progress	Progresso do ano
 Yesterday	Ontem
@@ -903,6 +929,7 @@ there is no app to update	não há aplicativo para atualizar
 {} on the shelf	{} na prateleira
 {} pictures	{} imagens
 {} presentations	{} apresentações
+{} saved to Vault	{} salvo(s) no Vault
 {} sound files	{} arquivos de som
 {} spreadsheets	{} planilhas
 {} unread	{} não lidos
@@ -914,25 +941,3 @@ there is no app to update	não há aplicativo para atualizar
 {}d	{}d
 {}h	{}h
 {}m	{}min
-Vault	Vault
-Choose Vault folder	Escolher pasta do Vault
-Write Markdown here…	Escreva em Markdown aqui…
-Expand	Expandir
-Save to Vault	Salvar no Vault
-Drag out again anywhere	Arraste para qualquer lugar
-{} saved to Vault	{} salvo(s) no Vault
-Backlinks ({})	Backlinks ({})
-Aurari Studio	Aurari Studio
-Canvas	Canvas
-Graph	Grafo
-Split	Dividido
-Edit	Editar
-Read	Ler
-Add card	Novo card
-Global	Global
-All tags	Todas as tags
-Select or create a Markdown note	Selecione ou crie uma nota Markdown
-No Canvas open in this Vault	Nenhum Canvas aberto neste Vault
-New canvas	Novo canvas
-Edit card text…	Edite o texto do card…
-No linked notes or cards found yet	Nenhuma nota ou card conectado ainda

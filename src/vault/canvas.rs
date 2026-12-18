@@ -243,6 +243,162 @@ pub fn new_edge(from_node: impl Into<String>, to_node: impl Into<String>) -> Can
     }
 }
 
+pub fn new_arrow_edge(from: &CanvasNode, to: &CanvasNode) -> CanvasEdge {
+    let (fs, ts) = best_sides(from, to);
+    CanvasEdge {
+        id: new_node_id(),
+        from_node: from.id.clone(),
+        from_side: Some(fs),
+        from_end: None,
+        to_node: to.id.clone(),
+        to_side: Some(ts),
+        to_end: Some("arrow".into()),
+        color: None,
+        label: None,
+        extra: Map::new(),
+    }
+}
+
+/// Toggles `# Heading` -> `## Heading` -> plain text on the first non-empty line.
+pub fn toggle_card_heading(text: &str) -> String {
+    if text.trim().is_empty() {
+        return "# Title".to_string();
+    }
+    let mut lines: Vec<String> = text.split('\n').map(str::to_string).collect();
+    if let Some(line) = lines.iter_mut().find(|l| !l.trim().is_empty()) {
+        let trimmed = line.trim_start();
+        let indent = &line[..line.len() - trimmed.len()];
+        *line = if let Some(rest) = trimmed.strip_prefix("## ") {
+            format!("{indent}{rest}")
+        } else if let Some(rest) = trimmed.strip_prefix("# ") {
+            format!("{indent}## {rest}")
+        } else if let Some(rest) = trimmed.strip_prefix("### ") {
+            format!("{indent}{rest}")
+        } else {
+            format!("{indent}# {trimmed}")
+        };
+    }
+    lines.join("\n")
+}
+
+fn transform_card_lines(text: &str, default_text: &str, f: impl FnOnce(&mut [&mut String])) -> String {
+    if text.trim().is_empty() {
+        return default_text.to_string();
+    }
+    let mut lines: Vec<String> = text.split('\n').map(str::to_string).collect();
+    let has_body = lines.iter().any(|l| !l.trim().is_empty() && !l.trim_start().starts_with('#'));
+    let mut targets: Vec<&mut String> = lines
+        .iter_mut()
+        .filter(|l| !l.trim().is_empty() && (!has_body || !l.trim_start().starts_with('#')))
+        .collect();
+    if !targets.is_empty() {
+        f(&mut targets);
+    }
+    lines.join("\n")
+}
+
+fn is_wrapped_bold(s: &str) -> bool {
+    let t = s.trim();
+    t.len() >= 4
+        && t.starts_with("**")
+        && t.ends_with("**")
+        && (!t.starts_with("***") || t.len() >= 6)
+}
+
+fn is_wrapped_italic(s: &str) -> bool {
+    let t = s.trim();
+    if t.len() < 2 || !t.starts_with('*') || !t.ends_with('*') {
+        return false;
+    }
+    if t.starts_with("***") && t.ends_with("***") && t.len() >= 6 {
+        return true;
+    }
+    !t.starts_with("**") && !t.ends_with("**")
+}
+
+/// Toggles `**bold**` on card content lines (preserving `#` headings if body lines exist).
+pub fn toggle_card_bold(text: &str) -> String {
+    transform_card_lines(text, "**Bold text**", |targets| {
+        let all_bold = targets.iter().all(|l| {
+            let t = l.trim();
+            let core = t.strip_prefix("# ").or_else(|| t.strip_prefix("## ")).or_else(|| t.strip_prefix("- ")).unwrap_or(t);
+            is_wrapped_bold(core)
+        });
+        for l in targets {
+            let trimmed = l.trim().to_string();
+            let lead_ws = &l[..l.len() - l.trim_start().len()];
+            let (prefix, core) = if let Some(rest) = trimmed.strip_prefix("## ") {
+                ("## ", rest)
+            } else if let Some(rest) = trimmed.strip_prefix("# ") {
+                ("# ", rest)
+            } else if let Some(rest) = trimmed.strip_prefix("- ") {
+                ("- ", rest)
+            } else {
+                ("", trimmed.as_str())
+            };
+            let next_core = if all_bold {
+                core.strip_prefix("**").and_then(|s| s.strip_suffix("**")).unwrap_or(core).to_string()
+            } else if is_wrapped_bold(core) {
+                core.to_string()
+            } else {
+                format!("**{core}**")
+            };
+            **l = format!("{lead_ws}{prefix}{next_core}");
+        }
+    })
+}
+
+/// Toggles `*italic*` on card content lines (preserving `#` headings if body lines exist).
+pub fn toggle_card_italic(text: &str) -> String {
+    transform_card_lines(text, "*Italic text*", |targets| {
+        let all_italic = targets.iter().all(|l| {
+            let t = l.trim();
+            let core = t.strip_prefix("# ").or_else(|| t.strip_prefix("## ")).or_else(|| t.strip_prefix("- ")).unwrap_or(t);
+            is_wrapped_italic(core)
+        });
+        for l in targets {
+            let trimmed = l.trim().to_string();
+            let lead_ws = &l[..l.len() - l.trim_start().len()];
+            let (prefix, core) = if let Some(rest) = trimmed.strip_prefix("## ") {
+                ("## ", rest)
+            } else if let Some(rest) = trimmed.strip_prefix("# ") {
+                ("# ", rest)
+            } else if let Some(rest) = trimmed.strip_prefix("- ") {
+                ("- ", rest)
+            } else {
+                ("", trimmed.as_str())
+            };
+            let next_core = if all_italic {
+                core.strip_prefix('*').and_then(|s| s.strip_suffix('*')).unwrap_or(core).to_string()
+            } else if is_wrapped_italic(core) {
+                core.to_string()
+            } else {
+                format!("*{core}*")
+            };
+            **l = format!("{lead_ws}{prefix}{next_core}");
+        }
+    })
+}
+
+/// Toggles `- ` list prefixes on card content lines.
+pub fn toggle_card_list(text: &str) -> String {
+    transform_card_lines(text, "- Item", |targets| {
+        let all_list = targets.iter().all(|l| l.trim_start().starts_with("- "));
+        for l in targets {
+            let trimmed = l.trim_start().to_string();
+            let indent = &l[..l.len() - trimmed.len()];
+            **l = if all_list {
+                let rest = trimmed.strip_prefix("- ").unwrap_or(&trimmed);
+                format!("{indent}{rest}")
+            } else if trimmed.starts_with("- ") {
+                format!("{indent}{trimmed}")
+            } else {
+                format!("{indent}- {trimmed}")
+            };
+        }
+    })
+}
+
 pub fn load_canvas(path: &Path) -> Result<CanvasDoc, String> {
     let raw = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
     if raw.trim().is_empty() {
@@ -295,5 +451,32 @@ mod tests {
         let saved = serde_json::to_string(&doc).unwrap();
         let doc2: CanvasDoc = serde_json::from_str(&saved).unwrap();
         assert_eq!(doc, doc2);
+    }
+
+    #[test]
+    fn card_formatting_and_arrow_helpers() {
+        assert_eq!(toggle_card_heading(""), "# Title");
+        assert_eq!(toggle_card_heading("Hello\nBody"), "# Hello\nBody");
+        assert_eq!(toggle_card_heading("# Hello\nBody"), "## Hello\nBody");
+        assert_eq!(toggle_card_heading("## Hello\nBody"), "Hello\nBody");
+
+        assert_eq!(toggle_card_bold("Notes"), "**Notes**");
+        assert_eq!(toggle_card_bold("**Notes**"), "Notes");
+        assert_eq!(toggle_card_bold("# Title\nBody"), "# Title\n**Body**");
+
+        assert_eq!(toggle_card_italic("Notes"), "*Notes*");
+        assert_eq!(toggle_card_italic("*Notes*"), "Notes");
+        assert_eq!(toggle_card_italic("**Notes**"), "***Notes***");
+        assert_eq!(toggle_card_italic("***Notes***"), "**Notes**");
+
+        assert_eq!(toggle_card_list("# Title\nOne\nTwo"), "# Title\n- One\n- Two");
+        assert_eq!(toggle_card_list("# Title\n- One\n- Two"), "# Title\nOne\nTwo");
+
+        let a = new_text_node(0.0, 0.0, 200.0, 100.0, "A");
+        let b = new_text_node(320.0, 0.0, 200.0, 100.0, "B");
+        let arrow = new_arrow_edge(&a, &b);
+        assert_eq!(arrow.to_end.as_deref(), Some("arrow"));
+        assert_eq!(arrow.from_side, Some(CanvasSide::Right));
+        assert_eq!(arrow.to_side, Some(CanvasSide::Left));
     }
 }

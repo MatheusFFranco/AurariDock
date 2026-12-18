@@ -1,10 +1,3 @@
-# Aurari Dock translations: 한국어 (Korean) (ko)
-#
-# One entry per line: the English text, exactly as in keys.txt, then ONE TAB, then the translation.
-# Keep every {} : a number or a name goes there. You may move it within the sentence,
-# or write {0}, {1}... to put the values in another order.
-# Lines starting with # are comments. Text with no line here shows in English.
-# Don't translate Aurari Dock, Windows, or names of other products.
 +{} more	+{}개 더
 1 event	일정 1개
 25/5/15 focus timer with popover controls and island alerts	25/5/15 focus timer with popover controls and island alerts
@@ -21,11 +14,15 @@ Active profile	Active profile
 Active session	활성 세션
 Add a task, e.g. Pay rent friday	할 일 추가 (예: 월세 내기 18:00)
 Add a time, like 6pm or tomorrow	시간을 추가하세요(예: 6pm, tomorrow)
+Add arrow	화살표 추가
+Add card	Add card
+Add card here	여기에 카드 추가
 Add reminder	Add reminder
 Airplane mode	비행기 모드
 All	전체
 All apps	모든 앱
 All day	종일
+All tags	All tags
 All-day event on selected date	All-day event on selected date
 Allow it in Windows Settings › Privacy & security › Notifications	Windows 설정 › 개인 정보 및 보안 › 알림에서 허용하세요
 Alt+Space	Alt+Space
@@ -56,11 +53,13 @@ Aurari Dock isn't in that folder any more	Aurari Dock가 더 이상 그 폴더�
 Aurari Dock needs Windows 11.	Aurari Dock를 사용하려면 Windows 11이 필요합니다.
 Aurari Dock's controls on the island, or Windows' quick settings	아일랜드의 Aurari Dock 컨트롤 또는 Windows 빠른 설정
 Aurari Dock's own dock	Aurari Dock 전용 독
+Aurari Studio	Aurari Studio
 Auto	자동
 Auto-hide	자동 숨기기
 Auto-switch profiles	Auto-switch profiles
 Automatic	자동
 Background	배경
+Backlinks ({})	Backlinks ({})
 Battery	배터리
 Battery core	배터리 코어
 Battery dots	배터리 도트
@@ -75,6 +74,7 @@ Bluetooth and devices	Bluetooth 및 장치
 Bluetooth devices	Bluetooth 장치
 Bluetooth devices disconnecting	Bluetooth 장치 연결 끊김
 Bluetooth is off	Bluetooth가 꺼져 있음
+Bold	굵게
 Bottom	아래쪽
 Break finished — ready to focus	Break finished — ready to focus
 Brightness	밝기
@@ -89,14 +89,17 @@ Calm	차분함
 Camera	카메라
 Can't be read	읽을 수 없음
 Cancel	취소
+Canvas	Canvas
 Caps Lock	Caps Lock
 Capture a region or full screen from the dock	Capture a region or full screen from the dock
+Card color	카드 색상
 Cast	캐스트
 Change	변경
 Charging	충전 중
 Check for updates	업데이트 확인
 Checking Gmail inbox…	Checking Gmail inbox…
 Checking the link…	링크 확인 중…
+Choose Vault folder	Choose Vault folder
 Choose files	파일 선택
 Circular battery ring indicator	Circular battery ring indicator
 Clear	지우기
@@ -104,6 +107,7 @@ Clear all	모두 지우기
 Clear all?	모두 지울까요?
 Clear sky	맑음
 Clear unpinned?	고정 안 된 항목을 지울까요?
+Click another card to connect · Esc to cancel	연결할 다른 카드를 클릭하세요 · Esc 취소
 Click any visual widget card to add or remove it from the Smart Dock	Click any visual widget card to add or remove it from the Smart Dock
 Clicking an item also pastes it where you were typing	항목을 클릭하면 입력하던 곳에 바로 붙여 넣습니다
 Client JSON updated (DPAPI).	Client JSON updated (DPAPI).
@@ -173,6 +177,7 @@ Day number	날짜 배지
 Day progress	하루 진행률
 Dec	12월
 Default apps	기본 앱
+Delete	삭제
 Delete it?	삭제할까요?
 Delete settings and history too	설정과 기록도 삭제
 Desktop PCs only	데스크톱 PC만
@@ -190,6 +195,7 @@ Down and up beside the icon, every second	아이콘 옆에 다운로드와 업�
 Download	다운로드
 Download the Desktop OAuth .json from Google Cloud and click Import JSON & connect.	Download the Desktop OAuth .json from Google Cloud and click Import JSON & connect.
 Drag all	모두 끌기
+Drag out again anywhere	Drag out again anywhere
 Drag over an area, or click a window  ·  Enter takes everything  ·  Esc	영역을 드래그하거나 창을 클릭  ·  Enter: 전체 화면  ·  Esc
 Drag widget pills directly on the dock to reorder them	Drag widget pills directly on the dock to reorder them
 Drive {}	드라이브 {}
@@ -199,6 +205,9 @@ Drop files here	여기에 파일 놓기
 Drop pictures, videos or documents here	사진, 동영상, 문서를 여기에 놓으세요
 Duplicate	복제
 Dynamic Island and dock	다이내믹 아일랜드와 독
+Edit	Edit
+Edit card text…	Edit card text…
+Edit text	텍스트 편집
 Empty	비우기
 Empty pill	빈 캡슐
 End	끝내기
@@ -208,6 +217,7 @@ Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes	Enter: 열기  ·  
 Event title…	Event title…
 Events from the calendars you use	사용하는 캘린더의 일정
 Every screen	모든 화면
+Expand	Expand
 Extend	확장
 Feb	2월
 Feels like	체감
@@ -256,16 +266,19 @@ General	일반
 Get LibreOffice	LibreOffice 받기
 GitHub couldn't be asked	GitHub에 확인할 수 없습니다
 Glass	유리
+Global	Global
 Gmail	Gmail
 Gmail (IMAP)	Gmail (IMAP)
 Google Calendar	Google Calendar
 Google Calendar (OAuth)	Google Calendar (OAuth)
 Google Calendar, Outlook or Todoist, by their secret link	Google Calendar, Outlook, Todoist의 비공개 링크로
 Google Cloud	Google Cloud
+Graph	Graph
 Graphite	그래파이트
 Hang from the edge like the notch, or float above it	노치처럼 가장자리에 붙이거나 위에 띄웁니다
 Hanging	매달기
 Hanging joins the top edge like a laptop notch	매달기는 노트북 노치처럼 위쪽 가장자리에 붙습니다
+Heading	제목
 Heavy rain	폭우
 Hidden	숨김
 Hidden (password). Click to copy it again.	숨김(암호). 클릭하면 다시 복사합니다.
@@ -310,6 +323,7 @@ It couldn't be saved	스크린샷을 저장할 수 없습니다
 It couldn't be started: {}	시작할 수 없습니다: {}
 It is in {}	위치: {}
 It starts with Windows, for this account only.	이 계정에서만 Windows와 함께 시작됩니다.
+Italic	기울임꼴
 Items to keep	보관할 항목 수
 Its level; a click opens the volume, the wheel over it turns it	음량을 표시합니다. 클릭하면 음량이 열리고, 위에서 휠을 돌리면 바뀝니다
 Its settings and history are gone too.	설정과 기록도 삭제되었습니다.
@@ -339,6 +353,7 @@ LibreOffice isn't there any more	LibreOffice를 더 이상 찾을 수 없습니�
 LibreOffice took too long	LibreOffice가 너무 오래 걸렸습니다
 Line on Show desktop	바탕 화면 보기의 선
 Links	링크
+List	목록
 Live RAM ring and gigabytes used	Live RAM ring and gigabytes used
 Live USD/EUR/GBP to BRL exchange rates (no API key)	Live USD/EUR/GBP to BRL exchange rates (no API key)
 Live captions	실시간 자막
@@ -412,6 +427,7 @@ Network on the dock	독에 네트워크 표시
 Network speed	네트워크 속도
 Network speed always shown	네트워크 속도 항상 표시
 Never	표시 안 함
+New canvas	New canvas
 New event	New event
 New note	새 메모
 New notifications drop down from the island	새 알림이 아일랜드에서 내려옵니다
@@ -422,11 +438,13 @@ Next to the original, which is unchanged	원본 옆에 저장(원본은 그대�
 Next: {}	다음: {}
 Night light	야간 모드
 Night light can't be changed on this Windows build	이 Windows 빌드에서는 야간 모드를 변경할 수 없습니다
+No Canvas open in this Vault	No Canvas open in this Vault
 No Google OAuth JSON found. Use Import JSON or copy the client_secret JSON file.	No Google OAuth JSON found. Use Import JSON or copy the client_secret JSON file.
 No Wi-Fi adapter	Wi-Fi 어댑터 없음
 No app is playing sound	소리를 내는 앱이 없습니다
 No app matches	일치하는 앱 없음
 No audio devices	오디오 장치 없음
+No linked notes or cards found yet	No linked notes or cards found yet
 No lyrics for this track	이 곡의 가사가 없습니다
 No matches	일치 항목 없음
 No networks found	네트워크를 찾을 수 없음
@@ -574,6 +592,7 @@ Quick toggles	빠른 토글
 Quit	종료
 RAM	RAM
 Rain	비
+Read	Read
 Reading drives…	드라이브 읽는 중…
 Ready to paste; each one is saved in your Screenshots folder too	바로 붙여넣기 가능, 스크린샷 폴더에도 저장됩니다
 Recent	최근 항목
@@ -588,6 +607,7 @@ Remote Desktop	원격 데스크톱
 Remove	제거
 Remove Aurari Dock	Aurari Dock 제거
 Remove Aurari Dock from this PC?	이 PC에서 Aurari Dock를 제거할까요?
+Remove arrows	화살표 제거
 Removing. Windows may ask for your permission…	제거 중입니다. Windows에서 권한을 요청할 수 있습니다…
 Reset	Reset
 Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.	화면 위쪽의 아일랜드에 포인터를 올리면 열립니다. Windows와 함께 시작되며, 이 옵션을 비롯한 모든 항목은 설정에 있습니다.
@@ -600,6 +620,7 @@ Same as Windows	Windows와 동일
 Sampling processes…	Sampling processes…
 Sat	토
 Save	Save
+Save to Vault	Save to Vault
 Saved as {}	{}(으)로 저장됨
 Saved just now	방금 저장됨
 Saved {} (DPAPI) — checking inbox…	Saved {} (DPAPI) — checking inbox…
@@ -620,6 +641,7 @@ Search the web for “{}”	웹에서 “{}” 검색
 Second screen only	두 번째 화면만
 Secured	보안
 Segment clock	세그먼트 시계
+Select or create a Markdown note	Select or create a Markdown note
 Semicircular arc battery gauge	Semicircular arc battery gauge
 Sep	9월
 Set a city in the Widgets tab	위젯 탭에서 도시를 설정하세요
@@ -662,6 +684,7 @@ Sound on the dock	독에 소리 표시
 Sound output	소리 출력
 Space between an island dock and the screen edge	아일랜드형 독과 화면 가장자리 사이의 간격
 Speakers	스피커
+Split	Split
 Start	시작
 Start button	시작 단추
 Start on the dock	독에 시작 단추
@@ -780,6 +803,7 @@ Typing	입력
 Unavailable	사용 불가
 Under the record: the apps' icons, without their names	레코드 아래: 앱 아이콘만, 이름 없이
 Under “Publish a calendar”, pick a calendar and “Can view all details”, then Publish.	“일정 게시”에서 캘린더와 “모든 세부 정보를 볼 수 있음”을 선택한 다음 게시를 누르세요.
+Undo	실행 취소
 Unknown title	알 수 없는 제목
 Unpin from taskbar	작업 표시줄에서 제거
 Unread WhatsApp badge and message preview from Windows notifications	Unread WhatsApp badge and message preview from Windows notifications
@@ -799,6 +823,7 @@ Upload	업로드
 Use Aurari Dock's taskbar	Aurari Dock 작업 표시줄 사용
 Using Windows notifications (no login required). Optional: IMAP App Password.	Using Windows notifications (no login required). Optional: IMAP App Password.
 VPN	VPN
+Vault	Vault
 Version {}	버전 {}
 Violet	바이올렛
 Visual dot progress of the current day	Visual dot progress of the current day
@@ -874,6 +899,7 @@ Work	Work
 Working on it…	처리 중…
 World clocks	세계 시계
 World time	세계 시각
+Write Markdown here…	Write Markdown here…
 W{}	{}주차
 Year progress	연간 진행률
 Yesterday	어제
@@ -903,6 +929,7 @@ there is no app to update	업데이트할 앱이 없음
 {} on the shelf	선반에 {}개
 {} pictures	사진 {}개
 {} presentations	프레젠테이션 {}개
+{} saved to Vault	{} saved to Vault
 {} sound files	오디오 파일 {}개
 {} spreadsheets	스프레드시트 {}개
 {} unread	{} unread
@@ -914,25 +941,3 @@ there is no app to update	업데이트할 앱이 없음
 {}d	{}일
 {}h	{}시간
 {}m	{}분
-Vault	Vault
-Choose Vault folder	Choose Vault folder
-Write Markdown here…	Write Markdown here…
-Expand	Expand
-Save to Vault	Save to Vault
-Drag out again anywhere	Drag out again anywhere
-{} saved to Vault	{} saved to Vault
-Backlinks ({})	Backlinks ({})
-Aurari Studio	Aurari Studio
-Canvas	Canvas
-Graph	Graph
-Split	Split
-Edit	Edit
-Read	Read
-Add card	Add card
-Global	Global
-All tags	All tags
-Select or create a Markdown note	Select or create a Markdown note
-No Canvas open in this Vault	No Canvas open in this Vault
-New canvas	New canvas
-Edit card text…	Edit card text…
-No linked notes or cards found yet	No linked notes or cards found yet

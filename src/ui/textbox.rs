@@ -65,6 +65,14 @@ impl TextBox {
         self.moved();
     }
 
+    pub fn undo(&mut self) -> bool {
+        let ok = self.text.undo();
+        if ok {
+            self.moved();
+        }
+        ok
+    }
+
     fn moved(&mut self) {
         self.follow = true;
         self.column = None;

@@ -21,10 +21,12 @@ use windows::Win32::Graphics::Direct2D::{
     ID2D1LinearGradientBrush, ID2D1PathGeometry, ID2D1RenderTarget, ID2D1SolidColorBrush, ID2D1SvgDocument,
 };
 use windows::Win32::Graphics::DirectWrite::{
-    DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_WEIGHT, DWRITE_MEASURING_MODE_NATURAL,
-    DWRITE_PARAGRAPH_ALIGNMENT_CENTER, DWRITE_PARAGRAPH_ALIGNMENT_NEAR, DWRITE_READING_DIRECTION_RIGHT_TO_LEFT, DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_TEXT_ALIGNMENT_LEADING,
-    DWRITE_TEXT_ALIGNMENT_TRAILING, DWRITE_TRIMMING, DWRITE_TRIMMING_GRANULARITY_CHARACTER, DWRITE_WORD_WRAPPING_NO_WRAP,
-    DWRITE_WORD_WRAPPING_WRAP, IDWriteFactory, IDWriteTextFormat, IDWriteTextLayout,
+    DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_ITALIC, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_WEIGHT,
+    DWRITE_FONT_WEIGHT_BOLD, DWRITE_MEASURING_MODE_NATURAL, DWRITE_PARAGRAPH_ALIGNMENT_CENTER,
+    DWRITE_PARAGRAPH_ALIGNMENT_NEAR, DWRITE_READING_DIRECTION_RIGHT_TO_LEFT, DWRITE_TEXT_ALIGNMENT_CENTER,
+    DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_TEXT_ALIGNMENT_TRAILING, DWRITE_TEXT_RANGE, DWRITE_TRIMMING,
+    DWRITE_TRIMMING_GRANULARITY_CHARACTER, DWRITE_WORD_WRAPPING_NO_WRAP, DWRITE_WORD_WRAPPING_WRAP, IDWriteFactory,
+    IDWriteTextFormat, IDWriteTextLayout,
 };
 use windows::Win32::System::WinRT::Composition::ICompositionDrawingSurfaceInterop;
 use windows::Win32::UI::Shell::SHCreateMemStream;
@@ -62,6 +64,15 @@ impl Default for TextStyle {
     fn default() -> Self {
         Self { size: 13.0, weight: 400, color: Rgba(0xFF, 0xFF, 0xFF, 0xFF), align: Align::Left, ellipsis: true, mono: false }
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RichSpan {
+    pub start_utf16: u32,
+    pub len_utf16: u32,
+    pub bold: bool,
+    pub italic: bool,
+    pub size: Option<f32>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
@@ -302,6 +313,29 @@ impl Painter<'_> {
             layout.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR).ok()?;
             Some(layout)
         }
+    }
+
+    /// Multi-line text layout with DirectWrite bold, italic, and font-size spans.
+    pub fn rich_lines(&self, plain: &str, w: f32, st: &TextStyle, spans: &[RichSpan]) -> Option<IDWriteTextLayout> {
+        let layout = self.lines(plain, w, st)?;
+        unsafe {
+            for sp in spans {
+                if sp.len_utf16 == 0 {
+                    continue;
+                }
+                let range = DWRITE_TEXT_RANGE { startPosition: sp.start_utf16, length: sp.len_utf16 };
+                if sp.bold {
+                    let _ = layout.SetFontWeight(DWRITE_FONT_WEIGHT_BOLD, range);
+                }
+                if sp.italic {
+                    let _ = layout.SetFontStyle(DWRITE_FONT_STYLE_ITALIC, range);
+                }
+                if let Some(sz) = sp.size {
+                    let _ = layout.SetFontSize(sz, range);
+                }
+            }
+        }
+        Some(layout)
     }
 
     pub fn draw_lines(&mut self, lines: &IDWriteTextLayout, x: f32, y: f32, c: Rgba) {
