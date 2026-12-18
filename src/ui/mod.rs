@@ -1,4 +1,5 @@
 pub mod app_icons;
+pub mod camera;
 pub mod edit;
 pub mod field;
 pub mod hit;

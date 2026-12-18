@@ -9,14 +9,17 @@ use std::collections::HashMap;
 use windows::Foundation::Numerics::{Matrix3x2, Vector2};
 use windows::UI::Composition::CompositionDrawingSurface;
 use windows::Win32::Foundation::POINT;
-use windows::Win32::Graphics::Direct2D::Common::{D2D_RECT_F, D2D_SIZE_F, D2D1_COLOR_F};
-use windows::Win32::Graphics::Direct2D::{
-    D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1_INTERPOLATION_MODE_HIGH_QUALITY_CUBIC,
-    D2D1_CAP_STYLE_ROUND, D2D1_DRAW_TEXT_OPTIONS_CLIP, D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT, D2D1_ELLIPSE, D2D1_LINE_JOIN_ROUND, D2D1_ROUNDED_RECT,
-    D2D1_STROKE_STYLE_PROPERTIES, ID2D1Bitmap1, ID2D1DeviceContext, ID2D1DeviceContext5, ID2D1SvgDocument, ID2D1LinearGradientBrush, ID2D1PathGeometry, ID2D1RenderTarget, ID2D1SolidColorBrush,
-    D2D1_EXTEND_MODE_CLAMP, D2D1_GAMMA_2_2, D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES, D2D1_RADIAL_GRADIENT_BRUSH_PROPERTIES,
+use windows::Win32::Graphics::Direct2D::Common::{
+    D2D_RECT_F, D2D_SIZE_F, D2D1_BEZIER_SEGMENT, D2D1_COLOR_F, D2D1_FIGURE_BEGIN_FILLED, D2D1_FIGURE_BEGIN_HOLLOW,
+    D2D1_FIGURE_END_CLOSED, D2D1_FIGURE_END_OPEN, D2D1_GRADIENT_STOP,
 };
-use windows::Win32::Graphics::Direct2D::Common::{D2D1_FIGURE_BEGIN_FILLED, D2D1_FIGURE_BEGIN_HOLLOW, D2D1_FIGURE_END_CLOSED, D2D1_FIGURE_END_OPEN, D2D1_GRADIENT_STOP};
+use windows::Win32::Graphics::Direct2D::{
+    D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1_CAP_STYLE_ROUND, D2D1_DRAW_TEXT_OPTIONS_CLIP, D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
+    D2D1_ELLIPSE, D2D1_EXTEND_MODE_CLAMP, D2D1_GAMMA_2_2, D2D1_INTERPOLATION_MODE_HIGH_QUALITY_CUBIC, D2D1_LINE_JOIN_ROUND,
+    D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES, D2D1_RADIAL_GRADIENT_BRUSH_PROPERTIES, D2D1_ROUNDED_RECT, D2D1_STROKE_STYLE_PROPERTIES,
+    D2D1_TEXT_ANTIALIAS_MODE_DEFAULT, D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE, ID2D1Bitmap1, ID2D1DeviceContext, ID2D1DeviceContext5,
+    ID2D1LinearGradientBrush, ID2D1PathGeometry, ID2D1RenderTarget, ID2D1SolidColorBrush, ID2D1SvgDocument,
+};
 use windows::Win32::Graphics::DirectWrite::{
     DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_WEIGHT, DWRITE_MEASURING_MODE_NATURAL,
     DWRITE_PARAGRAPH_ALIGNMENT_CENTER, DWRITE_PARAGRAPH_ALIGNMENT_NEAR, DWRITE_READING_DIRECTION_RIGHT_TO_LEFT, DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_TEXT_ALIGNMENT_LEADING,
@@ -237,6 +240,29 @@ impl Painter<'_> {
         unsafe { self.ctx.PopAxisAlignedClip() }
     }
 
+    /// Applies `local` BEFORE the current Direct2D transform (preserving monitor DPI
+    /// and Windows.UI.Composition atlas offset). Restore with `pop_transform(prev)`.
+    pub fn push_transform(&mut self, local: Matrix3x2) -> Matrix3x2 {
+        unsafe {
+            let mut prev = Matrix3x2::default();
+            self.ctx.GetTransform(&mut prev);
+            let combined = mul_matrix(local, prev);
+            self.ctx.SetTransform(&combined);
+            prev
+        }
+    }
+
+    pub fn pop_transform(&mut self, prev: Matrix3x2) {
+        unsafe { self.ctx.SetTransform(&prev) }
+    }
+
+    /// Uses grayscale text antialiasing for smooth zooming / acrylic surfaces.
+    pub fn set_text_aa_grayscale(&mut self, grayscale: bool) {
+        unsafe {
+            self.ctx.SetTextAntialiasMode(if grayscale { D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE } else { D2D1_TEXT_ANTIALIAS_MODE_DEFAULT });
+        }
+    }
+
     pub fn circle(&mut self, cx: f32, cy: f32, radius: f32, c: Rgba) {
         self.note(Shape { rect: RectF { x: cx - radius, y: cy - radius, w: 2.0 * radius, h: 2.0 * radius }, radius, meant: false });
         self.set(c);
@@ -384,6 +410,35 @@ impl Painter<'_> {
         self.path(pts, false, width, c);
     }
 
+    /// Smooth cubic Bézier curve (for Canvas connections and Graph edges).
+    pub fn bezier(&mut self, p0: (f32, f32), p1: (f32, f32), p2: (f32, f32), p3: (f32, f32), width: f32, c: Rgba) {
+        self.set(c);
+        unsafe {
+            let Ok(factory) = self.ctx.GetFactory() else { return };
+            let Ok(geo) = factory.CreatePathGeometry() else { return };
+            let Ok(sink) = geo.Open() else { return };
+            sink.BeginFigure(Vector2 { x: p0.0, y: p0.1 }, D2D1_FIGURE_BEGIN_HOLLOW);
+            let seg = D2D1_BEZIER_SEGMENT {
+                point1: Vector2 { x: p1.0, y: p1.1 },
+                point2: Vector2 { x: p2.0, y: p2.1 },
+                point3: Vector2 { x: p3.0, y: p3.1 },
+            };
+            sink.AddBeziers(&[seg]);
+            sink.EndFigure(D2D1_FIGURE_END_OPEN);
+            if sink.Close().is_err() {
+                return;
+            }
+            let props = D2D1_STROKE_STYLE_PROPERTIES {
+                startCap: D2D1_CAP_STYLE_ROUND,
+                endCap: D2D1_CAP_STYLE_ROUND,
+                lineJoin: D2D1_LINE_JOIN_ROUND,
+                ..Default::default()
+            };
+            let style = factory.CreateStrokeStyle(&props, None).ok();
+            self.ctx.DrawGeometry(&geo, &self.brush, width, style.as_ref());
+        }
+    }
+
     /// A smooth area chart of values in 0..=1, oldest first. The newest value
     /// sits at the right edge; `capacity` readings span the full width, so a
     /// short history fills only the right-hand part.
@@ -526,6 +581,18 @@ impl Painter<'_> {
         self.progress(bar, value, c);
         let x = r.x + r.w * value.clamp(0.0, 1.0);
         self.circle(x, r.y + r.h / 2.0, (r.h / 2.0).min(8.0), self.theme.text);
+    }
+}
+
+/// Row-vector 3x2 matrix multiplication `a * b` (`local` applied first, then `base`).
+pub fn mul_matrix(a: Matrix3x2, b: Matrix3x2) -> Matrix3x2 {
+    Matrix3x2 {
+        m11: a.m11 * b.m11 + a.m12 * b.m21,
+        m12: a.m11 * b.m12 + a.m12 * b.m22,
+        m21: a.m21 * b.m11 + a.m22 * b.m21,
+        m22: a.m21 * b.m12 + a.m22 * b.m22,
+        m31: a.m31 * b.m11 + a.m32 * b.m21 + b.m31,
+        m32: a.m31 * b.m12 + a.m32 * b.m22 + b.m32,
     }
 }
 
@@ -739,6 +806,27 @@ mod tests {
             assert!(all.len() <= 3, "{scale}");
         }
         assert!(moved.is_empty(), "{} of 350 differ: {:?}", moved.len(), &moved[..moved.len().min(12)]);
+    }
+
+    #[test]
+    fn camera_transform_composes_with_atlas_and_draws_bezier() {
+        let cam = crate::ui::camera::Camera2D { offset_x: 10.0, offset_y: 20.0, zoom: 2.0 };
+        let base = Matrix3x2 { m11: 1.5, m12: 0.0, m21: 0.0, m22: 1.5, m31: 30.0, m32: 40.0 };
+        let combined = mul_matrix(cam.matrix(), base);
+        // World (5, 5) -> camera (20, 30) -> base (20*1.5 + 30, 30*1.5 + 40) = (60, 85)
+        let sx = 5.0 * combined.m11 + 5.0 * combined.m21 + combined.m31;
+        let sy = 5.0 * combined.m12 + 5.0 * combined.m22 + combined.m32;
+        assert!((sx - 60.0).abs() < 1e-3 && (sy - 85.0).abs() < 1e-3);
+
+        let dev = shot::device();
+        let px = shot::drawn(&dev, (120, 80), 1.0, (4, 6), Rgba(0, 0, 0, 0), |p| {
+            p.set_text_aa_grayscale(true);
+            let prev = p.push_transform(cam.matrix());
+            p.bezier((0.0, 0.0), (15.0, 0.0), (25.0, 20.0), (40.0, 20.0), 2.0, Rgba(0xD9, 0xB9, 0xAE, 0xFF));
+            p.pop_transform(prev);
+            p.set_text_aa_grayscale(false);
+        });
+        assert!(px.iter().any(|&b| b != 0));
     }
 
     #[test]

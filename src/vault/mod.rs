@@ -1,0 +1,538 @@
+//! Obsidian-compatible local Vault engine (`.md` notes, `.canvas` boards,
+//! images, PDFs, `[[wikilinks]]`, `#tags`, backlinks, and Local/Global graphs).
+//!
+//! Works out-of-the-box with Aurari Dock's built-in `data\vault\` folder OR
+//! directly on any existing Obsidian vault folder on disk.
+
+pub mod canvas;
+pub mod graph;
+pub mod markdown;
+
+use std::collections::{HashMap, HashSet, VecDeque};
+use std::path::{Component, Path, PathBuf};
+use std::time::UNIX_EPOCH;
+
+use chrono::Local;
+use serde::{Deserialize, Serialize};
+
+use crate::config::data_dir;
+use crate::kept;
+use graph::{ForceGraph, GraphEdge, GraphNode};
+use markdown::{LinkRef, parse_markdown};
+
+const MAX_SCAN_FILES: usize = 5000;
+const MAX_MD_BYTES: u64 = 2 * 1024 * 1024;
+
+/// Persisted vault selection (`data\vault_config.json`).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct VaultConfig {
+    /// Custom Obsidian or user folder; `None` uses the built-in `data\vault\` folder.
+    pub custom_root: Option<PathBuf>,
+    /// Recently opened vaults for 1-click switching.
+    pub recent: Vec<PathBuf>,
+}
+
+impl VaultConfig {
+    pub fn load() -> Self {
+        kept::load(&data_dir().join("vault_config.json"))
+    }
+
+    pub fn save(&self) {
+        let _ = kept::save(&data_dir().join("vault_config.json"), self);
+    }
+
+    /// Active vault directory on disk (falls back to `data\vault\`).
+    pub fn active_root(&self) -> PathBuf {
+        self.custom_root
+            .as_ref()
+            .filter(|p| p.is_dir())
+            .cloned()
+            .unwrap_or_else(default_vault_dir)
+    }
+
+    /// Selects a custom Obsidian/user folder and remembers it in `recent`.
+    pub fn set_root(&mut self, dir: PathBuf) {
+        self.recent.retain(|p| p != &dir);
+        self.recent.insert(0, dir.clone());
+        self.recent.truncate(8);
+        self.custom_root = Some(dir);
+        self.save();
+    }
+}
+
+/// Default built-in vault folder (`data\vault`).
+pub fn default_vault_dir() -> PathBuf {
+    data_dir().join("vault")
+}
+
+/// Ensures the built-in vault exists with a friendly starter note on first open.
+pub fn ensure_default_vault(root: &Path) {
+    if std::fs::create_dir_all(root).is_err() {
+        return;
+    }
+    let has_any = std::fs::read_dir(root)
+        .ok()
+        .is_some_and(|mut it| it.any(|e| e.ok().is_some_and(|de| !de.file_name().to_string_lossy().starts_with('.'))));
+    if !has_any {
+        let welcome = "# Welcome to Aurari Vault\n\n\
+            Your notes live as plain `.md` and `.canvas` files — 100% compatible with Obsidian.\n\n\
+            - Link notes with `[[Inbox]]` or organize ideas with #aurari #design\n\
+            - Point Aurari Vault to any existing Obsidian folder anytime.\n";
+        let _ = std::fs::write(root.join("Welcome.md"), welcome);
+    }
+}
+
+/// Supported file types inside a vault.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum FileKind {
+    Markdown,
+    Canvas,
+    Image,
+    Pdf,
+    Other,
+}
+
+impl FileKind {
+    pub fn from_path(p: &Path) -> Self {
+        let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+        match ext.as_str() {
+            "md" | "markdown" => Self::Markdown,
+            "canvas" => Self::Canvas,
+            "png" | "jpg" | "jpeg" | "webp" | "gif" | "bmp" | "svg" => Self::Image,
+            "pdf" => Self::Pdf,
+            _ => Self::Other,
+        }
+    }
+}
+
+/// One indexed file inside a vault.
+#[derive(Clone, Debug)]
+pub struct VaultEntry {
+    /// Vault-relative path using `/` separators (e.g. `"design/Typography.md"`).
+    pub rel_path: String,
+    /// Filename stem without extension (e.g. `"Typography"`).
+    pub stem: String,
+    /// Display title (frontmatter `title` -> first `# H1` -> filename stem).
+    pub title: String,
+    pub kind: FileKind,
+    pub modified_ms: i64,
+    pub size_bytes: u64,
+    pub tags: Vec<String>,
+    pub out_links: Vec<LinkRef>,
+    pub embeds: Vec<String>,
+    pub excerpt: String,
+}
+
+/// In-memory index of a Vault directory (notes, canvases, attachments, and link graph).
+#[derive(Clone, Debug, Default)]
+pub struct VaultIndex {
+    pub root: PathBuf,
+    pub entries: Vec<VaultEntry>,
+    by_rel_lower: HashMap<String, usize>,
+    by_stem_lower: HashMap<String, Vec<usize>>,
+    backlinks_map: HashMap<usize, Vec<usize>>,
+}
+
+impl VaultIndex {
+    /// Recursively scans `root`, parsing `.md` links/tags/excerpts and building the backlink graph.
+    pub fn scan(root: &Path) -> Self {
+        let mut entries = Vec::new();
+        scan_dir(root, root, &mut entries);
+        entries.sort_by(|a, b| b.modified_ms.cmp(&a.modified_ms).then_with(|| a.rel_path.cmp(&b.rel_path)));
+
+        let mut by_rel_lower = HashMap::with_capacity(entries.len());
+        let mut by_stem_lower: HashMap<String, Vec<usize>> = HashMap::with_capacity(entries.len());
+        for (idx, e) in entries.iter().enumerate() {
+            by_rel_lower.insert(e.rel_path.to_ascii_lowercase(), idx);
+            by_stem_lower.entry(e.stem.to_ascii_lowercase()).or_default().push(idx);
+            if let Some(fname) = e.rel_path.rsplit('/').next().map(str::to_ascii_lowercase)
+                && fname != e.stem.to_ascii_lowercase()
+            {
+                let bucket = by_stem_lower.entry(fname).or_default();
+                if !bucket.contains(&idx) {
+                    bucket.push(idx);
+                }
+            }
+        }
+
+        let mut index = Self {
+            root: root.to_path_buf(),
+            entries,
+            by_rel_lower,
+            by_stem_lower,
+            backlinks_map: HashMap::new(),
+        };
+        index.rebuild_backlinks();
+        index
+    }
+
+    fn rebuild_backlinks(&mut self) {
+        self.backlinks_map.clear();
+        for src in 0..self.entries.len() {
+            let targets: Vec<String> = self.entries[src].out_links.iter().map(|l| l.target.clone()).collect();
+            for target in targets {
+                if let Some(dst) = self.resolve_index(&target)
+                    && dst != src
+                {
+                    let list = self.backlinks_map.entry(dst).or_default();
+                    if !list.contains(&src) {
+                        list.push(src);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Resolves an Obsidian `[[target]]` or relative path to an entry index.
+    pub fn resolve_index(&self, raw_target: &str) -> Option<usize> {
+        let clean = raw_target.split('#').next().unwrap_or("").trim().replace('\\', "/");
+        let clean = clean.trim_start_matches("./").trim_start_matches('/');
+        if clean.is_empty() {
+            return None;
+        }
+        let lower = clean.to_ascii_lowercase();
+        if let Some(&idx) = self.by_rel_lower.get(&lower) {
+            return Some(idx);
+        }
+        if !lower.ends_with(".md")
+            && let Some(&idx) = self.by_rel_lower.get(&format!("{lower}.md"))
+        {
+            return Some(idx);
+        }
+        let stem_key = lower.strip_suffix(".md").unwrap_or(&lower);
+        let tail = stem_key.rsplit('/').next().unwrap_or(stem_key);
+        if let Some(cands) = self.by_stem_lower.get(tail) {
+            // Prefer exact suffix match if target included a subfolder, else shortest path (Obsidian rule).
+            if stem_key.contains('/')
+                && let Some(&m) = cands.iter().find(|&&i| {
+                    let p = self.entries[i].rel_path.to_ascii_lowercase();
+                    p.ends_with(&format!("{stem_key}.md")) || p.ends_with(&lower)
+                })
+            {
+                return Some(m);
+            }
+            return cands.iter().copied().min_by_key(|&i| self.entries[i].rel_path.len());
+        }
+        None
+    }
+
+    pub fn resolve_wikilink(&self, target: &str) -> Option<&VaultEntry> {
+        self.resolve_index(target).map(|i| &self.entries[i])
+    }
+
+    /// Returns all entries that link to `rel_path`.
+    pub fn backlinks(&self, rel_path: &str) -> Vec<&VaultEntry> {
+        let Some(&dst) = self.by_rel_lower.get(&rel_path.to_ascii_lowercase()) else { return Vec::new() };
+        self.backlinks_map
+            .get(&dst)
+            .map(|ids| ids.iter().map(|&i| &self.entries[i]).collect())
+            .unwrap_or_default()
+    }
+
+    /// Searches notes & canvases by title, relative path, tag, or excerpt.
+    pub fn search(&self, query: &str) -> Vec<&VaultEntry> {
+        let q = query.trim().to_ascii_lowercase();
+        if q.is_empty() {
+            return self.entries.iter().filter(|e| matches!(e.kind, FileKind::Markdown | FileKind::Canvas)).collect();
+        }
+        self.entries
+            .iter()
+            .filter(|e| {
+                e.title.to_ascii_lowercase().contains(&q)
+                    || e.rel_path.to_ascii_lowercase().contains(&q)
+                    || e.tags.iter().any(|t| t.to_ascii_lowercase().contains(&q))
+                    || e.excerpt.to_ascii_lowercase().contains(&q)
+            })
+            .collect()
+    }
+
+    /// Collects all unique tags across the vault (sorted alphabetically).
+    pub fn all_tags(&self) -> Vec<String> {
+        let mut set: Vec<String> = Vec::new();
+        for e in &self.entries {
+            for t in &e.tags {
+                if !set.iter().any(|x| x.eq_ignore_ascii_case(t)) {
+                    set.push(t.clone());
+                }
+            }
+        }
+        set.sort_by_key(|s| s.to_ascii_lowercase());
+        set
+    }
+
+    /// Builds a Local Graph centered on `center_rel` up to `depth` hops.
+    pub fn graph_local(&self, center_rel: &str, depth: usize) -> ForceGraph {
+        let Some(&center) = self.by_rel_lower.get(&center_rel.to_ascii_lowercase()) else {
+            return ForceGraph::default();
+        };
+        let mut visited: HashSet<usize> = HashSet::from([center]);
+        let mut queue: VecDeque<(usize, usize)> = VecDeque::from([(center, 0)]);
+        while let Some((cur, d)) = queue.pop_front() {
+            if d >= depth {
+                continue;
+            }
+            for link in &self.entries[cur].out_links {
+                if let Some(nxt) = self.resolve_index(&link.target)
+                    && visited.insert(nxt)
+                {
+                    queue.push_back((nxt, d + 1));
+                }
+            }
+            if let Some(backs) = self.backlinks_map.get(&cur) {
+                for &b in backs {
+                    if visited.insert(b) {
+                        queue.push_back((b, d + 1));
+                    }
+                }
+            }
+        }
+        let mut ids: Vec<usize> = visited.into_iter().collect();
+        ids.sort_unstable();
+        self.build_graph(&ids)
+    }
+
+    /// Builds a Global Graph optionally filtered by `#tag` and/or folder prefix.
+    pub fn graph_global(&self, tag_filter: Option<&str>, folder_filter: Option<&str>) -> ForceGraph {
+        let tag_l = tag_filter.map(|t| t.trim_start_matches('#').to_ascii_lowercase()).filter(|s| !s.is_empty());
+        let folder_l = folder_filter.map(|f| f.trim().trim_matches('/').to_ascii_lowercase()).filter(|s| !s.is_empty());
+        let ids: Vec<usize> = self
+            .entries
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| matches!(e.kind, FileKind::Markdown | FileKind::Canvas))
+            .filter(|(_, e)| {
+                tag_l.as_ref().is_none_or(|t| e.tags.iter().any(|et| et.to_ascii_lowercase().starts_with(t)))
+                    && folder_l.as_ref().is_none_or(|f| e.rel_path.to_ascii_lowercase().starts_with(f))
+            })
+            .map(|(i, _)| i)
+            .collect();
+        self.build_graph(&ids)
+    }
+
+    fn build_graph(&self, entry_ids: &[usize]) -> ForceGraph {
+        let mut local_map: HashMap<usize, usize> = HashMap::with_capacity(entry_ids.len());
+        let mut nodes: Vec<GraphNode> = Vec::with_capacity(entry_ids.len());
+        for (pos, &eid) in entry_ids.iter().enumerate() {
+            local_map.insert(eid, pos);
+            let e = &self.entries[eid];
+            nodes.push(GraphNode {
+                id: e.rel_path.clone(),
+                label: e.title.clone(),
+                kind: e.kind,
+                x: 0.0,
+                y: 0.0,
+                vx: 0.0,
+                vy: 0.0,
+                degree: 0,
+                pinned: false,
+            });
+        }
+        let mut edges = Vec::new();
+        for &src_eid in entry_ids {
+            let from = local_map[&src_eid];
+            for link in &self.entries[src_eid].out_links {
+                if let Some(dst_eid) = self.resolve_index(&link.target)
+                    && let Some(&to) = local_map.get(&dst_eid)
+                    && from != to
+                    && !edges.contains(&GraphEdge { from, to })
+                {
+                    edges.push(GraphEdge { from, to });
+                    nodes[from].degree += 1;
+                    nodes[to].degree += 1;
+                }
+            }
+        }
+        ForceGraph::new(nodes, edges)
+    }
+
+    pub fn full_path(&self, rel_path: &str) -> Option<PathBuf> {
+        safe_join(&self.root, rel_path)
+    }
+}
+
+fn scan_dir(root: &Path, cur: &Path, out: &mut Vec<VaultEntry>) {
+    if out.len() >= MAX_SCAN_FILES {
+        return;
+    }
+    let Ok(rd) = std::fs::read_dir(cur) else { return };
+    for entry in rd.flatten() {
+        if out.len() >= MAX_SCAN_FILES {
+            return;
+        }
+        let path = entry.path();
+        let name = entry.file_name();
+        let name_str = name.to_string_lossy();
+        if name_str.starts_with('.') || name_str.eq_ignore_ascii_case("node_modules") {
+            continue;
+        }
+        let Ok(meta) = entry.metadata() else { continue };
+        if meta.is_dir() {
+            scan_dir(root, &path, out);
+            continue;
+        }
+        if !meta.is_file() {
+            continue;
+        }
+        let kind = FileKind::from_path(&path);
+        if kind == FileKind::Other {
+            continue;
+        }
+        let Ok(rel) = path.strip_prefix(root) else { continue };
+        let rel_path = rel.to_string_lossy().replace('\\', "/");
+        let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("").to_string();
+        let modified_ms = meta
+            .modified()
+            .ok()
+            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+            .map_or(0, |d| d.as_millis() as i64);
+
+        let (title, tags, out_links, embeds, excerpt) = if kind == FileKind::Markdown && meta.len() <= MAX_MD_BYTES {
+            match std::fs::read_to_string(&path) {
+                Ok(text) => {
+                    let parsed = parse_markdown(&text);
+                    (parsed.title.unwrap_or_else(|| stem.clone()), parsed.tags, parsed.links, parsed.embeds, parsed.excerpt)
+                }
+                Err(_) => (stem.clone(), Vec::new(), Vec::new(), Vec::new(), String::new()),
+            }
+        } else {
+            (stem.clone(), Vec::new(), Vec::new(), Vec::new(), String::new())
+        };
+
+        out.push(VaultEntry {
+            rel_path,
+            stem,
+            title,
+            kind,
+            modified_ms,
+            size_bytes: meta.len(),
+            tags,
+            out_links,
+            embeds,
+            excerpt,
+        });
+    }
+}
+
+/// Joins a vault-relative path safely (rejecting `..` or absolute/root prefixes).
+pub fn safe_join(root: &Path, rel: &str) -> Option<PathBuf> {
+    let norm = rel.trim().replace('\\', "/");
+    if norm.is_empty() {
+        return None;
+    }
+    let mut out = root.to_path_buf();
+    for comp in Path::new(&norm).components() {
+        match comp {
+            Component::Normal(p) => out.push(p),
+            Component::CurDir => {}
+            Component::ParentDir | Component::RootDir | Component::Prefix(_) => return None,
+        }
+    }
+    Some(out)
+}
+
+/// Creates or overwrites a `.md` note inside `root` safely.
+pub fn write_note(root: &Path, rel_path: &str, content: &str) -> Result<PathBuf, String> {
+    let rel = if rel_path.to_ascii_lowercase().ends_with(".md") {
+        rel_path.to_string()
+    } else {
+        format!("{rel_path}.md")
+    };
+    let path = safe_join(root, &rel).ok_or_else(|| "Invalid vault path".to_string())?;
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    std::fs::write(&path, content).map_err(|e| e.to_string())?;
+    Ok(path)
+}
+
+/// Appends a timestamped quick-capture block to `Inbox.md` inside `root`.
+pub fn append_quick_capture(root: &Path, text: &str) -> Result<PathBuf, String> {
+    let body = text.trim();
+    if body.is_empty() {
+        return Err("Nothing to capture".into());
+    }
+    std::fs::create_dir_all(root).map_err(|e| e.to_string())?;
+    let inbox = root.join("Inbox.md");
+    let stamp = Local::now().format("%Y-%m-%d %H:%M").to_string();
+    let mut existing = std::fs::read_to_string(&inbox).unwrap_or_else(|_| "# Inbox\n".to_string());
+    if !existing.ends_with('\n') {
+        existing.push('\n');
+    }
+    existing.push_str(&format!("\n- **{stamp}** — {body}\n"));
+    std::fs::write(&inbox, existing).map_err(|e| e.to_string())?;
+    Ok(inbox)
+}
+
+/// Saves a pasted image or dropped file into `attachments/` inside `root` without overwriting.
+pub fn save_attachment(root: &Path, filename: &str, bytes: &[u8]) -> Result<String, String> {
+    let clean: String = filename
+        .chars()
+        .map(|c| if c.is_alphanumeric() || matches!(c, '.' | '-' | '_' | ' ') { c } else { '_' })
+        .collect();
+    let base = clean.trim().trim_matches('.');
+    if base.is_empty() {
+        return Err("Invalid attachment filename".into());
+    }
+    let dir = root.join("attachments");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let mut candidate = dir.join(base);
+    if candidate.exists() {
+        let p = Path::new(base);
+        let stem = p.file_stem().and_then(|s| s.to_str()).unwrap_or("file");
+        let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("");
+        for n in 2..1000u32 {
+            let name = if ext.is_empty() { format!("{stem}-{n}") } else { format!("{stem}-{n}.{ext}") };
+            let next = dir.join(&name);
+            if !next.exists() {
+                candidate = next;
+                break;
+            }
+        }
+    }
+    std::fs::write(&candidate, bytes).map_err(|e| e.to_string())?;
+    let rel = candidate.strip_prefix(root).map_err(|e| e.to_string())?;
+    Ok(rel.to_string_lossy().replace('\\', "/"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn scans_vault_resolves_wikilinks_backlinks_and_graphs() {
+        let dir = std::env::temp_dir().join(format!("aurari_vault_test_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("design")).unwrap();
+        std::fs::create_dir_all(dir.join(".obsidian")).unwrap();
+        // Hidden folder must be ignored
+        std::fs::write(dir.join(".obsidian").join("secret.md"), "# Hidden").unwrap();
+
+        write_note(&dir, "design/Grid", "# Grid Systems\nSee [[Color]] and #design/layout.\n![[ref.png]]\n").unwrap();
+        write_note(&dir, "Color", "# Color Theory\nLinks back to [[Grid]] #design/color.\n").unwrap();
+        save_attachment(&dir, "ref.png", b"PNG").unwrap();
+        append_quick_capture(&dir, "Check Swiss typography [[Grid]]").unwrap();
+
+        let idx = VaultIndex::scan(&dir);
+        assert!(!idx.entries.iter().any(|e| e.rel_path.contains(".obsidian")));
+        assert_eq!(idx.resolve_wikilink("Grid").unwrap().rel_path, "design/Grid.md");
+        assert_eq!(idx.resolve_wikilink("ref.png").unwrap().rel_path, "attachments/ref.png");
+
+        let backs = idx.backlinks("design/Grid.md");
+        let back_paths: Vec<&str> = backs.iter().map(|e| e.rel_path.as_str()).collect();
+        assert!(back_paths.contains(&"Color.md"));
+        assert!(back_paths.contains(&"Inbox.md"));
+
+        let local = idx.graph_local("design/Grid.md", 1);
+        assert_eq!(local.nodes.len(), 4); // Grid, Color, Inbox, ref.png
+        assert!(local.edges.len() >= 3);
+
+        let filtered = idx.graph_global(Some("#design/color"), None);
+        assert_eq!(filtered.nodes.len(), 1);
+        assert_eq!(filtered.nodes[0].id, "Color.md");
+
+        // Path traversal must be rejected
+        assert!(safe_join(&dir, "../escape.md").is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
