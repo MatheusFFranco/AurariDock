@@ -12,9 +12,12 @@ use windows::Foundation::Numerics::Vector2;
 use windows::UI::Composition::Desktop::DesktopWindowTarget;
 use windows::UI::Composition::{CompositionDrawingSurface, CompositionStretch, SpriteVisual};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
+use windows::Win32::Graphics::Dwm::{
+    DWMWA_CAPTION_COLOR, DWMWA_TEXT_COLOR, DWMWA_USE_IMMERSIVE_DARK_MODE, DwmSetWindowAttribute,
+};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::WinRT::Composition::ICompositorDesktopInterop;
-use windows::Win32::UI::HiDpi::GetDpiForWindow;
+use windows::Win32::UI::HiDpi::{AdjustWindowRectExForDpi, GetDpiForWindow};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VIRTUAL_KEY, VK_ESCAPE, VK_RETURN,
 };
@@ -22,12 +25,13 @@ use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
     CS_HREDRAW, CS_VREDRAW, CreateWindowExW, DefWindowProcW, DestroyWindow, GWLP_USERDATA, GetClientRect,
     GetSystemMetrics, GetWindowLongPtrW, HICON, IDC_ARROW, IMAGE_ICON, IsIconic, LR_DEFAULTCOLOR, LoadCursorW,
-    LoadIconW, LoadImageW, RegisterClassExW, SM_CXSMICON, SM_CYSMICON, SPI_GETWORKAREA, SW_RESTORE, SW_SHOWNORMAL,
-    SWP_NOACTIVATE, SWP_NOZORDER, SetWindowLongPtrW, SetWindowPos, SetWindowTextW, ShowWindow,
-    SystemParametersInfoW, WM_ACTIVATE, WM_CHAR, WM_CLOSE, WM_DPICHANGED, WM_KEYDOWN, WM_LBUTTONDOWN, WM_MOUSEMOVE,
-    WM_NCDESTROY, WM_SIZE, WNDCLASSEXW, WS_CAPTION, WS_EX_NOREDIRECTIONBITMAP, WS_MINIMIZEBOX, WS_SYSMENU,
+    LoadIconW, LoadImageW, PostMessageW, RegisterClassExW, SM_CXSMICON, SM_CYSMICON, SPI_GETWORKAREA, SW_RESTORE,
+    SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOZORDER, SetWindowLongPtrW, SetWindowPos, SetWindowTextW, ShowWindow,
+    SystemParametersInfoW, WINDOW_EX_STYLE, WINDOW_STYLE, WM_ACTIVATE, WM_CHAR, WM_CLOSE, WM_DPICHANGED, WM_KEYDOWN,
+    WM_LBUTTONDOWN, WM_MOUSEMOVE, WM_NCDESTROY, WM_SIZE, WNDCLASSEXW, WS_CAPTION, WS_EX_NOREDIRECTIONBITMAP,
+    WS_MINIMIZEBOX, WS_SYSMENU,
 };
-use windows::core::{HSTRING, Interface, PCWSTR, Result, w};
+use windows::core::{BOOL, HSTRING, Interface, PCWSTR, Result, w};
 
 use crate::config::{self, Backdrop, Config, Rgba, Theme};
 use crate::events::{AppEvent, EventSender};
@@ -45,8 +49,10 @@ use crate::vault::{self, VaultConfig, default_vault_dir, vault_display_name};
 const CLASS: PCWSTR = w!("AurariDockOnboarding");
 const WELCOME_W: f32 = 680.0;
 const WELCOME_H: f32 = 520.0;
-const WHATS_NEW_W: f32 = 620.0;
-const WHATS_NEW_H: f32 = 470.0;
+const WHATS_NEW_W: f32 = 640.0;
+const WHATS_NEW_H: f32 = 516.0;
+const MODAL_STYLE: WINDOW_STYLE = WINDOW_STYLE(WS_CAPTION.0 | WS_SYSMENU.0 | WS_MINIMIZEBOX.0);
+const MODAL_EX_STYLE: WINDOW_EX_STYLE = WS_EX_NOREDIRECTIONBITMAP;
 const PAD: f32 = 28.0;
 const TOTAL_STEPS: usize = 5;
 const WM_MOUSELEAVE: u32 = 0x02A3;
@@ -227,6 +233,17 @@ fn centered_pos(w_px: i32, h_px: i32) -> (i32, i32) {
     }
 }
 
+fn outer_size(client_w: f32, client_h: f32, dpi: u32) -> (i32, i32) {
+    let scale = (dpi as f32 / 96.0).max(1.0);
+    let mut r = RECT { left: 0, top: 0, right: (client_w * scale).round() as i32, bottom: (client_h * scale).round() as i32 };
+    let _ = unsafe { AdjustWindowRectExForDpi(&mut r, MODAL_STYLE, false, MODAL_EX_STYLE, dpi) };
+    (r.right - r.left, r.bottom - r.top)
+}
+
+fn colorref(c: Rgba) -> u32 {
+    u32::from(c.0) | (u32::from(c.1) << 8) | (u32::from(c.2) << 16)
+}
+
 fn create(dev: &RenderDevice, tx: EventSender, mode: StartupModal) -> Result<()> {
     let (lw, lh) = target_dims(mode);
     unsafe {
@@ -252,12 +269,11 @@ fn create(dev: &RenderDevice, tx: EventSender, mode: StartupModal) -> Result<()>
             ..Default::default()
         };
         RegisterClassExW(&wc);
-        let style = WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
         let hwnd = CreateWindowExW(
-            WS_EX_NOREDIRECTIONBITMAP,
+            MODAL_EX_STYLE,
             CLASS,
             &HSTRING::from(modal_title(mode)),
-            style,
+            MODAL_STYLE,
             100,
             100,
             lw as i32,
@@ -267,12 +283,14 @@ fn create(dev: &RenderDevice, tx: EventSender, mode: StartupModal) -> Result<()>
             Some(instance.into()),
             None,
         )?;
-        let scale = (GetDpiForWindow(hwnd) as f32 / 96.0).max(1.0);
-        let (pw, ph) = ((lw * scale) as i32, (lh * scale) as i32);
+        let dpi = GetDpiForWindow(hwnd).max(96);
+        let scale = (dpi as f32 / 96.0).max(1.0);
+        let (pw, ph) = outer_size(lw, lh, dpi);
         let (cx, cy) = centered_pos(pw, ph);
         let _ = SetWindowPos(hwnd, None, cx, cy, pw, ph, SWP_NOZORDER | SWP_NOACTIVATE);
         glass(hwnd);
         let win = ModalWin::new(hwnd, dev.clone(), tx, scale, mode)?;
+        win.sync_titlebar(win.cfg.active_theme());
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, Box::into_raw(Box::new(win)) as isize);
         OPEN.with(|o| o.set(hwnd.0 as isize));
         let _ = ShowWindow(hwnd, SW_SHOWNORMAL);
@@ -351,9 +369,21 @@ impl ModalWin {
         }
     }
 
+    fn sync_titlebar(&self, theme: &Theme) {
+        let dark = BOOL(i32::from(!is_light_color(theme.tint)));
+        let cap = colorref(opaque_board_bg(theme));
+        let txt = colorref(theme.text);
+        unsafe {
+            let _ = DwmSetWindowAttribute(self.hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, (&dark as *const BOOL).cast(), size_of::<BOOL>() as u32);
+            let _ = DwmSetWindowAttribute(self.hwnd, DWMWA_CAPTION_COLOR, (&cap as *const u32).cast(), size_of::<u32>() as u32);
+            let _ = DwmSetWindowAttribute(self.hwnd, DWMWA_TEXT_COLOR, (&txt as *const u32).cast(), size_of::<u32>() as u32);
+        }
+    }
+
     fn resize_window_for_mode(&mut self) {
         let (lw, lh) = target_dims(self.mode);
-        let (pw, ph) = ((lw * self.scale) as i32, (lh * self.scale) as i32);
+        let dpi = unsafe { GetDpiForWindow(self.hwnd) }.max(96);
+        let (pw, ph) = outer_size(lw, lh, dpi);
         let (cx, cy) = centered_pos(pw, ph);
         unsafe {
             let _ = SetWindowPos(self.hwnd, None, cx, cy, pw, ph, SWP_NOZORDER | SWP_NOACTIVATE);
@@ -380,7 +410,7 @@ impl ModalWin {
     fn close_marking_seen(&self) {
         mark_seen();
         unsafe {
-            let _ = DestroyWindow(self.hwnd);
+            let _ = PostMessageW(Some(self.hwnd), WM_CLOSE, WPARAM(0), LPARAM(0));
         }
     }
 
@@ -410,8 +440,9 @@ impl ModalWin {
                 let at = self.dip(lparam);
                 self.pointer = at;
                 if let Some((_, hit)) = self.hits.iter().rev().find(|(r, _)| r.contains(at.0, at.1)).cloned() {
-                    self.activate(hit);
-                    self.redraw();
+                    if !self.activate(hit) {
+                        self.redraw();
+                    }
                     return Some(LRESULT(0));
                 }
                 if self.mode == StartupModal::Welcome && self.step == 2 && self.city.press(at.0, at.1) {
@@ -471,7 +502,10 @@ impl ModalWin {
                 }
             }
             WM_CLOSE => {
-                self.close_marking_seen();
+                mark_seen();
+                unsafe {
+                    let _ = DestroyWindow(self.hwnd);
+                }
             }
             _ => return None,
         }
@@ -486,11 +520,13 @@ impl ModalWin {
         }
     }
 
-    fn activate(&mut self, hit: Hit) {
+    /// Handles a clicked UI control. Returns `true` when closing the window.
+    fn activate(&mut self, hit: Hit) -> bool {
         match hit {
             Hit::PickTheme(name) => {
                 if let Ok(cfg) = save_key("", "theme", &toml_string(name)) {
                     self.cfg = cfg;
+                    self.sync_titlebar(self.cfg.active_theme());
                 }
             }
             Hit::Toggle(table, key, on) => self.save_toggle(table, key, on),
@@ -519,6 +555,7 @@ impl ModalWin {
                     self.update_city_focus();
                 } else {
                     self.close_marking_seen();
+                    return true;
                 }
             }
             Hit::Next => {
@@ -532,18 +569,18 @@ impl ModalWin {
             }
             Hit::Finish | Hit::CloseWhatsNew => {
                 self.close_marking_seen();
+                return true;
             }
             Hit::OpenStudio => {
-                mark_seen();
                 self.tx.send(AppEvent::OpenVaultStudio { rel_path: None });
-                unsafe {
-                    let _ = DestroyWindow(self.hwnd);
-                }
+                self.close_marking_seen();
+                return true;
             }
             Hit::OpenReleases => unsafe {
                 ShellExecuteW(None, w!("open"), &HSTRING::from(RELEASES_URL), None, None, SW_SHOWNORMAL);
             },
         }
+        false
     }
 
     fn layout(&mut self) {
@@ -830,19 +867,19 @@ impl ModalWin {
             ('\u{E70F}', tr("Canvas right-click menu & Ctrl+Z"), tr("Format cards, connect arrows, change colors, undo/redo, and collapse the sidebar in one click.")),
             ('\u{E790}', tr("Guided welcome & simpler text"), tr("New first-time setup guide, clearer everyday language in Settings, and the Aurari theme as default.")),
         ];
-        let mut y = 104.0;
+        let mut y = 100.0;
         for (glyph, title, desc) in items {
-            let r = RectF { x: PAD, y, w: cw, h: 66.0 };
+            let r = RectF { x: PAD, y, w: cw, h: 74.0 };
             p.round_rect(r, 11.0, card_bg);
             p.round_rect_stroke(r, 11.0, 1.0, stroke);
-            p.icon(glyph, RectF { x: r.x + 14.0, y: r.y + 16.0, w: 32.0, h: 32.0 }, 18.0, theme.accent);
-            p.text(title, RectF { x: r.x + 56.0, y: r.y + 10.0, w: r.w - 70.0, h: 20.0 }, &TextStyle { size: 13.5, weight: 700, color: theme.text, ..TextStyle::default() });
-            p.text(desc, RectF { x: r.x + 56.0, y: r.y + 32.0, w: r.w - 70.0, h: 28.0 }, &TextStyle { size: 11.6, color: theme.subtext, ellipsis: false, ..TextStyle::default() });
-            y += 74.0;
+            p.icon(glyph, RectF { x: r.x + 14.0, y: r.y + 20.0, w: 32.0, h: 32.0 }, 18.0, theme.accent);
+            p.text(title, RectF { x: r.x + 56.0, y: r.y + 11.0, w: r.w - 70.0, h: 20.0 }, &TextStyle { size: 13.5, weight: 700, color: theme.text, ..TextStyle::default() });
+            p.text(desc, RectF { x: r.x + 56.0, y: r.y + 34.0, w: r.w - 70.0, h: 34.0 }, &TextStyle { size: 11.6, color: theme.subtext, ellipsis: false, ..TextStyle::default() });
+            y += 82.0;
         }
 
-        let fy = h - 54.0;
-        p.round_rect(RectF { x: 0.0, y: fy - 14.0, w, h: 1.0 }, 0.0, stroke);
+        let fy = h - 52.0;
+        p.round_rect(RectF { x: 0.0, y: h - 68.0, w, h: 1.0 }, 0.0, stroke);
         self.draw_btn(p, RectF { x: PAD, y: fy, w: 176.0, h: 34.0 }, tr("Release notes on GitHub"), false, theme, Hit::OpenReleases, hits);
         self.draw_btn(p, RectF { x: w - PAD - 270.0, y: fy, w: 150.0, h: 34.0 }, tr("Open Aurari Studio"), false, theme, Hit::OpenStudio, hits);
         self.draw_btn(p, RectF { x: w - PAD - 110.0, y: fy, w: 110.0, h: 34.0 }, tr("Continue"), true, theme, Hit::CloseWhatsNew, hits);
