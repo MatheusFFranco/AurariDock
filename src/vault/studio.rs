@@ -56,8 +56,8 @@ use crate::vault::render_canvas::{
 };
 use crate::vault::render_md::{BitmapCache, MdPreviewHit, draw_markdown_preview};
 use crate::vault::{
-    self, FileKind, VaultConfig, VaultIndex, append_quick_capture, ensure_default_vault, safe_join, unique_canvas_name,
-    unique_note_name, vault_display_name, write_note,
+    self, FileKind, VaultConfig, VaultIndex, append_quick_capture, delete_note, ensure_default_vault, safe_join,
+    unique_canvas_name, unique_note_name, vault_display_name, write_note,
 };
 
 const CLASS: PCWSTR = w!("AurariDockStudio");
@@ -129,6 +129,7 @@ enum Hit {
     RefreshVault,
     OpenExplorer,
     SelectEntry(String),
+    DeleteEntry(String),
     FilterTag(Option<String>),
     ToggleGraphScope(bool),
     CanvasAddCard,
@@ -180,6 +181,8 @@ struct StudioWin {
     md_total_h: f32,
     sidebar_scroll: f32,
     sidebar_collapsed: bool,
+    sidebar_hovered: bool,
+    confirm_delete_entry: Option<String>,
 
     active_canvas: Option<String>,
     canvas_doc: CanvasDoc,
@@ -396,6 +399,8 @@ impl StudioWin {
             md_total_h: 0.0,
             sidebar_scroll: 0.0,
             sidebar_collapsed: false,
+            sidebar_hovered: false,
+            confirm_delete_entry: None,
             active_canvas: None,
             canvas_doc: CanvasDoc::default(),
             canvas_cam: Camera2D::default(),
@@ -426,6 +431,7 @@ impl StudioWin {
         self.editing_card = None;
         self.connecting_from = None;
         self.context_menu = None;
+        self.confirm_delete_entry = None;
         self.canvas_undo.clear();
         self.canvas_redo.clear();
         self.rescan();
@@ -434,11 +440,6 @@ impl StudioWin {
 
     fn rescan(&mut self) {
         self.index = VaultIndex::scan(&self.root);
-        if self.tab == StudioTab::Canvas && (self.connecting_from.is_some() || self.context_menu.is_some()) {
-            self.redraw();
-            return;
-        }
-
         if self.tab == StudioTab::Graph {
             self.rebuild_graph(false);
         }
@@ -683,6 +684,43 @@ impl StudioWin {
         self.flush_canvas_save();
     }
 
+    fn delete_vault_entry(&mut self, rel: &str) {
+        self.confirm_delete_entry = None;
+        if self.active_canvas.as_deref() == Some(rel) {
+            self.canvas_dirty = false;
+            self.active_canvas = None;
+            self.canvas_doc = CanvasDoc::default();
+            self.canvas_selected = None;
+            self.editing_card = None;
+            self.connecting_from = None;
+            self.context_menu = None;
+            self.canvas_undo.clear();
+            self.canvas_redo.clear();
+        }
+        if self.active_note.as_deref() == Some(rel) {
+            self.note_dirty = false;
+            self.active_note = None;
+            self.parsed_note = ParsedMd::default();
+            self.note_editor.set("");
+            self.note_editor.keys.release();
+        }
+        let _ = delete_note(&self.root, rel);
+        self.rescan();
+        if self.tab == StudioTab::Canvas
+            && self.active_canvas.is_none()
+            && let Some(cv) = self.index.entries.iter().find(|e| e.kind == FileKind::Canvas).map(|e| e.rel_path.clone())
+        {
+            self.open_canvas_rel(&cv);
+        }
+        if self.tab == StudioTab::Notes
+            && self.active_note.is_none()
+            && let Some(md) = self.index.entries.iter().find(|e| e.kind == FileKind::Markdown).map(|e| e.rel_path.clone())
+        {
+            self.open_note_rel(&md);
+        }
+        self.tx.send(AppEvent::VaultChanged);
+    }
+
     fn toggle_sidebar(&mut self) {
         self.sidebar_collapsed = !self.sidebar_collapsed;
         let shift = if self.sidebar_collapsed { -SIDEBAR_W / 2.0 } else { SIDEBAR_W / 2.0 };
@@ -795,7 +833,8 @@ impl StudioWin {
             }
             WM_MOUSELEAVE => {
                 self.tracking = false;
-                if self.graph_hovered.take().is_some() {
+                let had_hover = self.graph_hovered.take().is_some() || std::mem::take(&mut self.sidebar_hovered);
+                if had_hover {
                     self.redraw();
                 }
             }
@@ -853,9 +892,12 @@ impl StudioWin {
             self.redraw();
             return;
         }
-        if self.context_menu.take().is_some() {
+        let had_confirm = self.confirm_delete_entry.take().is_some();
+        if self.context_menu.take().is_some() || had_confirm {
             self.redraw();
-            return;
+            if self.tab != StudioTab::Canvas || at.0 < self.sidebar_width() || at.1 < TOP_H {
+                return;
+            }
         }
 
         let main = self.main_rect();
@@ -1095,6 +1137,13 @@ impl StudioWin {
             return;
         }
 
+        let in_sb = !self.sidebar_collapsed && at.0 < SIDEBAR_W && at.1 >= TOP_H;
+        if in_sb || self.sidebar_hovered {
+            self.sidebar_hovered = in_sb;
+            self.redraw();
+            return;
+        }
+
         if self.tab == StudioTab::Canvas && (self.connecting_from.is_some() || self.context_menu.is_some()) {
             self.redraw();
             return;
@@ -1222,6 +1271,9 @@ impl StudioWin {
             return self.redo_canvas();
         }
         if key == VK_ESCAPE {
+            if self.confirm_delete_entry.take().is_some() {
+                return true;
+            }
             if self.context_menu.take().is_some() {
                 return true;
             }
@@ -1284,6 +1336,9 @@ impl StudioWin {
 
     fn activate_hit(&mut self, hit: Hit) {
         self.context_menu = None;
+        if !matches!(hit, Hit::DeleteEntry(_)) {
+            self.confirm_delete_entry = None;
+        }
         if !matches!(hit, Hit::CardStartConnect(_)) {
             self.connecting_from = None;
         }
@@ -1339,6 +1394,13 @@ impl StudioWin {
                 }
             }
             Hit::SelectEntry(rel) => self.open_vault_path(&rel),
+            Hit::DeleteEntry(rel) => {
+                if self.confirm_delete_entry.as_deref() == Some(rel.as_str()) {
+                    self.delete_vault_entry(&rel);
+                } else {
+                    self.confirm_delete_entry = Some(rel);
+                }
+            }
             Hit::FilterTag(tag) => {
                 self.graph_tag = tag;
                 self.graph_local = false;
@@ -1728,20 +1790,66 @@ impl StudioWin {
                         StudioTab::Canvas => self.active_canvas.as_deref() == Some(e.rel_path.as_str()),
                         StudioTab::Graph => false,
                     };
+                    let hovered = row.contains(self.pointer.0, self.pointer.1);
+                    let confirming = self.confirm_delete_entry.as_deref() == Some(e.rel_path.as_str());
+                    let show_del = confirming || hovered || on;
                     if on {
                         p.round_rect(row, 8.0, Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x2C));
+                    } else if hovered {
+                        p.round_rect(row, 8.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x10));
                     }
+
+                    let del_st = TextStyle { size: 10.8, weight: 700, color: Rgba(0xFF, 0xFF, 0xFF, 0xFF), align: Align::Center, ..TextStyle::default() };
+                    let del_w = if confirming {
+                        (p.text_width(tr("Delete"), &del_st).ceil() + 14.0).clamp(48.0, 74.0)
+                    } else if show_del {
+                        24.0
+                    } else {
+                        0.0
+                    };
+                    let title_pad = if del_w > 0.0 { del_w + 6.0 } else { 8.0 };
+
                     let glyph = if e.kind == FileKind::Canvas { '\u{E8A9}' } else { '\u{E70B}' };
                     let icon_col = if e.kind == FileKind::Canvas { theme.accent } else if on { theme.text } else { theme.subtext };
                     p.icon(glyph, RectF { x: row.x + 8.0, w: 14.0, ..row }, 11.5, icon_col);
                     p.text(
                         &e.title,
-                        RectF { x: row.x + 28.0, w: row.w - 36.0, ..row },
+                        RectF { x: row.x + 28.0, w: (row.w - 28.0 - title_pad).max(24.0), ..row },
                         &TextStyle { size: 12.2, weight: if on { 600 } else { 400 }, color: if on { theme.text } else { theme.subtext }, ..TextStyle::default() },
                     );
+
                     let top = row.y.max(list.y);
                     let clipped = RectF { y: top, h: (row.y + row.h).min(list.y + list.h) - top, ..row };
                     hits.push((clipped, Hit::SelectEntry(e.rel_path.clone())));
+
+                    if show_del {
+                        let del_r = RectF {
+                            x: row.x + row.w - del_w - 3.0,
+                            y: row.y + (row.h - 22.0) / 2.0,
+                            w: del_w,
+                            h: 22.0,
+                        };
+                        if confirming {
+                            p.round_rect(del_r, 6.0, Rgba(0xE8, 0x45, 0x45, 0xE8));
+                            p.text(tr("Delete"), del_r, &del_st);
+                        } else {
+                            let del_hov = del_r.contains(self.pointer.0, self.pointer.1);
+                            if del_hov {
+                                p.round_rect(del_r, 6.0, Rgba(0xFB, 0x6E, 0x6E, 0x2A));
+                            }
+                            p.icon(
+                                '\u{E74D}',
+                                del_r,
+                                11.5,
+                                if del_hov { Rgba(0xFB, 0x6E, 0x6E, 0xFF) } else { theme.subtext },
+                            );
+                        }
+                        let dtop = del_r.y.max(list.y);
+                        let dh = ((del_r.y + del_r.h).min(list.y + list.h) - dtop).max(0.0);
+                        if dh > 0.0 {
+                            hits.push((RectF { y: dtop, h: dh, ..del_r }, Hit::DeleteEntry(e.rel_path.clone())));
+                        }
+                    }
                 }
                 ry += ROW_H + 3.0;
             }

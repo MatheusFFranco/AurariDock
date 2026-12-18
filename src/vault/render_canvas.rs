@@ -7,7 +7,7 @@ use windows::Foundation::Numerics::Vector2;
 
 use crate::config::{Rgba, Theme};
 use crate::layout::RectF;
-use crate::ui::camera::{Camera2D, Lod};
+use crate::ui::camera::Camera2D;
 use crate::ui::painter::{Align, Painter, RichSpan, TextStyle};
 use crate::vault::canvas::{CanvasDoc, CanvasNode, best_sides, canvas_color_rgba, edge_bezier, node_anchor};
 use crate::vault::graph::ForceGraph;
@@ -276,7 +276,6 @@ pub fn draw_canvas_board(
     let prev = p.push_transform(cam.matrix());
 
     draw_dot_grid(p, viewport, cam, theme);
-    let lod = cam.lod();
 
     // Layer 1: Groups
     for (idx, n) in doc.nodes.iter().enumerate() {
@@ -287,13 +286,16 @@ pub fn draw_canvas_board(
         if !cam.is_visible(r, viewport) {
             continue;
         }
+        let screen_w = r.w * cam.zoom;
+        let screen_h = r.h * cam.zoom;
         let accent = n.color.as_deref().and_then(canvas_color_rgba).unwrap_or(theme.subtext);
         let is_sel = selected == Some(idx);
         let group_fill = blend_opaque(board_bg, accent, if is_sel { 0.18 } else { 0.11 });
         let group_stroke = ((if is_sel { 2.2 } else { 1.3 }) / cam.zoom).clamp(1.1, 7.0);
         p.round_rect(r, 16.0, group_fill);
         p.round_rect_stroke(r, 16.0, group_stroke, faint(accent, if is_sel { 0xDD } else { 0x77 }));
-        if lod != Lod::BlocksOnly
+        if screen_w >= 24.0
+            && screen_h >= 16.0
             && let Some(lbl) = &n.label
         {
             p.text(
@@ -328,7 +330,7 @@ pub fn draw_canvas_board(
             let ctrl = if (p0.0 - p1.0).hypot(p0.1 - p1.1) > 0.5 { p1 } else { p3 };
             draw_arrowhead(p, p0, ctrl, arrow_size, col);
         }
-        if lod == Lod::Full
+        if cam.zoom >= 0.15
             && let Some(lbl) = edge.label.as_deref().filter(|s| !s.trim().is_empty())
         {
             let mx = 0.125 * p0.0 + 0.375 * p1.0 + 0.375 * p2.0 + 0.125 * p3.0;
@@ -349,6 +351,8 @@ pub fn draw_canvas_board(
         if !cam.is_visible(r, viewport) {
             continue;
         }
+        let screen_w = r.w * cam.zoom;
+        let screen_h = r.h * cam.zoom;
         let card_col = n.color.as_deref().and_then(canvas_color_rgba);
         let is_sel = selected == Some(idx);
         let fill = card_col.map_or(card_bg, |c| blend_opaque(card_bg, c, if light { 0.16 } else { 0.24 }));
@@ -381,15 +385,8 @@ pub fn draw_canvas_board(
         };
         match n.node_type.as_str() {
             "text" => {
-                if lod == Lod::BlocksOnly {
-                    continue;
-                }
-                let raw = n.text.as_deref().unwrap_or("");
-                if lod == Lod::TitlesOnly {
-                    let first = raw.lines().find(|l| !l.trim().is_empty()).unwrap_or("Card");
-                    let clean = first.trim().trim_start_matches('#').trim_start_matches("- ").trim_matches('*').trim();
-                    p.text(clean, inner, &TextStyle { size: 13.0, weight: 700, color: theme.text, ..TextStyle::default() });
-                } else {
+                if screen_w >= 12.0 && screen_h >= 10.0 {
+                    let raw = n.text.as_deref().unwrap_or("");
                     let st = TextStyle { size: 12.5, color: theme.text, ..TextStyle::default() };
                     let (plain, spans) = parse_card_markdown(raw);
                     if let Some(layout) = p.rich_lines(&plain, inner.w.max(20.0), &st, &spans) {
@@ -403,12 +400,12 @@ pub fn draw_canvas_board(
                 let rel = n.file.as_deref().unwrap_or("");
                 let kind = FileKind::from_path(Path::new(rel));
                 if kind == FileKind::Image
-                    && (r.w * cam.zoom) >= 10.0
-                    && (r.h * cam.zoom) >= 10.0
+                    && screen_w >= 8.0
+                    && screen_h >= 8.0
                     && let Some(bmp) = bitmaps.get_or_load(&p.ctx, root, index, rel, 640)
                 {
                     p.image(bmp, r.inset(4.0), 9.0);
-                } else if lod != Lod::BlocksOnly {
+                } else if screen_w >= 16.0 && screen_h >= 12.0 {
                     let glyph = match kind {
                         FileKind::Markdown => '\u{E70B}',
                         FileKind::Pdf => '\u{EA90}',
@@ -422,12 +419,11 @@ pub fn draw_canvas_board(
                 }
             }
             "link" => {
-                if lod == Lod::BlocksOnly {
-                    continue;
+                if screen_w >= 16.0 && screen_h >= 12.0 {
+                    let url = n.url.as_deref().unwrap_or("");
+                    p.icon('\u{E71B}', RectF { x: inner.x, y: inner.y, w: 18.0, h: 20.0 }, 14.0, theme.accent);
+                    p.text(url, RectF { x: inner.x + 24.0, y: inner.y, w: (inner.w - 24.0).max(20.0), h: 20.0 }, &TextStyle { size: 12.0, color: theme.accent, ..TextStyle::default() });
                 }
-                let url = n.url.as_deref().unwrap_or("");
-                p.icon('\u{E71B}', RectF { x: inner.x, y: inner.y, w: 18.0, h: 20.0 }, 14.0, theme.accent);
-                p.text(url, RectF { x: inner.x + 24.0, y: inner.y, w: (inner.w - 24.0).max(20.0), h: 20.0 }, &TextStyle { size: 12.0, color: theme.accent, ..TextStyle::default() });
             }
             _ => {}
         }
