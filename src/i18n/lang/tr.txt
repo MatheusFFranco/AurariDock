@@ -1,6 +1,5 @@
 +{} more	+{} daha
 1 event	1 etkinlik
-25/5/15 focus timer with popover controls and island alerts	25/5/15 focus timer with popover controls and island alerts
 7 days	7 gün
 A note before events	Etkinliklerden önce hatırlatma
 A thin strip at the end of the dock	Dock'un sonunda ince bir şerit
@@ -54,10 +53,15 @@ Aurari Dock needs Windows 11.	Aurari Dock için Windows 11 gerekir.
 Aurari Dock's controls on the island, or Windows' quick settings	Adadaki Aurari Dock denetimleri veya Windows hızlı ayarları
 Aurari Dock's own dock	Aurari Dock'ün kendi dock'u
 Aurari Studio	Aurari Studio
+Aurari Studio (Ctrl+Alt+N)	Aurari Studio (Ctrl+Alt+N)
+Aurari Studio: Notes, Canvas & Graph	Aurari Studio: Notlar, Tuval ve Grafik
 Auto	Otomatik
 Auto-hide	Otomatik gizle
 Auto-switch profiles	Auto-switch profiles
 Automatic	Otomatik
+Automatically looks up lyrics using the song title and artist	Şarkı adı ve sanatçıyla sözleri otomatik bulur
+Automatically pauses the dock and island during fullscreen games	Tam ekran oyunlarda Dock ve adayı otomatik duraklatır
+Back	Geri
 Background	Arka plan
 Backlinks ({})	Backlinks ({})
 Battery	Pil
@@ -90,6 +94,7 @@ Camera	Kamera
 Can't be read	Okunamıyor
 Cancel	İptal
 Canvas	Canvas
+Canvas right-click menu & Ctrl+Z	Tuval sağ tık menüsü ve Ctrl+Z
 Caps Lock	Caps Lock
 Capture a region or full screen from the dock	Capture a region or full screen from the dock
 Card color	Kart rengi
@@ -97,10 +102,14 @@ Cast	Yayınla
 Change	Değiştir
 Charging	Şarj oluyor
 Check for updates	Güncellemeleri denetle
+Check for updates automatically	Güncellemeleri otomatik kontrol et
 Checking Gmail inbox…	Checking Gmail inbox…
 Checking the link…	Bağlantı denetleniyor…
+Choose Obsidian folder	Obsidian klasörü seç
 Choose Vault folder	Choose Vault folder
 Choose files	Dosya seçin
+Choose how Aurari Dock starts and stays up to date.	Aurari Dock'un nasıl başlatılacağını ve güncelleneceğini seçin.
+Choose your theme	Temanızı seçin
 Circular battery ring indicator	Circular battery ring indicator
 Clear	Temizle
 Clear all	Tümünü temizle
@@ -141,18 +150,20 @@ Connected	Bağlı
 Connected (read & write) · {} events synced	Connected (read & write) · {} events synced
 Connected (read-only) · {} events · Reconnect to enable writing	Connected (read-only) · {} events · Reconnect to enable writing
 Connected, secured	Bağlı, güvenli
+Continue	Devam et
 Convert	Dönüştür
 Convert files	Dosyaları dönüştür
 Converted	Dönüştürüldü
 Copied, and kept in the Tools tab	Kopyalandı ve Araçlar sekmesinde saklandı
 Copy	Kopyala
-Copy "you@gmail.com xxxx xxxx xxxx xxxx" and press Paste email & password.	Copy "you@gmail.com xxxx xxxx xxxx xxxx" and press Paste email & password.
 Copy screenshots	Ekran görüntülerini kopyala
 Copy text, links, pictures or files and they show up here	Metin, bağlantı, resim veya dosya kopyalayın; burada görünürler
 Copy the ICS link, then press Paste link.	ICS bağlantısını kopyalayıp “Bağlantıyı yapıştır” düğmesine basın.
 Copy the link, then press Paste link.	Bağlantıyı kopyalayıp “Bağlantıyı yapıştır” düğmesine basın.
+Copy your email and Google App Password, then click Paste email & password.	E-postanızı ve Google Uygulama Şifrenizi kopyalayıp yapıştırın.
 Copy “Secret address in iCal format”, then press Paste link.	“iCal biçimindeki gizli adres”i kopyalayıp “Bağlantıyı yapıştır” düğmesine basın.
 Couldn't be opened	Açılamadı
+Couldn't check for updates	Güncellemeler kontrol edilemedi
 Couldn't delete event — reconnect Google Calendar	Couldn't delete event — reconnect Google Calendar
 Couldn't save event — reconnect Google Calendar	Couldn't save event — reconnect Google Calendar
 Countdown finished	Countdown finished
@@ -164,8 +175,8 @@ Ctrl+Shift+S	Ctrl+Shift+S
 Ctrl+Space	Ctrl+Space
 Currency	Currency
 Current day name and month summary	Current day name and month summary
-Current sky icon and live temperature (Open-Meteo)	Current sky icon and live temperature (Open-Meteo)
-Current time paired with live Open-Meteo temperature	Current time paired with live Open-Meteo temperature
+Current sky icon and live temperature	Hava simgesi ve anlık sıcaklık
+Current time paired with live temperature	Anlık saat ve sıcaklık
 DISK	DİSK
 Data & about	Veriler ve hakkında
 Data folder	Veri klasörü
@@ -181,19 +192,18 @@ Delete	Sil
 Delete it?	Silinsin mi?
 Delete settings and history too	Ayarları ve geçmişi de sil
 Desktop PCs only	Yalnızca masaüstü bilgisayarlar
-Digital UTC clock with world time zones popover	Digital UTC clock with world time zones popover
+Digital UTC clock with world time zones panel	Saat dilimleri panelli dijital UTC saati
 Digital clock	Dijital saat
 Disconnect	Bağlantıyı kes
 Disconnected	Bağlantı kesildi
 Disconnected from Google Calendar.	Disconnected from Google Calendar.
 Display	Ekran
-Display brightness level with interactive slider popover	Display brightness level with interactive slider popover
+Display brightness level with interactive slider panel	Kaydırıcı panelli ekran parlaklığı
 Divider	Ayırıcı
 Do Not Disturb	Rahatsız etme
 Dock widgets	Dock araçları
 Down and up beside the icon, every second	İndirme ve yükleme hızları simgenin yanında her saniye güncellenir
 Download	İndirme
-Download the Desktop OAuth .json from Google Cloud and click Import JSON & connect.	Download the Desktop OAuth .json from Google Cloud and click Import JSON & connect.
 Drag all	Tümünü sürükle
 Drag out again anywhere	Drag out again anywhere
 Drag over an area, or click a window  ·  Enter takes everything  ·  Esc	Alan seçin veya pencereye tıklayın  ·  Enter tüm ekranı yakalar  ·  Esc
@@ -202,6 +212,7 @@ Drive {}	Sürücü {}
 Drives	Sürücüler
 Drizzle	Çisenti
 Drop files here	Dosyaları buraya bırakın
+Drop images, PDFs, or notes onto the Island to save them straight to your notes folder with inline previews.	Görselleri, PDF'leri veya notları adaya bırakarak not klasörünüze kaydedin.
 Drop pictures, videos or documents here	Resim, video veya belgeleri buraya bırakın
 Duplicate	Çoğalt
 Dynamic Island and dock	Dynamic Island ve dock
@@ -221,7 +232,6 @@ Expand	Expand
 Extend	Genişlet
 Feb	Şub
 Feels like	Hissedilen
-Fetched from LRCLIB using only the song title and artist	Yalnızca şarkı adı ve sanatçı kullanılarak LRCLIB'den alındı
 File shelf	Dosya rafı
 Files	Dosyalar
 Filled vertical power core meter	Filled vertical power core meter
@@ -235,6 +245,7 @@ Floating	Yüzen
 Floating shape only	Yalnızca yüzen biçimde
 Focus	Focus
 Focus session complete — time for a break	Focus session complete — time for a break
+Focus timer with panel controls and island alerts	Panel kontrollü ve ada uyarılı odak zamanlayıcı
 Focused screen	Odaklanılan ekran
 Fog	Sis
 Folder	Klasör
@@ -246,12 +257,14 @@ Fonts	Yazı tipleri
 For the weather in the Widgets tab	Pencere öğeleri sekmesindeki hava durumu için
 Force end	Zorla sonlandır
 Forest	Orman
+Format cards, connect arrows, change colors, undo/redo, and collapse the sidebar in one click.	Kartları biçimlendirin, ok bağlayın, renk değiştirin, geri/ileri alın ve kenar çubuğunu daraltın.
 Found 1 event in {} ✓	{} içinde 1 etkinlik bulundu ✓
 Found {} events in {} ✓	{1} içinde {0} etkinlik bulundu ✓
 Free	Free
 Frequent	Sık kullanılanlar
 Fri	Cum
-Full now playing pill with playback controls popover	Full now playing pill with playback controls popover
+Full Markdown editor, visual Canvas boards, and graph view compatible with Obsidian. Press Ctrl+Alt+N.	Obsidian uyumlu Markdown düzenleyici, Canvas ve grafik görünümü. Ctrl+Alt+N tuşuna basın.
+Full now playing pill with playback controls panel	Kontrol panelli şimdi çalıyor göstergesi
 Full over maximised windows	Ekranı kaplayan pencerelerde tam
 Full screen	Tam ekran
 Full width	Tam genişlik
@@ -264,17 +277,17 @@ Gap from edge	Kenara uzaklık
 Gap from top	Üste uzaklık
 General	Genel
 Get LibreOffice	LibreOffice'i edinin
-GitHub couldn't be asked	GitHub'a ulaşılamadı
+Get started	Başla
 Glass	Cam
 Global	Global
 Gmail	Gmail
-Gmail (IMAP)	Gmail (IMAP)
+Gmail connected · {}	Gmail bağlı · {}
 Google Calendar	Google Calendar
-Google Calendar (OAuth)	Google Calendar (OAuth)
 Google Calendar, Outlook or Todoist, by their secret link	Gizli bağlantılarıyla Google Takvim, Outlook veya Todoist
 Google Cloud	Google Cloud
 Graph	Graph
 Graphite	Grafit
+Guided welcome & simpler text	Rehberli karşılama ve sade metinler
 Hang from the edge like the notch, or float above it	Çentik gibi kenardan sarkar ya da kenarın üstünde yüzer
 Hanging	Sarkan
 Hanging joins the top edge like a laptop notch	Sarkan: dizüstü bilgisayar çentiği gibi üst kenara bitişir
@@ -286,10 +299,10 @@ Hidden on screen and encrypted for your Windows account	Ekranda gizlenir ve Wind
 Hide in fullscreen	Tam ekranda gizle
 Hide the dock	Dock'u gizle
 Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.	Açıkken Windows görev çubuğunu gizler. Geri getirmek için dock’a sağ tıklayıp “Windows görev çubuğunu göster”i seçin.
-Hides the dock and island with zero timer overhead in fullscreen games	Tam ekran oyunlarda dock ve adayı gizler, tüm zamanlayıcıları durdurur
 Hold it down and drag	Basılı tutup sürükleyin
-Hottest running app by CPU with quick End task popover	Hottest running app by CPU with quick End task popover
+Hottest running app by CPU with quick End task panel	En çok CPU kullanan uygulama ve kapatma paneli
 Hourly weather	Hourly weather
+Hover the top edge to access music, weather, calendar, notifications, files, and quick notes.	Müzik, hava durumu, takvim, bildirimler, dosyalar ve notlar için üst kenara gelin.
 How fast the dock moves	Dock'un ne kadar hızlı hareket ettiği
 How large the app icons are	Uygulama simgelerinin boyutu
 How long the pointer rests before it opens	Açılmadan önce işaretçinin ne kadar bekleyeceği
@@ -297,17 +310,18 @@ How long volume, caps lock… popups stay	Ses düzeyi, Caps Lock… açılır pe
 How quickly the island opens and closes	Adanın ne kadar hızlı açılıp kapandığı
 How thick the dock is	Dock'un kalınlığı
 How thick the line is over maximised windows	Ekranı kaplayan pencerelerin üstündeki çizginin kalınlığı
-IMAP active · {}	IMAP active · {}
 Icon size	Simge boyutu
 Icon zoom	Simge yakınlaştırma
 Icons grow under the pointer	Simgeler işaretçinin altında büyür
 Images	Resimler
 Import JSON	Import JSON
 Import JSON & connect	Import JSON & connect
+Import your Google sign-in file to connect your calendar.	Takviminizi bağlamak için Google giriş dosyanızı içe aktarın.
 In Explorer and on the desktop; arrow keys go on, Space or Esc closes	Dosya Gezgini'nde ve masaüstünde; ok tuşlarıyla ilerlenir, Space veya Esc kapatır
 In {} days	{} gün sonra
 Inbox zero	Inbox zero
 Independent fork of PixelPerch (MIT) © 2026 Rover1218 · Built with Rust & windows-rs	Independent fork of PixelPerch (MIT) © 2026 Rover1218 · Built with Rust & windows-rs
+Inline images & drop to notes folder	Satır içi görseller ve notlara bırakma
 Install	Yükle
 Install and restart	Yükle ve yeniden başlat
 Install update	Güncellemeyi yükle
@@ -317,6 +331,7 @@ Installing…	Yükleniyor…
 Into Word it needs Office or LibreOffice	Word'e dönüştürmek için Office veya LibreOffice gerekir
 Into another format	Başka bir biçime
 Island	Ada
+Island (top of screen)	Ada (ekranın üstü)
 Island in the music's colour	Müziğin renginde ada
 It couldn't be put in that folder: {}	O klasöre konamadı: {}
 It couldn't be saved	Kaydedilemedi
@@ -343,7 +358,7 @@ Keyboard language	Klavye dili
 Language	Dil
 Language and region	Dil ve bölge
 Lap	Lap
-Largest app in memory with quick End task popover	Largest app in memory with quick End task popover
+Largest app in memory with quick End task panel	En çok bellek kullanan uygulama ve kapatma paneli
 Last: {}	Son çalan: {}
 Last: {} · {}	Son çalan: {} · {}
 Left	Sol
@@ -352,17 +367,18 @@ LibreOffice couldn't convert that file	LibreOffice bu dosyayı dönüştüremedi
 LibreOffice isn't there any more	LibreOffice artık yüklü değil
 LibreOffice took too long	LibreOffice çok uzun sürdü
 Line on Show desktop	“Masaüstünü göster” çizgisi
+Link notes with [[Inbox]] or organize ideas with #aurari #design	Notları [[Inbox]] ile bağlayın veya #aurari #design ile düzenleyin
 Links	Bağlantılar
 List	Liste
 Live RAM ring and gigabytes used	Live RAM ring and gigabytes used
-Live USD/EUR/GBP to BRL exchange rates (no API key)	Live USD/EUR/GBP to BRL exchange rates (no API key)
+Live USD/EUR/GBP to BRL exchange rates	Canlı USD/EUR/GBP - BRL döviz kurları
 Live captions	Canlı altyazılar
 Live download and upload throughput with sparkline	Live download and upload throughput with sparkline
-Live inbox unread count and preview via Google App Password (DPAPI)	Live inbox unread count and preview via Google App Password (DPAPI)
-Live processor load ring with Task Manager popover	Live processor load ring with Task Manager popover
+Live processor load ring with Task Manager panel	Görev Yöneticisi panelli canlı CPU halkası
+Live weather (optional)	Canlı hava durumu (isteğe bağlı)
 Loading controls…	Denetimler yükleniyor…
 Local	Local
-Local drive usage pill with drive list popover	Yerel sürücü kullanımı ve sürücü listesi açılır penceresi
+Local drive usage pill with drive list panel	Sürücü listesi panelli disk kullanımı
 Location	Konum
 Lock PC	Kilitle
 Lock screen	Kilit ekranı
@@ -384,6 +400,7 @@ May	May
 Measuring…	Ölçülüyor…
 Media	Medya
 Media & audio	Media & audio
+Meet your new workspace	Yeni çalışma alanınızla tanışın
 Memory	Bellek
 Memory usage	Bellek kullanımı
 Microphone	Mikrofon
@@ -417,7 +434,7 @@ Music	Müzik
 Muted	Sessiz
 Muted apps	Sessize alınan uygulamalar
 NET	AĞ
-NVIDIA GPU temperature in user mode (no kernel driver)	Kullanıcı modunda NVIDIA GPU sıcaklığı (çekirdek sürücüsü yok)
+NVIDIA GPU temperature monitor	NVIDIA GPU sıcaklık göstergesi
 Narrator	Ekran Okuyucusu
 Nearby sharing	Yakındaki paylaşım
 Needs Office or LibreOffice (free)	Office veya LibreOffice (ücretsiz) gerekir
@@ -429,9 +446,11 @@ Network speed always shown	Ağ hızını her zaman göster
 Never	Hiçbir zaman
 New canvas	New canvas
 New event	New event
+New first-time setup guide, clearer everyday language in Settings, and the Aurari theme as default.	Yeni kurulum rehberi, daha sade dil ve varsayılan Aurari teması.
 New note	Yeni not
 New notifications drop down from the island	Yeni bildirimler adadan aşağı açılır
 New notifications from your apps show up here	Uygulamalarınızdan gelen yeni bildirimler burada görünür
+Next	İleri
 Next Google Calendar or iCal event with live countdown	Next Google Calendar or iCal event with live countdown
 Next display	Next display
 Next to the original, which is unchanged	Orijinal dosya değişmez. Yeni dosya yanına kaydedilir
@@ -475,6 +494,7 @@ Not supported on this Windows build	Bu Windows derlemesinde desteklenmiyor
 Not there now	Artık orada değil
 Notch	Çentik
 Notes	Notlar
+Notes are saved as standard Markdown files on your PC. Connect an Obsidian folder anytime.	Notlar bilgisayarınızda standart Markdown dosyaları olarak saklanır.
 Nothing came out of that file	Dönüştürme sonucunda dosya oluşturulamadı
 Nothing copied yet	Henüz bir şey kopyalanmadı
 Nothing on this day	Bu günde bir şey yok
@@ -495,7 +515,6 @@ Now playing	Şimdi çalıyor
 Now playing bar	Now playing bar
 Now playing compact	Now playing compact
 Now playing mini	Now playing mini
-OAuth 2.0 + PKCE (read & write events, DPAPI encrypted, no CASA audit).	OAuth 2.0 + PKCE (read & write events, DPAPI encrypted, no CASA audit).
 Ocean	Okyanus
 Oct	Eki
 Of the words in the island, the dock and Settings	Ada, dock ve Ayarlar'daki metinlerin dili
@@ -511,7 +530,7 @@ On the closed island, between the cover and the bars	Kapalı adada, kapak ile ç
 On the island, 10 minutes before each one starts	Adada, her biri başlamadan 10 dakika önce
 On the left, under “Settings for my calendars”, pick a calendar.	Solda, “Takvimlerimin ayarları” altında bir takvim seçin.
 One moment	Bir saniye
-One-click popover for Wi-Fi, Bluetooth, Hotspot and Airplane	One-click popover for Wi-Fi, Bluetooth, Hotspot and Airplane
+One-click panel for Wi-Fi, Bluetooth, Hotspot and Airplane	Wi-Fi, Bluetooth, Hotspot ve Uçak modu için hızlı panel
 Only icons on the buttons	Düğmelerde yalnızca simgeler
 Only read: Aurari Dock never changes your calendar.	Salt okunur: Aurari Dock takviminizi asla değiştirmez.
 Only that screen's	Yalnızca o ekrandakiler
@@ -519,11 +538,12 @@ Opacity	Opaklık
 Open	Aç
 Open Aurari Dock Search directly from the dock	Open Aurari Dock Search directly from the dock
 Open Aurari Dock when you sign in	Oturum açınca Aurari Dock açılsın
+Open Aurari Studio	Aurari Studio'yu aç
 Open Calendar	Open Calendar
 Open Gmail	Open Gmail
 Open Google Calendar's settings with the button below.	Aşağıdaki düğmeyle Google Takvim ayarlarını açın.
-Open Notes	Open Notes
 Open Outlook's shared calendar settings with the button below.	Aşağıdaki düğmeyle Outlook paylaşılan takvim ayarlarını açın.
+Open Studio	Studio'yu aç
 Open Task Manager	Görev Yöneticisini Aç
 Open Todo	Open Todo
 Open Todoist's integration settings with the button below.	Aşağıdaki düğmeyle Todoist tümleştirme ayarlarını açın.
@@ -534,6 +554,7 @@ Open config file	Yapılandırma dosyasını aç
 Open corners	Köşeler (açık)
 Open data folder	Veri klasörünü aç
 Open height	Yükseklik (açık)
+Open in Island	Adada aç
 Open licenses	Open licenses
 Open network	Açık ağ
 Open task badge shared live with the Island Todo tab	Open task badge shared live with the Island Todo tab
@@ -553,21 +574,22 @@ Paste link	Bağlantıyı yapıştır
 Paste on click	Tıklayınca yapıştır
 Pause	Pause
 Pause in games	Oyunlarda duraklat
-Pause notch	Çentiği duraklat
+Pause island	Adayı duraklat
 Paused	Duraklatıldı
 Permission wasn't given	izin verilmedi
 Pick an area or a window, from any app	Herhangi bir uygulamadan bir alan veya pencere seçin
 Pin to taskbar	Görev çubuğuna sabitle
+Pin your favorite apps and add live widgets. Drag widgets directly on the Dock to reorder them.	Favori uygulamalarınızı sabitleyin ve canlı widget'lar ekleyin. Sürükleyerek sıralayın.
 Pinned	Sabitlenenler
 Pinned items are always kept	Sabitlenen öğeler her zaman saklanır
-Play/pause icon pill with full media popover	Play/pause icon pill with full media popover
+Play/pause icon pill with full media panel	Tam medya panelli oynat/duraklat simgesi
 Player to follow	İzlenecek oynatıcı
 Pomodoro	Pomodoro
 Pop up when Windows' banners are off	Windows bildirim bantları kapalıyken de göster
 Popup time	Açılır pencere süresi
 Popups	Açılır pencereler
 Power and battery	Güç ve pil
-Precision stopwatch with lap history popover	Precision stopwatch with lap history popover
+Precision stopwatch with lap history panel	Tur geçmişi panelli hassas kronometre
 Press Enter to save	Kaydetmek için Enter'a basın
 Preview files with Space	Space ile dosya önizleme
 Printers and scanners	Yazıcılar ve tarayıcılar
@@ -583,7 +605,7 @@ Quick controls	Quick controls
 Quick countdown presets (5, 15, 25, 60 min) in one click	Quick countdown presets (5, 15, 25, 60 min) in one click
 Quick microphone mute button with live in-use indicator	Quick microphone mute button with live in-use indicator
 Quick notes preview shared with the Island Notes tab	Quick notes preview shared with the Island Notes tab
-Quick popover listing recently opened files	Quick popover listing recently opened files
+Quick panel listing recently opened files	Son açılan dosyalar için hızlı panel
 Quick search	Quick search
 Quick settings	Hızlı ayarlar
 Quick settings button	Hızlı ayarlar düğmesi
@@ -602,6 +624,7 @@ Recovery	Kurtarma
 Recycle Bin	Geri Dönüşüm Kutusu
 Recycle Bin is empty	Geri Dönüşüm Kutusu boş
 Refresh	Yenile
+Release notes on GitHub	GitHub'daki sürüm notları
 Reminder	Anımsatıcı
 Remote Desktop	Uzak Masaüstü
 Remove	Kaldır
@@ -609,6 +632,7 @@ Remove Aurari Dock	Aurari Dock'ü kaldır
 Remove Aurari Dock from this PC?	Aurari Dock bu bilgisayardan kaldırılsın mı?
 Remove arrows	Okları kaldır
 Removing. Windows may ask for your permission…	Kaldırılıyor. Windows izninizi isteyebilir…
+Replace Windows taskbar with the Dock	Windows görev çubuğunu Dock ile değiştir
 Reset	Reset
 Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.	Açmak için işaretçiyi ekranın üstündeki adanın üzerinde bekletin. Windows ile başlar; bu ve diğer her şey Ayarlar'dadır.
 Restart	Yeniden başlat
@@ -623,8 +647,8 @@ Save	Save
 Save to Vault	Save to Vault
 Saved as {}	{} olarak kaydedildi
 Saved just now	Az önce kaydedildi
-Saved {} (DPAPI) — checking inbox…	Saved {} (DPAPI) — checking inbox…
 Saved {} ago	{} önce kaydedildi
+Saved {} securely — checking inbox…	{} güvenle kaydedildi — kontrol ediliyor…
 Say Yes when Windows asks	Windows sorduğunda Evet deyin
 Screen	Ekran
 Screen {}	Ekran {}
@@ -660,19 +684,22 @@ Show Windows taskbar	Windows görev çubuğunu göster
 Show Windows' taskbar	Windows görev çubuğunu göster
 Show desktop	Masaüstünü göster
 Show hidden icons	Gizli simgeleri göster
+Show island	Adayı göster
 Show it	Göster
-Show notch	Çentiği göster
 Show notifications	Bildirimleri göster
 Show tray icon	Tepsi simgesini göster
+Show unread emails and previews directly from your Gmail	Gmail'den okunmamış e-postaları ve önizlemeleri göster
 Showers	Sağanak
 Shown when you have more than one; a click switches	Birden fazla klavye dili varsa görünür. Dili değiştirmek için tıklayın
 Shows item count with quick open and empty actions	Öğe sayısını ve hızlı açma/boşaltma işlemlerini gösterir
 Shows when it's muted or in use; a click opens its settings	Mikrofon sessizdeyken veya kullanımdayken görünür. Ayarları açmak için tıklayın
 Shrink to a thin line so it never covers tabs	Sekmelerin üzerini örtmemek için ince bir çizgiye dönüşür
 Side	Kenar
+Sign in securely with Google to view, create, and edit events.	Etkinlikleri görmek, oluşturmak ve düzenlemek için Google ile giriş yapın.
 Sign-in options	Oturum açma seçenekleri
 Silence Windows notification toasts in one click	Silence Windows notification toasts in one click
 Size	Boyut
+Skip	Atla
 Sky icon paired with current weather condition	Sky icon paired with current weather condition
 Sleep	Uyku
 Snow	Kar
@@ -692,6 +719,7 @@ Start settings	Başlat ayarları
 Start with Windows	Windows ile başlat
 Startup apps	Başlangıç uygulamaları
 Startup, updates and where the island shows	Başlangıç, güncellemeler ve adanın görüneceği yer
+Stay up to date with new features and fixes from GitHub	GitHub'daki yeni özellik ve düzeltmelerden haberdar olun
 Sticky keys	Yapışkan Tuşlar
 Sticky keys aren't available	Yapışkan Tuşlar kullanılamıyor
 Stopped; the rest wasn't converted	Durduruldu; kalanlar dönüştürülmedi
@@ -700,9 +728,9 @@ Storage	Depolama
 Sun	Paz
 Sunrise & sunset	Sunrise & sunset
 Sunset	Gün batımı
-Switch Smart Dock widget presets (also in the dock right-click menu)	Switch Smart Dock widget presets (also in the dock right-click menu)
 Switch Windows between Dark and Light mode in one click	Switch Windows between Dark and Light mode in one click
 Switch to Work or Gamer automatically when matching apps are focused	Switch to Work or Gamer automatically when matching apps are focused
+Switch widget presets (also in the Dock right-click menu)	Widget profillerini değiştir (Dock sağ tık menüsünde de var)
 Sync now	Sync now
 Sync, create and delete events directly with your phone and Google account	Sync, create and delete events directly with your phone and Google account
 Synced lyrics	Eşitlenmiş şarkı sözleri
@@ -733,12 +761,13 @@ That kind of file can't be converted	Bu tür dosyalar dönüştürülemez
 That link gives a web page, not a calendar: copy the secret (iCal) address.	Bu bağlantı bir web sayfası açıyor. Takvimin gizli iCal adresini kopyalayın.
 That picture couldn't be written	Bu resim yazılamadı
 That time is over	Bu saat geçti
+The Dock (bottom)	Dock (alt kısım)
 The Windows logo in your accent colour, or in Windows' blue	Vurgu renginizde veya Windows mavisinde Windows logosu
 The closed island stays a thin line; hover it to see the music	Kapalıyken ince bir çizgi görünür. Müzik bilgileri için işaretçiyi üzerine getirin
 The dock sits in the middle of this edge	Dock bu kenarın ortasında durur
+The island already shows the time when nothing is playing	Bir şey çalmıyorken ada zaten saati gösterir
 The last ones show here	Son ekran görüntüleri burada görünür
 The link didn't answer: check the internet connection, or copy it again.	Bağlantı yanıt vermedi: internet bağlantısını denetleyin veya yeniden kopyalayın.
-The notch already shows the time when nothing is playing	Hiçbir şey çalmıyorken çentik zaten saati gösterir
 The one playing	Çalan
 The shelf is full	Raf dolu
 The update couldn't be put in place. Nothing has changed.	Güncelleme uygulanamadı. Hiçbir değişiklik yapılmadı.
@@ -766,12 +795,14 @@ This file isn't whole ({} names)	Bu dosya eksik ({} ad)
 This is Aurari Dock {}	Bu, Aurari Dock {}
 This is the newest	En yeni sürümü kullanıyorsunuz
 This needs Microsoft Office or LibreOffice	Bunun için Microsoft Office veya LibreOffice gerekir
+Three integrated tools designed to stay fast and out of your way.	Hızlı ve sade kalmak için tasarlanmış üç bütünleşik araç.
 Three mini analog dials for global time zones	Three mini analog dials for global time zones
 Thu	Per
 Thunderstorm	Gök gürültülü fırtına
 Time progress	Time progress
 Time's up	Süre doldu
 Timer	Zamanlayıcı
+Tip: Press Ctrl+Alt+N anytime to open Aurari Studio, or Alt+Space for quick search.	İpucu: Aurari Studio için Ctrl+Alt+N, hızlı arama için Alt+Space kullanın.
 To {}  ·  {}%	{} biçimine  ·  %{}
 To-dos	To-dos
 Today	Bugün
@@ -798,6 +829,7 @@ Turn auto-hide on	Otomatik gizlemeyi aç
 Turn off an app's banners in Windows to see it only here	Bildirimleri yalnızca burada görmek için uygulamanın bildirim bantlarını Windows’ta kapatın
 Turn on location for desktop apps to see networks	Ağları görmek için masaüstü uygulamalarında konumu açın
 Turn on the color filter shortcut in Settings once	Ayarlar'da renk filtresi kısayolunu bir kez açın
+Type your city to show the forecast in the Island and Dock, or skip for now.	Hava durumu için şehrinizi yazın veya şimdilik atlayın.
 Type your town to see it here	Hava durumunu görmek için şehrinizi yazın
 Typing	Yazma
 Unavailable	Kullanılamıyor
@@ -808,7 +840,7 @@ Unknown title	Bilinmeyen başlık
 Unpin from taskbar	Görev çubuğundan sabitlemeyi kaldır
 Unread WhatsApp badge and message preview from Windows notifications	Unread WhatsApp badge and message preview from Windows notifications
 Unread badges	Okunmamış rozetleri
-Unread count and inbox preview via notifications or read-only IMAP	Unread count and inbox preview via notifications or read-only IMAP
+Unread count and inbox preview from notifications or Gmail	Bildirimlerden veya Gmail'den okunmamış sayısı ve önizleme
 Unread notification count; click opens Notifications	Unread notification count; click opens Notifications
 Until {}	{} saatine kadar
 Untitled window	Adsız pencere
@@ -821,7 +853,8 @@ Updates	Güncellemeler
 Updates come from the Microsoft Store	Güncellemeler Microsoft Store'dan gelir
 Upload	Yükleme
 Use Aurari Dock's taskbar	Aurari Dock görev çubuğunu kullan
-Using Windows notifications (no login required). Optional: IMAP App Password.	Using Windows notifications (no login required). Optional: IMAP App Password.
+Use default folder	Varsayılan klasörü kullan
+Using Windows notifications (no sign-in needed). Optional: connect Gmail directly.	Windows bildirimleri kullanılıyor (giriş gerekmez). İsteğe bağlı: Gmail bağlayın.
 VPN	VPN
 Vault	Vault
 Version {}	Sürüm {}
@@ -842,9 +875,14 @@ Weather	Hava durumu
 Weather details	Weather details
 Weather status	Weather status
 Wed	Çar
+Welcome to Aurari Dock	Aurari Dock'a hoş geldiniz
+Welcome to Aurari Studio	Aurari Studio'ya hoş geldiniz
+Welcome tour	Karşılama turu
 What drops down from the island	Adadan aşağı açılanlar
 What the closed island shows	Kapalı adanın gösterdiği
 What you copy, kept for later	Kopyaladıklarınız, sonrası için saklanır
+What's new	Yenilikler
+What's new in v{}	v{} yenilikleri
 Whatever you start shows up here	Başlattığınız her şey burada görünür
 WhatsApp	WhatsApp
 When a network connects or disconnects	Bir ağa bağlanıldığında veya bağlantı kesildiğinde
@@ -900,14 +938,23 @@ Working on it…	Üzerinde çalışılıyor…
 World clocks	World clocks
 World time	World time
 Write Markdown here…	Write Markdown here…
+Write Markdown notes, build visual Canvas boards, and explore your Graph — Obsidian-compatible.	Obsidian uyumlu Markdown notlar yazın, Canvas panoları ve grafikler oluşturun.
 W{}	H{}
 Year progress	Year progress
 Yesterday	Dün
+You can change your city anytime in the Island's Widgets tab.	Şehrinizi dilediğiniz zaman adadaki Widget'lar sekmesinden değiştirebilirsiniz.
+You can restore the Windows taskbar anytime by right-clicking the Dock or tray icon.	Dock veya tepsi simgesine sağ tıklayarak Windows görev çubuğunu geri getirebilirsiniz.
+You can switch to an existing Obsidian folder anytime.	İstediğiniz zaman mevcut bir Obsidian klasörüne geçebilirsiniz.
 You're all caught up	Yeni bildirim yok
+You're all set!	Her şey hazır!
+Your Island, Dock, and Aurari Studio in one lightweight native app.	Adanız, Dock ve Aurari Studio tek bir hafif yerel uygulamada.
 Your calendars	Takvimleriniz
 Your info	Bilgileriniz
+Your notes are plain Markdown and Canvas files stored right on your PC — fully compatible with Obsidian.	Notlarınız PC'nizde saklanan standart Markdown ve Canvas dosyalarıdır.
+Your notes folder (optional)	Not klasörünüz (isteğe bağlı)
 Your {} minute timer	{} dakikalık zamanlayıcınız
 admin	yönetici
+e.g. São Paulo, Lisbon, London	örn. İstanbul, Ankara, İzmir
 min	dk
 not on this PC yet	henüz bu bilgisayarda değil
 now	şimdi

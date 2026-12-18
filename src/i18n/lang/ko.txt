@@ -1,6 +1,5 @@
 +{} more	+{}개 더
 1 event	일정 1개
-25/5/15 focus timer with popover controls and island alerts	25/5/15 focus timer with popover controls and island alerts
 7 days	7일
 A note before events	일정 전 알림
 A thin strip at the end of the dock	독 끝의 얇은 막대
@@ -54,10 +53,15 @@ Aurari Dock needs Windows 11.	Aurari Dock를 사용하려면 Windows 11이 필�
 Aurari Dock's controls on the island, or Windows' quick settings	아일랜드의 Aurari Dock 컨트롤 또는 Windows 빠른 설정
 Aurari Dock's own dock	Aurari Dock 전용 독
 Aurari Studio	Aurari Studio
+Aurari Studio (Ctrl+Alt+N)	Aurari Studio (Ctrl+Alt+N)
+Aurari Studio: Notes, Canvas & Graph	Aurari Studio: 메모, 캔버스, 그래프
 Auto	자동
 Auto-hide	자동 숨기기
 Auto-switch profiles	Auto-switch profiles
 Automatic	자동
+Automatically looks up lyrics using the song title and artist	곡 제목과 아티스트로 가사를 자동으로 찾습니다
+Automatically pauses the dock and island during fullscreen games	전체 화면 게임 중 Dock과 아일랜드를 자동 일시 중지합니다
+Back	뒤로
 Background	배경
 Backlinks ({})	Backlinks ({})
 Battery	배터리
@@ -90,6 +94,7 @@ Camera	카메라
 Can't be read	읽을 수 없음
 Cancel	취소
 Canvas	Canvas
+Canvas right-click menu & Ctrl+Z	캔버스 우클릭 메뉴 및 Ctrl+Z
 Caps Lock	Caps Lock
 Capture a region or full screen from the dock	Capture a region or full screen from the dock
 Card color	카드 색상
@@ -97,10 +102,14 @@ Cast	캐스트
 Change	변경
 Charging	충전 중
 Check for updates	업데이트 확인
+Check for updates automatically	자동으로 업데이트 확인
 Checking Gmail inbox…	Checking Gmail inbox…
 Checking the link…	링크 확인 중…
+Choose Obsidian folder	Obsidian 폴더 선택
 Choose Vault folder	Choose Vault folder
 Choose files	파일 선택
+Choose how Aurari Dock starts and stays up to date.	Aurari Dock 시작 및 업데이트 방식을 선택하세요.
+Choose your theme	테마 선택
 Circular battery ring indicator	Circular battery ring indicator
 Clear	지우기
 Clear all	모두 지우기
@@ -141,18 +150,20 @@ Connected	연결됨
 Connected (read & write) · {} events synced	Connected (read & write) · {} events synced
 Connected (read-only) · {} events · Reconnect to enable writing	Connected (read-only) · {} events · Reconnect to enable writing
 Connected, secured	연결됨, 보안
+Continue	계속
 Convert	변환
 Convert files	파일 변환
 Converted	변환됨
 Copied, and kept in the Tools tab	복사됨, 도구 탭에 보관됨
 Copy	복사
-Copy "you@gmail.com xxxx xxxx xxxx xxxx" and press Paste email & password.	Copy "you@gmail.com xxxx xxxx xxxx xxxx" and press Paste email & password.
 Copy screenshots	스크린샷 복사
 Copy text, links, pictures or files and they show up here	텍스트, 링크, 사진, 파일을 복사하면 여기에 표시됩니다
 Copy the ICS link, then press Paste link.	ICS 링크를 복사한 다음 링크 붙여넣기를 누르세요.
 Copy the link, then press Paste link.	링크를 복사한 다음 링크 붙여넣기를 누르세요.
+Copy your email and Google App Password, then click Paste email & password.	이메일과 Google 앱 비밀번호를 복사한 뒤 붙여넣기를 누르세요.
 Copy “Secret address in iCal format”, then press Paste link.	“iCal 형식의 비공개 주소”를 복사한 다음 링크 붙여넣기를 누르세요.
 Couldn't be opened	열 수 없음
+Couldn't check for updates	업데이트를 확인할 수 없습니다
 Couldn't delete event — reconnect Google Calendar	Couldn't delete event — reconnect Google Calendar
 Couldn't save event — reconnect Google Calendar	Couldn't save event — reconnect Google Calendar
 Countdown finished	Countdown finished
@@ -164,8 +175,8 @@ Ctrl+Shift+S	Ctrl+Shift+S
 Ctrl+Space	Ctrl+Space
 Currency	Currency
 Current day name and month summary	Current day name and month summary
-Current sky icon and live temperature (Open-Meteo)	Current sky icon and live temperature (Open-Meteo)
-Current time paired with live Open-Meteo temperature	Current time paired with live Open-Meteo temperature
+Current sky icon and live temperature	현재 날씨 아이콘과 기온
+Current time paired with live temperature	현재 시간과 기온
 DISK	디스크
 Data & about	데이터 및 정보
 Data folder	데이터 폴더
@@ -181,19 +192,18 @@ Delete	삭제
 Delete it?	삭제할까요?
 Delete settings and history too	설정과 기록도 삭제
 Desktop PCs only	데스크톱 PC만
-Digital UTC clock with world time zones popover	Digital UTC clock with world time zones popover
+Digital UTC clock with world time zones panel	세계 시간대 패널이 있는 디지털 UTC 시계
 Digital clock	디지털 시계
 Disconnect	연결 끊기
 Disconnected	연결 끊김
 Disconnected from Google Calendar.	Disconnected from Google Calendar.
 Display	디스플레이
-Display brightness level with interactive slider popover	Display brightness level with interactive slider popover
+Display brightness level with interactive slider panel	슬라이더 패널이 있는 화면 밝기
 Divider	구분선
 Do Not Disturb	방해 금지
 Dock widgets	Dock 위젯
 Down and up beside the icon, every second	아이콘 옆에 다운로드와 업로드를 매초 표시
 Download	다운로드
-Download the Desktop OAuth .json from Google Cloud and click Import JSON & connect.	Download the Desktop OAuth .json from Google Cloud and click Import JSON & connect.
 Drag all	모두 끌기
 Drag out again anywhere	Drag out again anywhere
 Drag over an area, or click a window  ·  Enter takes everything  ·  Esc	영역을 드래그하거나 창을 클릭  ·  Enter: 전체 화면  ·  Esc
@@ -202,6 +212,7 @@ Drive {}	드라이브 {}
 Drives	드라이브
 Drizzle	이슬비
 Drop files here	여기에 파일 놓기
+Drop images, PDFs, or notes onto the Island to save them straight to your notes folder with inline previews.	이미지, PDF, 메모를 아일랜드에 끌어다 놓아 메모 폴더에 바로 저장하고 미리 보세요.
 Drop pictures, videos or documents here	사진, 동영상, 문서를 여기에 놓으세요
 Duplicate	복제
 Dynamic Island and dock	다이내믹 아일랜드와 독
@@ -221,7 +232,6 @@ Expand	Expand
 Extend	확장
 Feb	2월
 Feels like	체감
-Fetched from LRCLIB using only the song title and artist	곡 제목과 아티스트만 사용해 LRCLIB에서 가져옵니다
 File shelf	파일 선반
 Files	파일
 Filled vertical power core meter	Filled vertical power core meter
@@ -235,6 +245,7 @@ Floating	띄우기
 Floating shape only	띄우기 모양에만 적용
 Focus	Focus
 Focus session complete — time for a break	Focus session complete — time for a break
+Focus timer with panel controls and island alerts	패널 제어와 아일랜드 알림이 있는 집중 타이머
 Focused screen	포커스된 화면
 Fog	안개
 Folder	폴더
@@ -246,12 +257,14 @@ Fonts	글꼴
 For the weather in the Widgets tab	위젯 탭의 날씨에 사용
 Force end	강제 종료
 Forest	숲
+Format cards, connect arrows, change colors, undo/redo, and collapse the sidebar in one click.	카드 서식, 화살표 연결, 색상 변경, 실행 취소/다시 실행, 사이드바 접기를 지원합니다.
 Found 1 event in {} ✓	{}에서 일정 1개를 찾음 ✓
 Found {} events in {} ✓	{1}에서 일정 {0}개를 찾음 ✓
 Free	Free
 Frequent	자주 사용
 Fri	금
-Full now playing pill with playback controls popover	Full now playing pill with playback controls popover
+Full Markdown editor, visual Canvas boards, and graph view compatible with Obsidian. Press Ctrl+Alt+N.	Obsidian 호환 Markdown 편집기, Canvas, 그래프 보기. Ctrl+Alt+N으로 여세요.
+Full now playing pill with playback controls panel	재생 제어 패널이 있는 현재 재생 표시
 Full over maximised windows	최대화된 창 위에서 전체 너비
 Full screen	전체 화면
 Full width	전체 너비
@@ -264,17 +277,17 @@ Gap from edge	가장자리와의 간격
 Gap from top	위쪽과의 간격
 General	일반
 Get LibreOffice	LibreOffice 받기
-GitHub couldn't be asked	GitHub에 확인할 수 없습니다
+Get started	시작하기
 Glass	유리
 Global	Global
 Gmail	Gmail
-Gmail (IMAP)	Gmail (IMAP)
+Gmail connected · {}	Gmail 연결됨 · {}
 Google Calendar	Google Calendar
-Google Calendar (OAuth)	Google Calendar (OAuth)
 Google Calendar, Outlook or Todoist, by their secret link	Google Calendar, Outlook, Todoist의 비공개 링크로
 Google Cloud	Google Cloud
 Graph	Graph
 Graphite	그래파이트
+Guided welcome & simpler text	가이드 환영 화면과 쉬워진 문구
 Hang from the edge like the notch, or float above it	노치처럼 가장자리에 붙이거나 위에 띄웁니다
 Hanging	매달기
 Hanging joins the top edge like a laptop notch	매달기는 노트북 노치처럼 위쪽 가장자리에 붙습니다
@@ -286,10 +299,10 @@ Hidden on screen and encrypted for your Windows account	화면에서 숨기고 W
 Hide in fullscreen	전체 화면에서 숨기기
 Hide the dock	독 숨기기
 Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.	켜져 있는 동안 Windows 작업 표시줄을 숨깁니다. 독을 마우스 오른쪽 단추로 클릭해 Windows 작업 표시줄 표시를 선택하세요.
-Hides the dock and island with zero timer overhead in fullscreen games	전체 화면 게임 중 독과 아일랜드를 숨기고 타이머를 완전히 일시 중지합니다
 Hold it down and drag	누른 채로 끌어 놓으세요
-Hottest running app by CPU with quick End task popover	Hottest running app by CPU with quick End task popover
+Hottest running app by CPU with quick End task panel	CPU 사용량이 가장 높은 앱과 종료 패널
 Hourly weather	시간별 날씨
+Hover the top edge to access music, weather, calendar, notifications, files, and quick notes.	화면 상단에 마우스를 올려 음악, 날씨, 일정, 알림, 파일, 메모를 열어보세요.
 How fast the dock moves	독이 움직이는 속도
 How large the app icons are	앱 아이콘 크기
 How long the pointer rests before it opens	열리기 전 포인터를 올려 둘 시간
@@ -297,17 +310,18 @@ How long volume, caps lock… popups stay	볼륨, Caps Lock… 팝업이 표시�
 How quickly the island opens and closes	아일랜드가 열리고 닫히는 속도
 How thick the dock is	독 두께
 How thick the line is over maximised windows	최대화된 창 위에 표시되는 선의 두께
-IMAP active · {}	IMAP active · {}
 Icon size	아이콘 크기
 Icon zoom	아이콘 확대
 Icons grow under the pointer	포인터 아래의 아이콘이 커집니다
 Images	이미지
 Import JSON	Import JSON
 Import JSON & connect	Import JSON & connect
+Import your Google sign-in file to connect your calendar.	일정을 연결하려면 Google 로그인 파일을 가져오세요.
 In Explorer and on the desktop; arrow keys go on, Space or Esc closes	파일 탐색기와 바탕 화면에서 사용, 화살표 키로 이동, Space 또는 Esc로 닫기
 In {} days	{}일 후
 Inbox zero	Inbox zero
 Independent fork of PixelPerch (MIT) © 2026 Rover1218 · Built with Rust & windows-rs	Independent fork of PixelPerch (MIT) © 2026 Rover1218 · Built with Rust & windows-rs
+Inline images & drop to notes folder	인라인 이미지 및 메모 폴더 드롭
 Install	설치
 Install and restart	설치 후 다시 시작
 Install update	업데이트 설치
@@ -317,6 +331,7 @@ Installing…	설치 중…
 Into Word it needs Office or LibreOffice	Word로 변환하려면 Office 또는 LibreOffice가 필요합니다
 Into another format	다른 형식으로
 Island	아일랜드
+Island (top of screen)	아일랜드 (화면 상단)
 Island in the music's colour	음악 색상의 아일랜드
 It couldn't be put in that folder: {}	해당 폴더에 넣을 수 없습니다: {}
 It couldn't be saved	스크린샷을 저장할 수 없습니다
@@ -343,7 +358,7 @@ Keyboard language	키보드 언어
 Language	언어
 Language and region	언어 및 지역
 Lap	Lap
-Largest app in memory with quick End task popover	Largest app in memory with quick End task popover
+Largest app in memory with quick End task panel	메모리 사용량이 가장 큰 앱과 종료 패널
 Last: {}	마지막: {}
 Last: {} · {}	마지막: {} · {}
 Left	왼쪽
@@ -352,17 +367,18 @@ LibreOffice couldn't convert that file	LibreOffice에서 이 파일을 변환할
 LibreOffice isn't there any more	LibreOffice를 더 이상 찾을 수 없습니다
 LibreOffice took too long	LibreOffice가 너무 오래 걸렸습니다
 Line on Show desktop	바탕 화면 보기의 선
+Link notes with [[Inbox]] or organize ideas with #aurari #design	[[Inbox]]로 메모를 연결하거나 #aurari #design으로 정리하세요
 Links	링크
 List	목록
 Live RAM ring and gigabytes used	Live RAM ring and gigabytes used
-Live USD/EUR/GBP to BRL exchange rates (no API key)	Live USD/EUR/GBP to BRL exchange rates (no API key)
+Live USD/EUR/GBP to BRL exchange rates	실시간 USD/EUR/GBP → BRL 환율
 Live captions	실시간 자막
 Live download and upload throughput with sparkline	Live download and upload throughput with sparkline
-Live inbox unread count and preview via Google App Password (DPAPI)	Live inbox unread count and preview via Google App Password (DPAPI)
-Live processor load ring with Task Manager popover	Live processor load ring with Task Manager popover
+Live processor load ring with Task Manager panel	작업 관리자 패널이 있는 실시간 CPU 링
+Live weather (optional)	실시간 날씨 (선택)
 Loading controls…	컨트롤 불러오는 중…
 Local	Local
-Local drive usage pill with drive list popover	로컬 드라이브 사용량 및 드라이브 목록 팝오버
+Local drive usage pill with drive list panel	드라이브 목록 패널이 있는 저장 공간 표시
 Location	위치
 Lock PC	PC 잠금
 Lock screen	잠금 화면
@@ -384,6 +400,7 @@ May	5월
 Measuring…	측정 중…
 Media	미디어
 Media & audio	Media & audio
+Meet your new workspace	새로운 작업 공간을 만나보세요
 Memory	메모리
 Memory usage	메모리 사용량
 Microphone	마이크
@@ -417,7 +434,7 @@ Music	음악
 Muted	음소거됨
 Muted apps	음소거된 앱
 NET	네트워크
-NVIDIA GPU temperature in user mode (no kernel driver)	사용자 모드 NVIDIA GPU 온도 측정(커널 드라이버 없음)
+NVIDIA GPU temperature monitor	NVIDIA GPU 온도 모니터
 Narrator	내레이터
 Nearby sharing	근거리 공유
 Needs Office or LibreOffice (free)	Office 또는 LibreOffice(무료) 필요
@@ -429,9 +446,11 @@ Network speed always shown	네트워크 속도 항상 표시
 Never	표시 안 함
 New canvas	New canvas
 New event	New event
+New first-time setup guide, clearer everyday language in Settings, and the Aurari theme as default.	새 초기 설정 가이드, 쉬워진 설정 문구, 기본 테마 Aurari 적용.
 New note	새 메모
 New notifications drop down from the island	새 알림이 아일랜드에서 내려옵니다
 New notifications from your apps show up here	앱의 새 알림이 여기에 표시됩니다
+Next	다음
 Next Google Calendar or iCal event with live countdown	Next Google Calendar or iCal event with live countdown
 Next display	다음 화면
 Next to the original, which is unchanged	원본 옆에 저장(원본은 그대로)
@@ -475,6 +494,7 @@ Not supported on this Windows build	이 Windows 빌드에서는 지원되지 않
 Not there now	지금은 없음
 Notch	노치
 Notes	메모
+Notes are saved as standard Markdown files on your PC. Connect an Obsidian folder anytime.	메모는 PC에 일반 Markdown 파일로 저장됩니다. 언제든 Obsidian 폴더를 연결하세요.
 Nothing came out of that file	변환된 파일이 생성되지 않았습니다
 Nothing copied yet	아직 복사한 항목이 없습니다
 Nothing on this day	이날 일정 없음
@@ -495,7 +515,6 @@ Now playing	지금 재생 중
 Now playing bar	재생 중 (바)
 Now playing compact	재생 중 (컴팩트)
 Now playing mini	재생 중 (미니)
-OAuth 2.0 + PKCE (read & write events, DPAPI encrypted, no CASA audit).	OAuth 2.0 + PKCE (read & write events, DPAPI encrypted, no CASA audit).
 Ocean	바다
 Oct	10월
 Of the words in the island, the dock and Settings	아일랜드, 독, 설정에 표시되는 언어
@@ -511,7 +530,7 @@ On the closed island, between the cover and the bars	닫힌 아일랜드에서 �
 On the island, 10 minutes before each one starts	각 일정 시작 10분 전에 아일랜드에 표시
 On the left, under “Settings for my calendars”, pick a calendar.	왼쪽의 “내 캘린더의 설정”에서 캘린더를 선택하세요.
 One moment	잠시만 기다려 주세요
-One-click popover for Wi-Fi, Bluetooth, Hotspot and Airplane	One-click popover for Wi-Fi, Bluetooth, Hotspot and Airplane
+One-click panel for Wi-Fi, Bluetooth, Hotspot and Airplane	Wi-Fi, Bluetooth, 핫스팟, 비행기 모드 패널
 Only icons on the buttons	버튼에는 아이콘만
 Only read: Aurari Dock never changes your calendar.	읽기 전용: Aurari Dock는 캘린더를 변경하지 않습니다.
 Only that screen's	해당 화면의 앱만
@@ -519,11 +538,12 @@ Opacity	불투명도
 Open	열기
 Open Aurari Dock Search directly from the dock	Open Aurari Dock Search directly from the dock
 Open Aurari Dock when you sign in	로그인할 때 Aurari Dock 열기
+Open Aurari Studio	Aurari Studio 열기
 Open Calendar	달력 열기
 Open Gmail	Open Gmail
 Open Google Calendar's settings with the button below.	아래 단추로 Google Calendar 설정을 여세요.
-Open Notes	Open Notes
 Open Outlook's shared calendar settings with the button below.	아래 단추로 Outlook의 공유 캘린더 설정을 여세요.
+Open Studio	Studio 열기
 Open Task Manager	작업 관리자 열기
 Open Todo	Open Todo
 Open Todoist's integration settings with the button below.	아래 단추로 Todoist의 통합 설정을 여세요.
@@ -534,6 +554,7 @@ Open config file	구성 파일 열기
 Open corners	열림 상태 모서리
 Open data folder	데이터 폴더 열기
 Open height	열림 상태 높이
+Open in Island	아일랜드에서 열기
 Open licenses	Open licenses
 Open network	개방형 네트워크
 Open task badge shared live with the Island Todo tab	Open task badge shared live with the Island Todo tab
@@ -553,21 +574,22 @@ Paste link	링크 붙여넣기
 Paste on click	클릭하면 붙여넣기
 Pause	Pause
 Pause in games	게임 중 일시 중지
-Pause notch	노치 일시 중지
+Pause island	아일랜드 일시 중지
 Paused	일시 중지됨
 Permission wasn't given	권한이 부여되지 않음
 Pick an area or a window, from any app	어느 앱에서나 영역이나 창을 선택
 Pin to taskbar	작업 표시줄에 고정
+Pin your favorite apps and add live widgets. Drag widgets directly on the Dock to reorder them.	자주 쓰는 앱을 고정하고 실시간 위젯을 추가하세요. Dock에서 끌어 순서를 바꿀 수 있습니다.
 Pinned	고정됨
 Pinned items are always kept	고정된 항목은 항상 보관됩니다
-Play/pause icon pill with full media popover	Play/pause icon pill with full media popover
+Play/pause icon pill with full media panel	전체 미디어 패널이 있는 재생/일시 중지 아이콘
 Player to follow	우선 표시할 플레이어
 Pomodoro	Pomodoro
 Pop up when Windows' banners are off	Windows 알림 배너를 꺼도 팝업 표시
 Popup time	팝업 표시 시간
 Popups	팝업
 Power and battery	전원 및 배터리
-Precision stopwatch with lap history popover	Precision stopwatch with lap history popover
+Precision stopwatch with lap history panel	랩 기록 패널이 있는 스톱워치
 Press Enter to save	Enter를 눌러 저장
 Preview files with Space	Space로 파일 미리 보기
 Printers and scanners	프린터 및 스캐너
@@ -583,7 +605,7 @@ Quick controls	Quick controls
 Quick countdown presets (5, 15, 25, 60 min) in one click	Quick countdown presets (5, 15, 25, 60 min) in one click
 Quick microphone mute button with live in-use indicator	Quick microphone mute button with live in-use indicator
 Quick notes preview shared with the Island Notes tab	Quick notes preview shared with the Island Notes tab
-Quick popover listing recently opened files	Quick popover listing recently opened files
+Quick panel listing recently opened files	최근 연 파일 빠른 패널
 Quick search	빠른 검색
 Quick settings	빠른 설정
 Quick settings button	빠른 설정 버튼
@@ -602,6 +624,7 @@ Recovery	복구
 Recycle Bin	휴지통
 Recycle Bin is empty	휴지통이 비어 있습니다
 Refresh	새로 고침
+Release notes on GitHub	GitHub 릴리스 노트
 Reminder	미리 알림
 Remote Desktop	원격 데스크톱
 Remove	제거
@@ -609,6 +632,7 @@ Remove Aurari Dock	Aurari Dock 제거
 Remove Aurari Dock from this PC?	이 PC에서 Aurari Dock를 제거할까요?
 Remove arrows	화살표 제거
 Removing. Windows may ask for your permission…	제거 중입니다. Windows에서 권한을 요청할 수 있습니다…
+Replace Windows taskbar with the Dock	Windows 작업 표시줄을 Dock으로 대체
 Reset	Reset
 Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.	화면 위쪽의 아일랜드에 포인터를 올리면 열립니다. Windows와 함께 시작되며, 이 옵션을 비롯한 모든 항목은 설정에 있습니다.
 Restart	다시 시작
@@ -623,8 +647,8 @@ Save	Save
 Save to Vault	Save to Vault
 Saved as {}	{}(으)로 저장됨
 Saved just now	방금 저장됨
-Saved {} (DPAPI) — checking inbox…	Saved {} (DPAPI) — checking inbox…
 Saved {} ago	{} 전에 저장됨
+Saved {} securely — checking inbox…	{} 안전하게 저장됨 — 받은편지함 확인 중…
 Say Yes when Windows asks	Windows에서 물으면 예를 선택하세요
 Screen	화면
 Screen {}	화면 {}
@@ -660,19 +684,22 @@ Show Windows taskbar	Windows 작업 표시줄 표시
 Show Windows' taskbar	Windows 작업 표시줄 표시
 Show desktop	바탕 화면 보기
 Show hidden icons	숨겨진 아이콘 표시
+Show island	아일랜드 표시
 Show it	폴더에서 보기
-Show notch	노치 표시
 Show notifications	알림 표시
 Show tray icon	트레이 아이콘 표시
+Show unread emails and previews directly from your Gmail	Gmail에서 읽지 않은 메일과 미리보기를 표시
 Showers	소나기
 Shown when you have more than one; a click switches	키보드 언어가 여러 개일 때 표시됩니다. 클릭하면 언어가 바뀝니다
 Shows item count with quick open and empty actions	항목 수를 표시하고 빠르게 열기 및 비우기 제공
 Shows when it's muted or in use; a click opens its settings	마이크가 음소거 상태이거나 사용 중일 때 표시됩니다. 클릭하면 마이크 설정이 열립니다
 Shrink to a thin line so it never covers tabs	탭을 가리지 않도록 얇은 선으로 줄어듭니다
 Side	위치
+Sign in securely with Google to view, create, and edit events.	Google로 안전하게 로그인하여 일정을 보고 추가·수정하세요.
 Sign-in options	로그인 옵션
 Silence Windows notification toasts in one click	Silence Windows notification toasts in one click
 Size	크기
+Skip	건너뛰기
 Sky icon paired with current weather condition	Sky icon paired with current weather condition
 Sleep	절전
 Snow	눈
@@ -692,6 +719,7 @@ Start settings	시작 설정
 Start with Windows	Windows와 함께 시작
 Startup apps	시작 앱
 Startup, updates and where the island shows	시작, 업데이트, 아일랜드 표시 위치
+Stay up to date with new features and fixes from GitHub	GitHub의 새 기능과 수정 사항을 받아보세요
 Sticky keys	고정 키
 Sticky keys aren't available	고정 키를 사용할 수 없습니다
 Stopped; the rest wasn't converted	중지됨. 나머지는 변환되지 않았습니다
@@ -700,9 +728,9 @@ Storage	저장소
 Sun	일
 Sunrise & sunset	일출 및 일몰
 Sunset	노을
-Switch Smart Dock widget presets (also in the dock right-click menu)	Switch Smart Dock widget presets (also in the dock right-click menu)
 Switch Windows between Dark and Light mode in one click	Switch Windows between Dark and Light mode in one click
 Switch to Work or Gamer automatically when matching apps are focused	Switch to Work or Gamer automatically when matching apps are focused
+Switch widget presets (also in the Dock right-click menu)	위젯 프로필 전환 (Dock 우클릭 메뉴에서도 가능)
 Sync now	Sync now
 Sync, create and delete events directly with your phone and Google account	Sync, create and delete events directly with your phone and Google account
 Synced lyrics	동기화된 가사
@@ -733,12 +761,13 @@ That kind of file can't be converted	이 종류의 파일은 변환할 수 없�
 That link gives a web page, not a calendar: copy the secret (iCal) address.	이 링크는 캘린더가 아닌 웹 페이지입니다: 비공개(iCal) 주소를 복사하세요.
 That picture couldn't be written	이 사진을 저장할 수 없습니다
 That time is over	이미 지난 시간입니다
+The Dock (bottom)	Dock (화면 하단)
 The Windows logo in your accent colour, or in Windows' blue	Windows 로고를 강조 색 또는 Windows 파란색으로
 The closed island stays a thin line; hover it to see the music	닫힌 아일랜드가 얇은 선으로 유지됩니다. 포인터를 올리면 음악이 보입니다
 The dock sits in the middle of this edge	독이 이 가장자리의 가운데에 놓입니다
+The island already shows the time when nothing is playing	재생 중인 항목이 없으면 아일랜드에 시간이 표시됩니다
 The last ones show here	최근 스크린샷이 여기에 표시됩니다
 The link didn't answer: check the internet connection, or copy it again.	링크가 응답하지 않습니다: 인터넷 연결을 확인하거나 다시 복사하세요.
-The notch already shows the time when nothing is playing	재생 중인 항목이 없으면 노치에 이미 시간이 표시됩니다
 The one playing	재생 중인 앱
 The shelf is full	선반이 가득 찼습니다
 The update couldn't be put in place. Nothing has changed.	업데이트를 적용할 수 없습니다. 변경된 내용은 없습니다.
@@ -766,12 +795,14 @@ This file isn't whole ({} names)	이 파일이 완전하지 않습니다(이름 
 This is Aurari Dock {}	Aurari Dock {}입니다
 This is the newest	최신 버전입니다
 This needs Microsoft Office or LibreOffice	Microsoft Office 또는 LibreOffice가 필요합니다
+Three integrated tools designed to stay fast and out of your way.	빠르고 방해되지 않도록 설계된 세 가지 통합 도구.
 Three mini analog dials for global time zones	Three mini analog dials for global time zones
 Thu	목
 Thunderstorm	뇌우
 Time progress	시간 진행률
 Time's up	시간 종료
 Timer	타이머
+Tip: Press Ctrl+Alt+N anytime to open Aurari Studio, or Alt+Space for quick search.	팁: Ctrl+Alt+N으로 Aurari Studio, Alt+Space로 빠른 검색을 여세요.
 To {}  ·  {}%	{}(으)로  ·  {}%
 To-dos	To-dos
 Today	오늘
@@ -798,6 +829,7 @@ Turn auto-hide on	자동 숨기기 켜기
 Turn off an app's banners in Windows to see it only here	아일랜드에서만 알림을 보려면 Windows에서 해당 앱의 알림 배너를 끄세요
 Turn on location for desktop apps to see networks	네트워크를 보려면 데스크톱 앱의 위치 액세스를 켜세요
 Turn on the color filter shortcut in Settings once	설정에서 색 필터 바로 가기 키를 한 번 켜세요
+Type your city to show the forecast in the Island and Dock, or skip for now.	도시를 입력해 날씨를 표시하거나 지금은 건너뛰세요.
 Type your town to see it here	지역을 입력하면 여기에 표시됩니다
 Typing	입력
 Unavailable	사용 불가
@@ -808,7 +840,7 @@ Unknown title	알 수 없는 제목
 Unpin from taskbar	작업 표시줄에서 제거
 Unread WhatsApp badge and message preview from Windows notifications	Unread WhatsApp badge and message preview from Windows notifications
 Unread badges	읽지 않음 배지
-Unread count and inbox preview via notifications or read-only IMAP	Unread count and inbox preview via notifications or read-only IMAP
+Unread count and inbox preview from notifications or Gmail	알림 또는 Gmail에서 읽지 않은 수와 미리보기 표시
 Unread notification count; click opens Notifications	Unread notification count; click opens Notifications
 Until {}	{}까지
 Untitled window	제목 없는 창
@@ -821,7 +853,8 @@ Updates	업데이트
 Updates come from the Microsoft Store	업데이트는 Microsoft Store에서 제공됩니다
 Upload	업로드
 Use Aurari Dock's taskbar	Aurari Dock 작업 표시줄 사용
-Using Windows notifications (no login required). Optional: IMAP App Password.	Using Windows notifications (no login required). Optional: IMAP App Password.
+Use default folder	기본 폴더 사용
+Using Windows notifications (no sign-in needed). Optional: connect Gmail directly.	Windows 알림 사용 중 (로그인 불필요). 선택: Gmail 직접 연결.
 VPN	VPN
 Vault	Vault
 Version {}	버전 {}
@@ -842,9 +875,14 @@ Weather	날씨
 Weather details	날씨 상세
 Weather status	날씨 상태
 Wed	수
+Welcome to Aurari Dock	Aurari Dock에 오신 것을 환영합니다
+Welcome to Aurari Studio	Aurari Studio에 오신 것을 환영합니다
+Welcome tour	시작 가이드
 What drops down from the island	아일랜드에서 내려오는 항목
 What the closed island shows	닫힌 아일랜드에 표시할 내용
 What you copy, kept for later	복사한 항목을 나중을 위해 보관
+What's new	새로운 기능
+What's new in v{}	v{} 새로운 기능
 Whatever you start shows up here	재생하는 음악이 여기에 표시됩니다
 WhatsApp	WhatsApp
 When a network connects or disconnects	네트워크가 연결되거나 끊길 때
@@ -900,14 +938,23 @@ Working on it…	처리 중…
 World clocks	세계 시계
 World time	세계 시각
 Write Markdown here…	Write Markdown here…
+Write Markdown notes, build visual Canvas boards, and explore your Graph — Obsidian-compatible.	Obsidian 호환 Markdown 메모, Canvas 보드, 그래프를 한곳에서 사용하세요.
 W{}	{}주차
 Year progress	연간 진행률
 Yesterday	어제
+You can change your city anytime in the Island's Widgets tab.	아일랜드의 위젯 탭에서 언제든 도시를 바꿀 수 있습니다.
+You can restore the Windows taskbar anytime by right-clicking the Dock or tray icon.	Dock이나 트레이 아이콘을 우클릭하면 언제든 Windows 작업 표시줄을 복구할 수 있습니다.
+You can switch to an existing Obsidian folder anytime.	언제든 기존 Obsidian 폴더로 전환할 수 있습니다.
 You're all caught up	모두 확인했습니다
+You're all set!	준비 완료!
+Your Island, Dock, and Aurari Studio in one lightweight native app.	아일랜드, Dock, Aurari Studio를 하나의 가벼운 네이티브 앱으로.
 Your calendars	내 캘린더
 Your info	사용자 정보
+Your notes are plain Markdown and Canvas files stored right on your PC — fully compatible with Obsidian.	메모는 PC에 저장되는 일반 Markdown 및 Canvas 파일로 Obsidian과 호환됩니다.
+Your notes folder (optional)	메모 폴더 (선택)
 Your {} minute timer	{}분 타이머
 admin	관리자
+e.g. São Paulo, Lisbon, London	예: 서울, 부산, 인천
 min	분
 not on this PC yet	아직 이 PC에 없음
 now	방금

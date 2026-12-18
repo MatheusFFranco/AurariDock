@@ -113,6 +113,7 @@ enum DockLine {
     Update,
     /// Windows' Task Manager, as on Windows' own taskbar menu.
     TaskManager,
+    Studio,
     Settings,
     /// Cycle Smart Dock profile (`Normal` / `Work` / `Gamer`).
     Profile(ProfileMode),
@@ -144,9 +145,10 @@ impl DockLine {
         match self {
             DockLine::Update => k!("Install update"),
             DockLine::TaskManager => k!("Task Manager"),
+            DockLine::Studio => k!("Aurari Studio"),
             DockLine::Settings => k!("Settings"),
             DockLine::Profile(_) => k!("Profile"),
-            DockLine::Pause(paused) => if paused { k!("Show notch") } else { k!("Pause notch") },
+            DockLine::Pause(paused) => if paused { k!("Show island") } else { k!("Pause island") },
             DockLine::Autohide(on) => if on { k!("Turn auto-hide on") } else { k!("Turn auto-hide off") },
             DockLine::WindowsTaskbar => k!("Show Windows' taskbar"),
             DockLine::Restart => k!("Restart"),
@@ -158,6 +160,7 @@ impl DockLine {
         match self {
             DockLine::Update => None,
             DockLine::TaskManager => Some(GLYPH_TASK_MANAGER),
+            DockLine::Studio => Some('\u{E8A9}'),
             DockLine::Settings => Some(GLYPH_SETTINGS),
             DockLine::Profile(_) => Some('\u{E77B}'),
             DockLine::Pause(paused) => Some(if paused { GLYPH_PLAY } else { GLYPH_PAUSE }),
@@ -172,6 +175,7 @@ impl DockLine {
         match self {
             DockLine::Update => MenuCmd::Run(TrayCommand::Update),
             DockLine::TaskManager => MenuCmd::Start(TASK_MANAGER_EXE.into()),
+            DockLine::Studio => MenuCmd::Run(TrayCommand::OpenStudio),
             DockLine::Settings => MenuCmd::Run(TrayCommand::OpenSettings),
             DockLine::Profile(mode) => MenuCmd::SetProfile(mode.next()),
             DockLine::Pause(_) => MenuCmd::Run(TrayCommand::TogglePause),
@@ -192,6 +196,7 @@ fn dock_lines(paused: bool, hides: bool, windows_taskbar: bool, update: bool, pr
         v.push(DockLine::Update);
     }
     v.push(DockLine::TaskManager);
+    v.push(DockLine::Studio);
     v.push(DockLine::Settings);
     v.push(DockLine::Profile(profile));
     v.push(DockLine::Pause(paused));
@@ -1157,6 +1162,10 @@ impl Host {
                 self.close_flyout();
                 self.tx.send(AppEvent::Run(TrayCommand::OpenSettings));
             }
+            PopoverAction::OpenStudio => {
+                self.close_flyout();
+                self.tx.send(AppEvent::OpenVaultStudio { rel_path: None });
+            }
             PopoverAction::OpenTarget(target) => {
                 self.close_flyout();
                 crate::controls::system::open(&target);
@@ -1612,6 +1621,7 @@ mod tests {
             dock_lines(false, true, true, false, ProfileMode::Normal),
             [
                 DockLine::TaskManager,
+                DockLine::Studio,
                 DockLine::Settings,
                 DockLine::Profile(ProfileMode::Normal),
                 DockLine::Pause(false),
@@ -1629,7 +1639,7 @@ mod tests {
         assert!(lines.contains(&DockLine::Autohide(true)));
         // Windows' taskbar is offered only while ours replaces it.
         assert!(!lines.contains(&DockLine::WindowsTaskbar));
-        assert_eq!((DockLine::Pause(true).label(), DockLine::Pause(false).label()), ("Show notch", "Pause notch"));
+        assert_eq!((DockLine::Pause(true).label(), DockLine::Pause(false).label()), ("Show island", "Pause island"));
         // Settings, Restart and Quit are always there, Restart and Quit last.
         assert_eq!(lines[lines.len() - 2..], [DockLine::Restart, DockLine::Quit]);
     }

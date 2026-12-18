@@ -1,0 +1,918 @@
+//! Native Win32 + Direct2D Welcome setup wizard (5 steps) and post-update
+//! "What's New" dialog for Aurari Dock.
+//!
+//! Persists `data\onboarding.json` so Setup, portable ZIP, and Store builds
+//! all detect first launch vs. version upgrade reliably.
+
+use std::cell::Cell;
+use std::path::PathBuf;
+
+use serde::{Deserialize, Serialize};
+use windows::Foundation::Numerics::Vector2;
+use windows::UI::Composition::Desktop::DesktopWindowTarget;
+use windows::UI::Composition::{CompositionDrawingSurface, CompositionStretch, SpriteVisual};
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
+use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::System::WinRT::Composition::ICompositorDesktopInterop;
+use windows::Win32::UI::HiDpi::GetDpiForWindow;
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VIRTUAL_KEY, VK_ESCAPE, VK_RETURN,
+};
+use windows::Win32::UI::Shell::ShellExecuteW;
+use windows::Win32::UI::WindowsAndMessaging::{
+    CS_HREDRAW, CS_VREDRAW, CreateWindowExW, DefWindowProcW, DestroyWindow, GWLP_USERDATA, GetClientRect,
+    GetSystemMetrics, GetWindowLongPtrW, HICON, IDC_ARROW, IMAGE_ICON, IsIconic, LR_DEFAULTCOLOR, LoadCursorW,
+    LoadIconW, LoadImageW, RegisterClassExW, SM_CXSMICON, SM_CYSMICON, SPI_GETWORKAREA, SW_RESTORE, SW_SHOWNORMAL,
+    SWP_NOACTIVATE, SWP_NOZORDER, SetWindowLongPtrW, SetWindowPos, SetWindowTextW, ShowWindow,
+    SystemParametersInfoW, WM_ACTIVATE, WM_CHAR, WM_CLOSE, WM_DPICHANGED, WM_KEYDOWN, WM_LBUTTONDOWN, WM_MOUSEMOVE,
+    WM_NCDESTROY, WM_SIZE, WNDCLASSEXW, WS_CAPTION, WS_EX_NOREDIRECTIONBITMAP, WS_MINIMIZEBOX, WS_SYSMENU,
+};
+use windows::core::{HSTRING, Interface, PCWSTR, Result, w};
+
+use crate::config::{self, Backdrop, Config, Rgba, Theme};
+use crate::events::{AppEvent, EventSender};
+use crate::i18n::{tr, trf};
+use crate::layout::RectF;
+use crate::log;
+use crate::render::device::RenderDevice;
+use crate::settings::edit::{save_key, toml_string};
+use crate::settings::window::{glass, raise};
+use crate::ui::painter::{Align, Painter, TextCache, TextStyle, draw_on};
+use crate::ui::textbox::TextBox;
+use crate::vault::render_canvas::{is_light_color, opaque_board_bg, opaque_card_bg};
+use crate::vault::{self, VaultConfig, default_vault_dir, vault_display_name};
+
+const CLASS: PCWSTR = w!("AurariDockOnboarding");
+const WELCOME_W: f32 = 680.0;
+const WELCOME_H: f32 = 520.0;
+const WHATS_NEW_W: f32 = 620.0;
+const WHATS_NEW_H: f32 = 470.0;
+const PAD: f32 = 28.0;
+const TOTAL_STEPS: usize = 5;
+const WM_MOUSELEAVE: u32 = 0x02A3;
+const RELEASES_URL: &str = "https://github.com/MatheusFFranco/AurariDock/releases";
+const THEME_SWATCHES: [&str; 6] = ["aurari", "midnight", "glass", "ocean", "violet", "white"];
+
+thread_local! {
+    static OPEN: Cell<isize> = const { Cell::new(0) };
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub struct OnboardingState {
+    pub onboarded: bool,
+    pub last_seen_version: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StartupModal {
+    Welcome,
+    WhatsNew,
+}
+
+fn state_path() -> PathBuf {
+    config::data_dir().join("onboarding.json")
+}
+
+fn load_state() -> Option<OnboardingState> {
+    let raw = std::fs::read_to_string(state_path()).ok()?;
+    serde_json::from_str(&raw).ok()
+}
+
+fn save_state(state: &OnboardingState) {
+    let path = state_path();
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    if let Ok(json) = serde_json::to_string_pretty(state) {
+        let _ = std::fs::write(path, json);
+    }
+}
+
+/// Pure decision function: Welcome on brand-new installs, What's New on upgrades.
+pub fn decide_startup_modal(
+    state: Option<&OnboardingState>,
+    has_existing_data: bool,
+    current_version: &str,
+) -> Option<StartupModal> {
+    match state {
+        None => Some(if has_existing_data { StartupModal::WhatsNew } else { StartupModal::Welcome }),
+        Some(s) if !s.onboarded => Some(StartupModal::Welcome),
+        Some(s) if s.last_seen_version != current_version => Some(StartupModal::WhatsNew),
+        Some(_) => None,
+    }
+}
+
+/// Checks `data\onboarding.json` and existing user files to decide what to open at launch.
+pub fn startup_prompt() -> Option<StartupModal> {
+    let data = config::data_dir();
+    let has_existing = data.join("config.toml").exists()
+        || data.join("todos.json").exists()
+        || data.join("calendars.json").exists();
+    let state = load_state();
+    let modal = decide_startup_modal(state.as_ref(), has_existing, env!("CARGO_PKG_VERSION"));
+    if state.is_none() && modal == Some(StartupModal::WhatsNew) {
+        save_state(&OnboardingState {
+            onboarded: true,
+            last_seen_version: state.map_or_else(String::new, |s| s.last_seen_version),
+        });
+    }
+    modal
+}
+
+/// Marks onboarding and the current version as seen so startup stays quiet until next upgrade.
+pub fn mark_seen() {
+    save_state(&OnboardingState {
+        onboarded: true,
+        last_seen_version: env!("CARGO_PKG_VERSION").to_string(),
+    });
+}
+
+#[derive(Clone, Debug)]
+enum Hit {
+    PickTheme(&'static str),
+    Toggle(&'static str, &'static str, bool),
+    PickVault,
+    UseDefaultVault,
+    Back,
+    Skip,
+    Next,
+    Finish,
+    OpenStudio,
+    OpenReleases,
+    CloseWhatsNew,
+}
+
+struct ModalWin {
+    hwnd: HWND,
+    dev: RenderDevice,
+    tx: EventSender,
+    _target: DesktopWindowTarget,
+    content: SpriteVisual,
+    surface: CompositionDrawingSurface,
+    text: TextCache,
+    scale: f32,
+    size: (f32, f32),
+    tracking: bool,
+    pointer: (f32, f32),
+    cfg: Config,
+    mode: StartupModal,
+    step: usize,
+    city: TextBox,
+    vault_root: PathBuf,
+    hits: Vec<(RectF, Hit)>,
+}
+
+/// Opens the 5-step guided Welcome wizard (single-instance).
+pub fn open_welcome(dev: &RenderDevice, tx: EventSender) {
+    open_mode(dev, tx, StartupModal::Welcome);
+}
+
+/// Opens the post-update "What's New" dialog (single-instance).
+pub fn open_whats_new(dev: &RenderDevice, tx: EventSender) {
+    open_mode(dev, tx, StartupModal::WhatsNew);
+}
+
+fn open_mode(dev: &RenderDevice, tx: EventSender, mode: StartupModal) {
+    let existing = OPEN.with(Cell::get);
+    if existing != 0 {
+        let h = HWND(existing as *mut _);
+        unsafe {
+            if IsIconic(h).as_bool() {
+                let _ = ShowWindow(h, SW_RESTORE);
+            }
+            raise(h);
+        }
+        if let Some(w) = state(h) {
+            w.mode = mode;
+            w.step = 0;
+            w.retitle();
+            w.resize_window_for_mode();
+            w.redraw();
+        }
+        return;
+    }
+    if let Err(e) = create(dev, tx, mode) {
+        log::debug(&format!("onboarding window failed: {e}"));
+    }
+}
+
+fn state(hwnd: HWND) -> Option<&'static mut ModalWin> {
+    let p = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } as *mut ModalWin;
+    unsafe { p.as_mut() }
+}
+
+fn modal_title(mode: StartupModal) -> String {
+    match mode {
+        StartupModal::Welcome => tr("Welcome to Aurari Dock").to_string(),
+        StartupModal::WhatsNew => trf("What's new in v{}", &[&env!("CARGO_PKG_VERSION")]),
+    }
+}
+
+fn target_dims(mode: StartupModal) -> (f32, f32) {
+    match mode {
+        StartupModal::Welcome => (WELCOME_W, WELCOME_H),
+        StartupModal::WhatsNew => (WHATS_NEW_W, WHATS_NEW_H),
+    }
+}
+
+fn centered_pos(w_px: i32, h_px: i32) -> (i32, i32) {
+    let mut wa = RECT::default();
+    let ok = unsafe { SystemParametersInfoW(SPI_GETWORKAREA, 0, Some(&mut wa as *mut _ as *mut _), Default::default()) };
+    if ok.is_ok() {
+        let x = wa.left + ((wa.right - wa.left) - w_px) / 2;
+        let y = wa.top + ((wa.bottom - wa.top) - h_px) / 2;
+        (x.max(wa.left), y.max(wa.top))
+    } else {
+        (160, 100)
+    }
+}
+
+fn create(dev: &RenderDevice, tx: EventSender, mode: StartupModal) -> Result<()> {
+    let (lw, lh) = target_dims(mode);
+    unsafe {
+        let instance = GetModuleHandleW(None)?;
+        let wc = WNDCLASSEXW {
+            cbSize: size_of::<WNDCLASSEXW>() as u32,
+            style: CS_HREDRAW | CS_VREDRAW,
+            lpfnWndProc: Some(wndproc),
+            hInstance: instance.into(),
+            hCursor: LoadCursorW(None, IDC_ARROW)?,
+            hIcon: LoadIconW(Some(instance.into()), PCWSTR(1 as _)).unwrap_or_default(),
+            hIconSm: LoadImageW(
+                Some(instance.into()),
+                PCWSTR(1 as _),
+                IMAGE_ICON,
+                GetSystemMetrics(SM_CXSMICON),
+                GetSystemMetrics(SM_CYSMICON),
+                LR_DEFAULTCOLOR,
+            )
+            .map(|h| HICON(h.0))
+            .unwrap_or_default(),
+            lpszClassName: CLASS,
+            ..Default::default()
+        };
+        RegisterClassExW(&wc);
+        let style = WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
+        let hwnd = CreateWindowExW(
+            WS_EX_NOREDIRECTIONBITMAP,
+            CLASS,
+            &HSTRING::from(modal_title(mode)),
+            style,
+            100,
+            100,
+            lw as i32,
+            lh as i32,
+            None,
+            None,
+            Some(instance.into()),
+            None,
+        )?;
+        let scale = (GetDpiForWindow(hwnd) as f32 / 96.0).max(1.0);
+        let (pw, ph) = ((lw * scale) as i32, (lh * scale) as i32);
+        let (cx, cy) = centered_pos(pw, ph);
+        let _ = SetWindowPos(hwnd, None, cx, cy, pw, ph, SWP_NOZORDER | SWP_NOACTIVATE);
+        glass(hwnd);
+        let win = ModalWin::new(hwnd, dev.clone(), tx, scale, mode)?;
+        SetWindowLongPtrW(hwnd, GWLP_USERDATA, Box::into_raw(Box::new(win)) as isize);
+        OPEN.with(|o| o.set(hwnd.0 as isize));
+        let _ = ShowWindow(hwnd, SW_SHOWNORMAL);
+        raise(hwnd);
+        if let Some(w) = state(hwnd) {
+            w.layout();
+        }
+    }
+    Ok(())
+}
+
+extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    if msg == WM_NCDESTROY {
+        let p = unsafe { SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0) } as *mut ModalWin;
+        if !p.is_null() {
+            let win = unsafe { Box::from_raw(p) };
+            let dev = win.dev.clone();
+            drop(win);
+            dev.trim_memory(true);
+        }
+        OPEN.with(|o| o.set(0));
+        return unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) };
+    }
+    match state(hwnd) {
+        Some(w) => w.handle(msg, wparam, lparam).unwrap_or_else(|| unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }),
+        None => unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) },
+    }
+}
+
+fn read_config() -> Config {
+    crate::app::load_startup_config().0
+}
+
+impl ModalWin {
+    fn new(hwnd: HWND, dev: RenderDevice, tx: EventSender, scale: f32, mode: StartupModal) -> Result<Self> {
+        let c = &dev.compositor;
+        let interop: ICompositorDesktopInterop = c.cast()?;
+        let target = unsafe { interop.CreateDesktopWindowTarget(hwnd, false)? };
+        let root_v = c.CreateContainerVisual()?;
+        root_v.SetRelativeSizeAdjustment(Vector2 { x: 1.0, y: 1.0 })?;
+        target.SetRoot(&root_v)?;
+        let content = c.CreateSpriteVisual()?;
+        root_v.Children()?.InsertAtTop(&content)?;
+        let surface = dev.create_surface(1.0, 1.0)?;
+
+        let cfg = read_config();
+        let mut city = TextBox::default();
+        city.set(&cfg.widgets.place);
+        let vault_root = VaultConfig::load().active_root();
+        let (lw, lh) = target_dims(mode);
+
+        Ok(Self {
+            hwnd,
+            dev,
+            tx,
+            _target: target,
+            content,
+            surface,
+            text: TextCache::default(),
+            scale,
+            size: (lw, lh),
+            tracking: false,
+            pointer: (0.0, 0.0),
+            cfg,
+            mode,
+            step: 0,
+            city,
+            vault_root,
+            hits: Vec::new(),
+        })
+    }
+
+    fn retitle(&self) {
+        unsafe {
+            let _ = SetWindowTextW(self.hwnd, &HSTRING::from(modal_title(self.mode)));
+        }
+    }
+
+    fn resize_window_for_mode(&mut self) {
+        let (lw, lh) = target_dims(self.mode);
+        let (pw, ph) = ((lw * self.scale) as i32, (lh * self.scale) as i32);
+        let (cx, cy) = centered_pos(pw, ph);
+        unsafe {
+            let _ = SetWindowPos(self.hwnd, None, cx, cy, pw, ph, SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+        self.layout();
+    }
+
+    fn save_toggle(&mut self, table: &str, key: &str, on: bool) {
+        if let Ok(cfg) = save_key(table, key, &on.to_string()) {
+            self.cfg = cfg;
+        }
+    }
+
+    fn save_city_if_set(&mut self) {
+        let trimmed = self.city.text().trim().to_string();
+        if !trimmed.is_empty() {
+            if let Ok(cfg) = save_key("widgets", "place", &toml_string(&trimmed)) {
+                self.cfg = cfg;
+            }
+            crate::widgets::weather::fetch(trimmed, self.tx.clone());
+        }
+    }
+
+    fn close_marking_seen(&self) {
+        mark_seen();
+        unsafe {
+            let _ = DestroyWindow(self.hwnd);
+        }
+    }
+
+    fn dip(&self, lparam: LPARAM) -> (f32, f32) {
+        let x = (lparam.0 & 0xFFFF) as i16 as f32;
+        let y = ((lparam.0 >> 16) & 0xFFFF) as i16 as f32;
+        (x / self.scale, y / self.scale)
+    }
+
+    fn handle(&mut self, msg: u32, wparam: WPARAM, lparam: LPARAM) -> Option<LRESULT> {
+        match msg {
+            WM_SIZE => self.layout(),
+            WM_DPICHANGED => {
+                self.scale = ((wparam.0 & 0xFFFF) as f32 / 96.0).max(1.0);
+                let r = unsafe { &*(lparam.0 as *const RECT) };
+                unsafe {
+                    let _ = SetWindowPos(self.hwnd, None, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOZORDER | SWP_NOACTIVATE);
+                }
+                self.layout();
+            }
+            WM_ACTIVATE => {
+                self.cfg = read_config();
+                self.redraw();
+                return None;
+            }
+            WM_LBUTTONDOWN => {
+                let at = self.dip(lparam);
+                self.pointer = at;
+                if let Some((_, hit)) = self.hits.iter().rev().find(|(r, _)| r.contains(at.0, at.1)).cloned() {
+                    self.activate(hit);
+                    self.redraw();
+                    return Some(LRESULT(0));
+                }
+                if self.mode == StartupModal::Welcome && self.step == 2 && self.city.press(at.0, at.1) {
+                    self.city.keys.focus(self.hwnd);
+                    self.redraw();
+                }
+            }
+            WM_MOUSEMOVE => {
+                self.pointer = self.dip(lparam);
+                if !self.tracking {
+                    let mut t = TRACKMOUSEEVENT { cbSize: size_of::<TRACKMOUSEEVENT>() as u32, dwFlags: TME_LEAVE, hwndTrack: self.hwnd, dwHoverTime: 0 };
+                    self.tracking = unsafe { TrackMouseEvent(&mut t).is_ok() };
+                }
+                self.redraw();
+            }
+            WM_MOUSELEAVE => {
+                self.tracking = false;
+                self.pointer = (-1.0, -1.0);
+                self.redraw();
+            }
+            WM_KEYDOWN => {
+                let key = VIRTUAL_KEY(wparam.0 as u16);
+                if key == VK_ESCAPE {
+                    self.close_marking_seen();
+                    return Some(LRESULT(0));
+                }
+                if key == VK_RETURN {
+                    if self.mode == StartupModal::WhatsNew {
+                        self.close_marking_seen();
+                    } else if self.step + 1 < TOTAL_STEPS {
+                        if self.step == 2 {
+                            self.save_city_if_set();
+                        }
+                        self.step += 1;
+                        self.update_city_focus();
+                        self.redraw();
+                    } else {
+                        self.close_marking_seen();
+                    }
+                    return Some(LRESULT(0));
+                }
+                if self.mode == StartupModal::Welcome && self.step == 2 && self.city.on_key(key) {
+                    self.redraw();
+                    return Some(LRESULT(0));
+                }
+                return None;
+            }
+            WM_CHAR => {
+                if self.mode == StartupModal::Welcome
+                    && self.step == 2
+                    && let Some(c) = char::from_u32(wparam.0 as u32)
+                    && !matches!(c, '\r' | '\n' | '\u{1B}')
+                {
+                    self.city.on_char(c, self.hwnd);
+                    self.redraw();
+                    return Some(LRESULT(0));
+                }
+            }
+            WM_CLOSE => {
+                self.close_marking_seen();
+            }
+            _ => return None,
+        }
+        Some(LRESULT(0))
+    }
+
+    fn update_city_focus(&mut self) {
+        if self.mode == StartupModal::Welcome && self.step == 2 {
+            self.city.keys.focus(self.hwnd);
+        } else {
+            self.city.keys.release();
+        }
+    }
+
+    fn activate(&mut self, hit: Hit) {
+        match hit {
+            Hit::PickTheme(name) => {
+                if let Ok(cfg) = save_key("", "theme", &toml_string(name)) {
+                    self.cfg = cfg;
+                }
+            }
+            Hit::Toggle(table, key, on) => self.save_toggle(table, key, on),
+            Hit::PickVault => {
+                if let Some(dir) = vault::pick_vault_folder(self.hwnd) {
+                    let mut vc = VaultConfig::load();
+                    vc.set_root(dir.clone());
+                    self.vault_root = dir;
+                    self.tx.send(AppEvent::VaultChanged);
+                }
+            }
+            Hit::UseDefaultVault => {
+                let mut vc = VaultConfig::load();
+                vc.custom_root = None;
+                vc.save();
+                self.vault_root = default_vault_dir();
+                self.tx.send(AppEvent::VaultChanged);
+            }
+            Hit::Back => {
+                self.step = self.step.saturating_sub(1);
+                self.update_city_focus();
+            }
+            Hit::Skip => {
+                if self.step + 1 < TOTAL_STEPS {
+                    self.step += 1;
+                    self.update_city_focus();
+                } else {
+                    self.close_marking_seen();
+                }
+            }
+            Hit::Next => {
+                if self.step == 2 {
+                    self.save_city_if_set();
+                }
+                if self.step + 1 < TOTAL_STEPS {
+                    self.step += 1;
+                    self.update_city_focus();
+                }
+            }
+            Hit::Finish | Hit::CloseWhatsNew => {
+                self.close_marking_seen();
+            }
+            Hit::OpenStudio => {
+                mark_seen();
+                self.tx.send(AppEvent::OpenVaultStudio { rel_path: None });
+                unsafe {
+                    let _ = DestroyWindow(self.hwnd);
+                }
+            }
+            Hit::OpenReleases => unsafe {
+                ShellExecuteW(None, w!("open"), &HSTRING::from(RELEASES_URL), None, None, SW_SHOWNORMAL);
+            },
+        }
+    }
+
+    fn layout(&mut self) {
+        let mut r = RECT::default();
+        unsafe {
+            let _ = GetClientRect(self.hwnd, &mut r);
+        }
+        let pw = (r.right - r.left).max(1) as f32;
+        let ph = (r.bottom - r.top).max(1) as f32;
+        if let Ok(surf) = self.dev.create_surface(pw, ph) {
+            self.surface = surf;
+            if let Ok(brush) = self.dev.compositor.CreateSurfaceBrushWithSurface(&self.surface) {
+                let _ = brush.SetStretch(CompositionStretch::None);
+                let _ = brush.SetHorizontalAlignmentRatio(0.0);
+                let _ = brush.SetVerticalAlignmentRatio(0.0);
+                let _ = self.content.SetBrush(&brush);
+                let _ = self.content.SetSize(Vector2 { x: pw, y: ph });
+            }
+            self.size = (pw / self.scale, ph / self.scale);
+        }
+        self.redraw();
+    }
+
+    fn redraw(&mut self) {
+        let active = self.cfg.active_theme().clone();
+        let theme = Theme {
+            backdrop: Backdrop::Solid,
+            tint: Rgba(active.tint.0, active.tint.1, active.tint.2, 0xFF),
+            ..active
+        };
+        let surface = self.surface.clone();
+        let dwrite = self.dev.dwrite.clone();
+        let mut hits = Vec::new();
+        let text_cache = std::mem::take(&mut self.text);
+        let res = draw_on(&surface, &dwrite, &text_cache, &theme, self.scale, |p| {
+            self.draw(p, &theme, &mut hits);
+        });
+        self.text = text_cache;
+        self.hits = hits;
+        if let Err(e) = res {
+            log::debug(&format!("onboarding draw failed: {e}"));
+        }
+    }
+
+    fn draw(&mut self, p: &mut Painter, theme: &Theme, hits: &mut Vec<(RectF, Hit)>) {
+        let (w, h) = self.size;
+        let bg = opaque_board_bg(theme);
+        p.round_rect(RectF { x: 0.0, y: 0.0, w, h }, 0.0, bg);
+        match self.mode {
+            StartupModal::Welcome => self.draw_welcome(p, w, h, theme, hits),
+            StartupModal::WhatsNew => self.draw_whats_new(p, w, h, theme, hits),
+        }
+    }
+
+    fn draw_welcome(&mut self, p: &mut Painter, w: f32, h: f32, theme: &Theme, hits: &mut Vec<(RectF, Hit)>) {
+        let cw = w - 2.0 * PAD;
+        let light = is_light_color(theme.tint);
+        crate::ui::brand::draw_aurari_full(p, RectF { x: PAD, y: 20.0, w: 126.0, h: 32.0 }, !light);
+
+        // Step dots at top right
+        let dot_x0 = w - PAD - (TOTAL_STEPS as f32 * 16.0 - 8.0);
+        for i in 0..TOTAL_STEPS {
+            let cx = dot_x0 + i as f32 * 16.0;
+            let active = i == self.step;
+            let col = if active {
+                theme.accent
+            } else if i < self.step {
+                Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x77)
+            } else {
+                Rgba(theme.text.0, theme.text.1, theme.text.2, 0x2A)
+            };
+            p.circle(cx, 36.0, if active { 4.5 } else { 3.2 }, col);
+        }
+
+        let card_bg = opaque_card_bg(theme);
+        let stroke = Rgba(theme.text.0, theme.text.1, theme.text.2, 0x22);
+
+        match self.step {
+            0 => {
+                p.text(
+                    tr("Welcome to Aurari Dock"),
+                    RectF { x: PAD, y: 68.0, w: cw, h: 32.0 },
+                    &TextStyle { size: 22.0, weight: 700, color: theme.text, ..TextStyle::default() },
+                );
+                p.text(
+                    tr("Your Island, Dock, and Aurari Studio in one lightweight native app."),
+                    RectF { x: PAD, y: 102.0, w: cw, h: 22.0 },
+                    &TextStyle { size: 13.0, color: theme.subtext, ..TextStyle::default() },
+                );
+
+                p.text(
+                    tr("Choose your theme"),
+                    RectF { x: PAD, y: 142.0, w: cw, h: 20.0 },
+                    &TextStyle { size: 12.5, weight: 600, color: theme.text, ..TextStyle::default() },
+                );
+                let gap = 10.0;
+                let sw = (cw - gap * 5.0) / 6.0;
+                for (i, name) in THEME_SWATCHES.into_iter().enumerate() {
+                    let t = self.cfg.themes.get(name).cloned().unwrap_or_default();
+                    let r = RectF { x: PAD + i as f32 * (sw + gap), y: 168.0, w: sw, h: 72.0 };
+                    let sel = self.cfg.theme == name;
+                    p.round_rect(r, 12.0, Rgba(t.tint.0, t.tint.1, t.tint.2, 0xFF));
+                    p.round_rect_stroke(r, 12.0, if sel { 2.2 } else { 1.0 }, if sel { theme.accent } else { stroke });
+                    p.circle(r.x + r.w / 2.0, r.y + 26.0, 9.0, Rgba(t.accent.0, t.accent.1, t.accent.2, 0xFF));
+                    let lbl = match name {
+                        "aurari" => "Aurari",
+                        "midnight" => tr("Midnight"),
+                        "glass" => tr("Glass"),
+                        "ocean" => tr("Ocean"),
+                        "violet" => tr("Violet"),
+                        "white" => tr("White"),
+                        _ => name,
+                    };
+                    p.text(
+                        lbl,
+                        RectF { x: r.x + 4.0, y: r.y + 44.0, w: r.w - 8.0, h: 18.0 },
+                        &TextStyle { size: 11.2, weight: if sel { 700 } else { 500 }, color: t.text, align: Align::Center, ..TextStyle::default() },
+                    );
+                    hits.push((r, Hit::PickTheme(name)));
+                }
+
+                let tr_card = RectF { x: PAD, y: 264.0, w: cw, h: 76.0 };
+                self.draw_toggle_card(
+                    p,
+                    tr_card,
+                    tr("Replace Windows taskbar with the Dock"),
+                    tr("You can restore the Windows taskbar anytime by right-clicking the Dock or tray icon."),
+                    self.cfg.taskbar.enabled,
+                    theme,
+                    Hit::Toggle("taskbar", "enabled", !self.cfg.taskbar.enabled),
+                    hits,
+                );
+            }
+            1 => {
+                p.text(
+                    tr("Meet your new workspace"),
+                    RectF { x: PAD, y: 68.0, w: cw, h: 32.0 },
+                    &TextStyle { size: 22.0, weight: 700, color: theme.text, ..TextStyle::default() },
+                );
+                p.text(
+                    tr("Three integrated tools designed to stay fast and out of your way."),
+                    RectF { x: PAD, y: 102.0, w: cw, h: 22.0 },
+                    &TextStyle { size: 13.0, color: theme.subtext, ..TextStyle::default() },
+                );
+                let items = [
+                    ('\u{E700}', tr("Island (top of screen)"), tr("Hover the top edge to access music, weather, calendar, notifications, files, and quick notes.")),
+                    ('\u{E75C}', tr("The Dock (bottom)"), tr("Pin your favorite apps and add live widgets. Drag widgets directly on the Dock to reorder them.")),
+                    ('\u{E8A9}', tr("Aurari Studio (Ctrl+Alt+N)"), tr("Write Markdown notes, build visual Canvas boards, and explore your Graph — Obsidian-compatible.")),
+                ];
+                let mut y = 144.0;
+                for (glyph, title, desc) in items {
+                    let r = RectF { x: PAD, y, w: cw, h: 76.0 };
+                    p.round_rect(r, 12.0, card_bg);
+                    p.round_rect_stroke(r, 12.0, 1.0, stroke);
+                    p.round_rect(RectF { x: r.x + 16.0, y: r.y + 18.0, w: 40.0, h: 40.0 }, 10.0, Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x28));
+                    p.icon(glyph, RectF { x: r.x + 16.0, y: r.y + 18.0, w: 40.0, h: 40.0 }, 18.0, theme.accent);
+                    p.text(title, RectF { x: r.x + 70.0, y: r.y + 14.0, w: r.w - 86.0, h: 22.0 }, &TextStyle { size: 14.0, weight: 700, color: theme.text, ..TextStyle::default() });
+                    p.text(desc, RectF { x: r.x + 70.0, y: r.y + 38.0, w: r.w - 86.0, h: 30.0 }, &TextStyle { size: 12.0, color: theme.subtext, ellipsis: false, ..TextStyle::default() });
+                    y += 88.0;
+                }
+            }
+            2 => {
+                p.text(
+                    tr("Live weather (optional)"),
+                    RectF { x: PAD, y: 68.0, w: cw, h: 32.0 },
+                    &TextStyle { size: 22.0, weight: 700, color: theme.text, ..TextStyle::default() },
+                );
+                p.text(
+                    tr("Type your city to show the forecast in the Island and Dock, or skip for now."),
+                    RectF { x: PAD, y: 102.0, w: cw, h: 22.0 },
+                    &TextStyle { size: 13.0, color: theme.subtext, ..TextStyle::default() },
+                );
+                let box_r = RectF { x: PAD, y: 162.0, w: cw, h: 48.0 };
+                p.round_rect(box_r, 12.0, card_bg);
+                p.round_rect_stroke(box_r, 12.0, 1.4, theme.accent);
+                self.city.draw(p, box_r.inset(12.0), tr("e.g. São Paulo, Lisbon, London"), 14.0);
+                p.text(
+                    tr("You can change your city anytime in the Island's Widgets tab."),
+                    RectF { x: PAD, y: 224.0, w: cw, h: 20.0 },
+                    &TextStyle { size: 12.0, color: theme.subtext, ..TextStyle::default() },
+                );
+            }
+            3 => {
+                p.text(
+                    tr("Your notes folder (optional)"),
+                    RectF { x: PAD, y: 68.0, w: cw, h: 32.0 },
+                    &TextStyle { size: 22.0, weight: 700, color: theme.text, ..TextStyle::default() },
+                );
+                p.text(
+                    tr("Notes are saved as standard Markdown files on your PC. Connect an Obsidian folder anytime."),
+                    RectF { x: PAD, y: 102.0, w: cw, h: 22.0 },
+                    &TextStyle { size: 13.0, color: theme.subtext, ..TextStyle::default() },
+                );
+                let card = RectF { x: PAD, y: 158.0, w: cw, h: 86.0 };
+                p.round_rect(card, 12.0, card_bg);
+                p.round_rect_stroke(card, 12.0, 1.0, stroke);
+                p.icon('\u{E8B7}', RectF { x: card.x + 18.0, y: card.y + 20.0, w: 32.0, h: 32.0 }, 22.0, theme.accent);
+                p.text(
+                    &vault_display_name(&self.vault_root),
+                    RectF { x: card.x + 58.0, y: card.y + 18.0, w: card.w - 76.0, h: 22.0 },
+                    &TextStyle { size: 14.5, weight: 700, color: theme.text, ..TextStyle::default() },
+                );
+                p.text(
+                    &self.vault_root.to_string_lossy(),
+                    RectF { x: card.x + 58.0, y: card.y + 44.0, w: card.w - 76.0, h: 20.0 },
+                    &TextStyle { size: 11.5, mono: true, color: theme.subtext, ..TextStyle::default() },
+                );
+                let b1 = RectF { x: PAD, y: 262.0, w: 224.0, h: 38.0 };
+                let b2 = RectF { x: PAD + 236.0, y: 262.0, w: 184.0, h: 38.0 };
+                self.draw_btn(p, b1, tr("Choose Obsidian folder"), true, theme, Hit::PickVault, hits);
+                self.draw_btn(p, b2, tr("Use default folder"), false, theme, Hit::UseDefaultVault, hits);
+            }
+            _ => {
+                p.text(
+                    tr("You're all set!"),
+                    RectF { x: PAD, y: 68.0, w: cw, h: 32.0 },
+                    &TextStyle { size: 22.0, weight: 700, color: theme.text, ..TextStyle::default() },
+                );
+                p.text(
+                    tr("Choose how Aurari Dock starts and stays up to date."),
+                    RectF { x: PAD, y: 102.0, w: cw, h: 22.0 },
+                    &TextStyle { size: 13.0, color: theme.subtext, ..TextStyle::default() },
+                );
+                self.draw_toggle_card(
+                    p,
+                    RectF { x: PAD, y: 152.0, w: cw, h: 72.0 },
+                    tr("Start with Windows"),
+                    tr("Open Aurari Dock when you sign in"),
+                    self.cfg.general.start_with_windows,
+                    theme,
+                    Hit::Toggle("general", "start_with_windows", !self.cfg.general.start_with_windows),
+                    hits,
+                );
+                self.draw_toggle_card(
+                    p,
+                    RectF { x: PAD, y: 236.0, w: cw, h: 72.0 },
+                    tr("Check for updates automatically"),
+                    tr("Stay up to date with new features and fixes from GitHub"),
+                    self.cfg.general.updates,
+                    theme,
+                    Hit::Toggle("general", "updates", !self.cfg.general.updates),
+                    hits,
+                );
+                p.text(
+                    tr("Tip: Press Ctrl+Alt+N anytime to open Aurari Studio, or Alt+Space for quick search."),
+                    RectF { x: PAD, y: 332.0, w: cw, h: 22.0 },
+                    &TextStyle { size: 12.0, color: theme.subtext, ..TextStyle::default() },
+                );
+            }
+        }
+
+        // Bottom navigation bar
+        let fy = h - 56.0;
+        p.round_rect(RectF { x: 0.0, y: fy - 14.0, w, h: 1.0 }, 0.0, stroke);
+        if self.step > 0 {
+            self.draw_btn(p, RectF { x: PAD, y: fy, w: 96.0, h: 36.0 }, tr("Back"), false, theme, Hit::Back, hits);
+        }
+        if self.step + 1 < TOTAL_STEPS {
+            if self.step == 2 || self.step == 3 {
+                self.draw_btn(p, RectF { x: w - PAD - 232.0, y: fy, w: 100.0, h: 36.0 }, tr("Skip"), false, theme, Hit::Skip, hits);
+            }
+            self.draw_btn(p, RectF { x: w - PAD - 120.0, y: fy, w: 120.0, h: 36.0 }, tr("Next"), true, theme, Hit::Next, hits);
+        } else {
+            self.draw_btn(p, RectF { x: w - PAD - 294.0, y: fy, w: 158.0, h: 36.0 }, tr("Open Aurari Studio"), false, theme, Hit::OpenStudio, hits);
+            self.draw_btn(p, RectF { x: w - PAD - 124.0, y: fy, w: 124.0, h: 36.0 }, tr("Get started"), true, theme, Hit::Finish, hits);
+        }
+    }
+
+    fn draw_whats_new(&self, p: &mut Painter, w: f32, h: f32, theme: &Theme, hits: &mut Vec<(RectF, Hit)>) {
+        let cw = w - 2.0 * PAD;
+        let light = is_light_color(theme.tint);
+        crate::ui::brand::draw_aurari_full(p, RectF { x: PAD, y: 18.0, w: 118.0, h: 30.0 }, !light);
+        p.text(
+            &trf("What's new in v{}", &[&env!("CARGO_PKG_VERSION")]),
+            RectF { x: PAD, y: 58.0, w: cw, h: 32.0 },
+            &TextStyle { size: 22.0, weight: 700, color: theme.text, ..TextStyle::default() },
+        );
+
+        let card_bg = opaque_card_bg(theme);
+        let stroke = Rgba(theme.text.0, theme.text.1, theme.text.2, 0x22);
+        let items = [
+            ('\u{E8A9}', tr("Aurari Studio: Notes, Canvas & Graph"), tr("Full Markdown editor, visual Canvas boards, and graph view compatible with Obsidian. Press Ctrl+Alt+N.")),
+            ('\u{E91B}', tr("Inline images & drop to notes folder"), tr("Drop images, PDFs, or notes onto the Island to save them straight to your notes folder with inline previews.")),
+            ('\u{E70F}', tr("Canvas right-click menu & Ctrl+Z"), tr("Format cards, connect arrows, change colors, undo/redo, and collapse the sidebar in one click.")),
+            ('\u{E790}', tr("Guided welcome & simpler text"), tr("New first-time setup guide, clearer everyday language in Settings, and the Aurari theme as default.")),
+        ];
+        let mut y = 104.0;
+        for (glyph, title, desc) in items {
+            let r = RectF { x: PAD, y, w: cw, h: 66.0 };
+            p.round_rect(r, 11.0, card_bg);
+            p.round_rect_stroke(r, 11.0, 1.0, stroke);
+            p.icon(glyph, RectF { x: r.x + 14.0, y: r.y + 16.0, w: 32.0, h: 32.0 }, 18.0, theme.accent);
+            p.text(title, RectF { x: r.x + 56.0, y: r.y + 10.0, w: r.w - 70.0, h: 20.0 }, &TextStyle { size: 13.5, weight: 700, color: theme.text, ..TextStyle::default() });
+            p.text(desc, RectF { x: r.x + 56.0, y: r.y + 32.0, w: r.w - 70.0, h: 28.0 }, &TextStyle { size: 11.6, color: theme.subtext, ellipsis: false, ..TextStyle::default() });
+            y += 74.0;
+        }
+
+        let fy = h - 54.0;
+        p.round_rect(RectF { x: 0.0, y: fy - 14.0, w, h: 1.0 }, 0.0, stroke);
+        self.draw_btn(p, RectF { x: PAD, y: fy, w: 176.0, h: 34.0 }, tr("Release notes on GitHub"), false, theme, Hit::OpenReleases, hits);
+        self.draw_btn(p, RectF { x: w - PAD - 270.0, y: fy, w: 150.0, h: 34.0 }, tr("Open Aurari Studio"), false, theme, Hit::OpenStudio, hits);
+        self.draw_btn(p, RectF { x: w - PAD - 110.0, y: fy, w: 110.0, h: 34.0 }, tr("Continue"), true, theme, Hit::CloseWhatsNew, hits);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn draw_toggle_card(
+        &self,
+        p: &mut Painter,
+        r: RectF,
+        title: &str,
+        desc: &str,
+        on: bool,
+        theme: &Theme,
+        hit: Hit,
+        hits: &mut Vec<(RectF, Hit)>,
+    ) {
+        let hov = r.contains(self.pointer.0, self.pointer.1);
+        p.round_rect(r, 12.0, opaque_card_bg(theme));
+        p.round_rect_stroke(r, 12.0, 1.0, if hov { theme.accent } else { Rgba(theme.text.0, theme.text.1, theme.text.2, 0x22) });
+        p.text(title, RectF { x: r.x + 18.0, y: r.y + 14.0, w: r.w - 92.0, h: 20.0 }, &TextStyle { size: 13.5, weight: 600, color: theme.text, ..TextStyle::default() });
+        p.text(desc, RectF { x: r.x + 18.0, y: r.y + 38.0, w: r.w - 92.0, h: 22.0 }, &TextStyle { size: 11.8, color: theme.subtext, ..TextStyle::default() });
+        let sw = RectF { x: r.x + r.w - 60.0, y: r.y + (r.h - 22.0) / 2.0, w: 42.0, h: 22.0 };
+        p.round_rect(sw, 11.0, if on { theme.accent } else { Rgba(theme.text.0, theme.text.1, theme.text.2, 0x2E) });
+        let knob_x = if on { sw.x + sw.w - 11.0 } else { sw.x + 11.0 };
+        let knob_col = if on && is_light_color(theme.accent) { Rgba(0x12, 0x14, 0x1C, 0xFF) } else { Rgba(0xFF, 0xFF, 0xFF, 0xFF) };
+        p.circle(knob_x, sw.y + 11.0, 7.5, knob_col);
+        hits.push((r, hit));
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn draw_btn(&self, p: &mut Painter, r: RectF, label: &str, primary: bool, theme: &Theme, hit: Hit, hits: &mut Vec<(RectF, Hit)>) {
+        let hov = r.contains(self.pointer.0, self.pointer.1);
+        let bg = if primary {
+            if hov {
+                Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0xFF)
+            } else {
+                Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0xDC)
+            }
+        } else if hov {
+            Rgba(theme.text.0, theme.text.1, theme.text.2, 0x20)
+        } else {
+            Rgba(theme.text.0, theme.text.1, theme.text.2, 0x12)
+        };
+        let fg = if primary && is_light_color(theme.accent) {
+            Rgba(0x12, 0x14, 0x1C, 0xFF)
+        } else if primary {
+            Rgba(0xFF, 0xFF, 0xFF, 0xFF)
+        } else {
+            theme.text
+        };
+        p.round_rect(r, r.h / 2.0, bg);
+        p.text(label, r, &TextStyle { size: 12.2, weight: 600, color: fg, align: Align::Center, ..TextStyle::default() });
+        hits.push((r, hit));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn decides_welcome_vs_whats_new_cleanly() {
+        assert_eq!(decide_startup_modal(None, false, "1.1.0"), Some(StartupModal::Welcome));
+        assert_eq!(decide_startup_modal(None, true, "1.1.0"), Some(StartupModal::WhatsNew));
+        let not_done = OnboardingState { onboarded: false, last_seen_version: "".into() };
+        assert_eq!(decide_startup_modal(Some(&not_done), true, "1.1.0"), Some(StartupModal::Welcome));
+        let old = OnboardingState { onboarded: true, last_seen_version: "1.0.1".into() };
+        assert_eq!(decide_startup_modal(Some(&old), true, "1.1.0"), Some(StartupModal::WhatsNew));
+        let current = OnboardingState { onboarded: true, last_seen_version: "1.1.0".into() };
+        assert_eq!(decide_startup_modal(Some(&current), true, "1.1.0"), None);
+    }
+}

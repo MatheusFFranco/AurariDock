@@ -1,6 +1,5 @@
 +{} more	+{} 项
 1 event	1 个日程
-25/5/15 focus timer with popover controls and island alerts	25/5/15 focus timer with popover controls and island alerts
 7 days	7 天
 A note before events	日程前提醒
 A thin strip at the end of the dock	程序坞末端的细条
@@ -54,10 +53,15 @@ Aurari Dock needs Windows 11.	Aurari Dock 需要 Windows 11。
 Aurari Dock's controls on the island, or Windows' quick settings	灵动岛上的 Aurari Dock 控件，或 Windows 快速设置
 Aurari Dock's own dock	Aurari Dock 自己的程序坞
 Aurari Studio	Aurari Studio
+Aurari Studio (Ctrl+Alt+N)	Aurari Studio (Ctrl+Alt+N)
+Aurari Studio: Notes, Canvas & Graph	Aurari Studio：笔记、画布与图谱
 Auto	自动
 Auto-hide	自动隐藏
 Auto-switch profiles	Auto-switch profiles
 Automatic	自动
+Automatically looks up lyrics using the song title and artist	根据歌名和歌手自动查找歌词
+Automatically pauses the dock and island during fullscreen games	全屏游戏时自动暂停 Dock 和灵动岛
+Back	上一步
 Background	背景
 Backlinks ({})	Backlinks ({})
 Battery	电池
@@ -90,6 +94,7 @@ Camera	摄像头
 Can't be read	无法读取
 Cancel	取消
 Canvas	Canvas
+Canvas right-click menu & Ctrl+Z	画布右键菜单与 Ctrl+Z
 Caps Lock	大写锁定
 Capture a region or full screen from the dock	Capture a region or full screen from the dock
 Card color	卡片颜色
@@ -97,10 +102,14 @@ Cast	投放
 Change	更改
 Charging	充电中
 Check for updates	检查更新
+Check for updates automatically	自动检查更新
 Checking Gmail inbox…	Checking Gmail inbox…
 Checking the link…	正在检查链接…
+Choose Obsidian folder	选择 Obsidian 文件夹
 Choose Vault folder	Choose Vault folder
 Choose files	选择文件
+Choose how Aurari Dock starts and stays up to date.	选择 Aurari Dock 的启动和更新方式。
+Choose your theme	选择主题
 Circular battery ring indicator	Circular battery ring indicator
 Clear	清除
 Clear all	全部清除
@@ -141,18 +150,20 @@ Connected	已连接
 Connected (read & write) · {} events synced	Connected (read & write) · {} events synced
 Connected (read-only) · {} events · Reconnect to enable writing	Connected (read-only) · {} events · Reconnect to enable writing
 Connected, secured	已连接，安全
+Continue	继续
 Convert	转换
 Convert files	转换文件
 Converted	已转换
 Copied, and kept in the Tools tab	已复制，并保存在“工具”标签页中
 Copy	复制
-Copy "you@gmail.com xxxx xxxx xxxx xxxx" and press Paste email & password.	Copy "you@gmail.com xxxx xxxx xxxx xxxx" and press Paste email & password.
 Copy screenshots	复制屏幕截图
 Copy text, links, pictures or files and they show up here	复制文本、链接、图片或文件后，它们会显示在这里
 Copy the ICS link, then press Paste link.	复制 ICS 链接，然后按“粘贴链接”。
 Copy the link, then press Paste link.	复制链接，然后按“粘贴链接”。
+Copy your email and Google App Password, then click Paste email & password.	复制邮箱和 Google 应用专用密码，然后点击粘贴。
 Copy “Secret address in iCal format”, then press Paste link.	复制“iCal 格式的私密地址”，然后按“粘贴链接”。
 Couldn't be opened	无法打开
+Couldn't check for updates	无法检查更新
 Couldn't delete event — reconnect Google Calendar	Couldn't delete event — reconnect Google Calendar
 Couldn't save event — reconnect Google Calendar	Couldn't save event — reconnect Google Calendar
 Countdown finished	Countdown finished
@@ -164,8 +175,8 @@ Ctrl+Shift+S	Ctrl+Shift+S
 Ctrl+Space	Ctrl+Space
 Currency	Currency
 Current day name and month summary	Current day name and month summary
-Current sky icon and live temperature (Open-Meteo)	Current sky icon and live temperature (Open-Meteo)
-Current time paired with live Open-Meteo temperature	Current time paired with live Open-Meteo temperature
+Current sky icon and live temperature	天气图标和实时温度
+Current time paired with live temperature	当前时间和实时温度
 DISK	磁盘
 Data & about	数据和关于
 Data folder	数据文件夹
@@ -181,19 +192,18 @@ Delete	删除
 Delete it?	删除？
 Delete settings and history too	同时删除设置和历史记录
 Desktop PCs only	仅台式电脑
-Digital UTC clock with world time zones popover	Digital UTC clock with world time zones popover
+Digital UTC clock with world time zones panel	带世界时区面板的数字 UTC 时钟
 Digital clock	数字时钟
 Disconnect	断开连接
 Disconnected	已断开
 Disconnected from Google Calendar.	Disconnected from Google Calendar.
 Display	屏幕
-Display brightness level with interactive slider popover	Display brightness level with interactive slider popover
+Display brightness level with interactive slider panel	带调节面板的屏幕亮度
 Divider	分隔线
 Do Not Disturb	勿扰模式
 Dock widgets	Dock 小组件
 Down and up beside the icon, every second	在图标旁显示下载和上传速度，每秒更新
 Download	下载
-Download the Desktop OAuth .json from Google Cloud and click Import JSON & connect.	Download the Desktop OAuth .json from Google Cloud and click Import JSON & connect.
 Drag all	全部拖动
 Drag out again anywhere	Drag out again anywhere
 Drag over an area, or click a window  ·  Enter takes everything  ·  Esc	拖动选择区域，或单击窗口  ·  Enter 截取全部  ·  Esc
@@ -202,6 +212,7 @@ Drive {}	驱动器 {}
 Drives	驱动器
 Drizzle	毛毛雨
 Drop files here	将文件拖放到此处
+Drop images, PDFs, or notes onto the Island to save them straight to your notes folder with inline previews.	将图片、PDF 或笔记拖到灵动岛即可直接保存到笔记文件夹并内联预览。
 Drop pictures, videos or documents here	将图片、视频或文档拖放到此处
 Duplicate	复制
 Dynamic Island and dock	灵动岛和程序坞
@@ -221,7 +232,6 @@ Expand	Expand
 Extend	扩展
 Feb	2月
 Feels like	体感
-Fetched from LRCLIB using only the song title and artist	仅凭歌曲名和歌手从 LRCLIB 获取
 File shelf	文件架
 Files	文件
 Filled vertical power core meter	Filled vertical power core meter
@@ -235,6 +245,7 @@ Floating	悬浮
 Floating shape only	仅限悬浮形状
 Focus	Focus
 Focus session complete — time for a break	Focus session complete — time for a break
+Focus timer with panel controls and island alerts	带面板控制和灵动岛提醒的专注计时器
 Focused screen	焦点屏幕
 Fog	雾
 Folder	文件夹
@@ -246,12 +257,14 @@ Fonts	字体
 For the weather in the Widgets tab	用于“小组件”标签页中的天气
 Force end	强制结束
 Forest	森林
+Format cards, connect arrows, change colors, undo/redo, and collapse the sidebar in one click.	格式化卡片、连接箭头、更改颜色、撤销/重做，以及一键收起侧边栏。
 Found 1 event in {} ✓	在 {} 中找到 1 个日程 ✓
 Found {} events in {} ✓	在 {1} 中找到 {0} 个日程 ✓
 Free	Free
 Frequent	常用
 Fri	周五
-Full now playing pill with playback controls popover	Full now playing pill with playback controls popover
+Full Markdown editor, visual Canvas boards, and graph view compatible with Obsidian. Press Ctrl+Alt+N.	兼容 Obsidian 的完整 Markdown 编辑器、画布和关系图谱。按 Ctrl+Alt+N 打开。
+Full now playing pill with playback controls panel	带控制面板的完整正在播放组件
 Full over maximised windows	有最大化窗口时全宽
 Full screen	全屏
 Full width	全宽
@@ -264,17 +277,17 @@ Gap from edge	与边缘的间距
 Gap from top	与顶部的间距
 General	常规
 Get LibreOffice	获取 LibreOffice
-GitHub couldn't be asked	无法连接 GitHub
+Get started	开始使用
 Glass	玻璃
 Global	Global
 Gmail	Gmail
-Gmail (IMAP)	Gmail (IMAP)
+Gmail connected · {}	Gmail 已连接 · {}
 Google Calendar	Google Calendar
-Google Calendar (OAuth)	Google Calendar (OAuth)
 Google Calendar, Outlook or Todoist, by their secret link	通过私密链接添加 Google 日历、Outlook 或 Todoist
 Google Cloud	Google Cloud
 Graph	Graph
 Graphite	石墨
+Guided welcome & simpler text	引导式欢迎与更简洁的文案
 Hang from the edge like the notch, or float above it	像刘海一样贴住边缘，或悬浮在边缘上方
 Hanging	贴边
 Hanging joins the top edge like a laptop notch	贴边时会像笔记本电脑的刘海一样连接顶部边缘
@@ -286,10 +299,10 @@ Hidden on screen and encrypted for your Windows account	在屏幕上隐藏，并
 Hide in fullscreen	全屏时隐藏
 Hide the dock	隐藏程序坞
 Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.	开启后会隐藏 Windows 任务栏。右键单击程序坞可选择“显示 Windows 任务栏”。
-Hides the dock and island with zero timer overhead in fullscreen games	全屏游戏时隐藏程序坞和灵动岛并暂停全部定时器
 Hold it down and drag	按住并拖动
-Hottest running app by CPU with quick End task popover	Hottest running app by CPU with quick End task popover
+Hottest running app by CPU with quick End task panel	CPU 占用最高的应用及结束面板
 Hourly weather	逐小时天气
+Hover the top edge to access music, weather, calendar, notifications, files, and quick notes.	悬停屏幕顶部即可访问音乐、天气、日历、通知、文件和快速笔记。
 How fast the dock moves	程序坞的移动速度
 How large the app icons are	应用图标的大小
 How long the pointer rests before it opens	指针停留多久后打开
@@ -297,17 +310,18 @@ How long volume, caps lock… popups stay	音量、大写锁定等弹窗的显�
 How quickly the island opens and closes	灵动岛打开和关闭的速度
 How thick the dock is	程序坞的粗细
 How thick the line is over maximised windows	窗口最大化时细线的粗细
-IMAP active · {}	IMAP active · {}
 Icon size	图标大小
 Icon zoom	图标放大
 Icons grow under the pointer	指针下方的图标会放大
 Images	图片
 Import JSON	Import JSON
 Import JSON & connect	Import JSON & connect
+Import your Google sign-in file to connect your calendar.	导入 Google 登录文件以连接您的日历。
 In Explorer and on the desktop; arrow keys go on, Space or Esc closes	在文件资源管理器和桌面中；方向键切换，空格键或 Esc 关闭
 In {} days	{} 天后
 Inbox zero	Inbox zero
 Independent fork of PixelPerch (MIT) © 2026 Rover1218 · Built with Rust & windows-rs	Independent fork of PixelPerch (MIT) © 2026 Rover1218 · Built with Rust & windows-rs
+Inline images & drop to notes folder	内联图片与拖放至笔记文件夹
 Install	安装
 Install and restart	安装并重启
 Install update	安装更新
@@ -317,6 +331,7 @@ Installing…	正在安装…
 Into Word it needs Office or LibreOffice	转换为 Word 需要 Office 或 LibreOffice
 Into another format	转为其他格式
 Island	灵动岛
+Island (top of screen)	灵动岛（屏幕顶部）
 Island in the music's colour	灵动岛随音乐变色
 It couldn't be put in that folder: {}	无法放入该文件夹：{}
 It couldn't be saved	无法保存截图
@@ -343,7 +358,7 @@ Keyboard language	键盘语言
 Language	语言
 Language and region	语言和区域
 Lap	Lap
-Largest app in memory with quick End task popover	Largest app in memory with quick End task popover
+Largest app in memory with quick End task panel	内存占用最高的应用及结束面板
 Last: {}	上次：{}
 Last: {} · {}	上次：{} · {}
 Left	左侧
@@ -352,17 +367,18 @@ LibreOffice couldn't convert that file	LibreOffice 无法转换该文件
 LibreOffice isn't there any more	LibreOffice 已不存在
 LibreOffice took too long	LibreOffice 耗时过长
 Line on Show desktop	显示桌面上的线条
+Link notes with [[Inbox]] or organize ideas with #aurari #design	使用 [[Inbox]] 链接笔记或用 #aurari #design 整理想法
 Links	链接
 List	列表
 Live RAM ring and gigabytes used	Live RAM ring and gigabytes used
-Live USD/EUR/GBP to BRL exchange rates (no API key)	Live USD/EUR/GBP to BRL exchange rates (no API key)
+Live USD/EUR/GBP to BRL exchange rates	实时 USD/EUR/GBP 兑 BRL 汇率
 Live captions	实时辅助字幕
 Live download and upload throughput with sparkline	Live download and upload throughput with sparkline
-Live inbox unread count and preview via Google App Password (DPAPI)	Live inbox unread count and preview via Google App Password (DPAPI)
-Live processor load ring with Task Manager popover	Live processor load ring with Task Manager popover
+Live processor load ring with Task Manager panel	带任务管理器面板的实时 CPU 环形图
+Live weather (optional)	实时天气（可选）
 Loading controls…	正在加载控件…
 Local	Local
-Local drive usage pill with drive list popover	本地磁盘空间胶囊及驱动器列表弹窗
+Local drive usage pill with drive list panel	带驱动器列表面板的磁盘占用组件
 Location	位置
 Lock PC	锁定电脑
 Lock screen	锁屏界面
@@ -384,6 +400,7 @@ May	5月
 Measuring…	正在测量…
 Media	媒体
 Media & audio	Media & audio
+Meet your new workspace	认识您的新工作区
 Memory	内存
 Memory usage	内存占用
 Microphone	麦克风
@@ -417,7 +434,7 @@ Music	音乐
 Muted	已静音
 Muted apps	已静音的应用
 NET	网络
-NVIDIA GPU temperature in user mode (no kernel driver)	用户态读取 NVIDIA GPU 温度（无需内核驱动）
+NVIDIA GPU temperature monitor	NVIDIA GPU 温度监控
 Narrator	讲述人
 Nearby sharing	就近共享
 Needs Office or LibreOffice (free)	需要 Office 或 LibreOffice（免费）
@@ -429,9 +446,11 @@ Network speed always shown	始终显示网速
 Never	从不
 New canvas	New canvas
 New event	New event
+New first-time setup guide, clearer everyday language in Settings, and the Aurari theme as default.	全新首次设置向导、更易懂的设置文案，并默认采用 Aurari 主题。
 New note	新建笔记
 New notifications drop down from the island	新通知会从灵动岛下拉显示
 New notifications from your apps show up here	应用的新通知会显示在这里
+Next	下一步
 Next Google Calendar or iCal event with live countdown	Next Google Calendar or iCal event with live countdown
 Next display	下一显示器
 Next to the original, which is unchanged	保存在原文件旁边，原文件不变
@@ -475,6 +494,7 @@ Not supported on this Windows build	此 Windows 版本不支持
 Not there now	已不在原处
 Notch	刘海
 Notes	笔记
+Notes are saved as standard Markdown files on your PC. Connect an Obsidian folder anytime.	笔记以标准 Markdown 文件保存在您的电脑上，随时可连接 Obsidian 文件夹。
 Nothing came out of that file	转换后未生成文件
 Nothing copied yet	尚未复制任何内容
 Nothing on this day	这一天没有日程
@@ -495,7 +515,6 @@ Now playing	正在播放
 Now playing bar	正在播放（进度条）
 Now playing compact	正在播放（紧凑）
 Now playing mini	正在播放（迷你）
-OAuth 2.0 + PKCE (read & write events, DPAPI encrypted, no CASA audit).	OAuth 2.0 + PKCE (read & write events, DPAPI encrypted, no CASA audit).
 Ocean	海洋
 Oct	10月
 Of the words in the island, the dock and Settings	灵动岛、程序坞和设置中的文字
@@ -511,7 +530,7 @@ On the closed island, between the cover and the bars	在收起的灵动岛上，
 On the island, 10 minutes before each one starts	在每个日程开始前 10 分钟显示在灵动岛上
 On the left, under “Settings for my calendars”, pick a calendar.	在左侧“我的日历的设置”下，选择一个日历。
 One moment	请稍候
-One-click popover for Wi-Fi, Bluetooth, Hotspot and Airplane	One-click popover for Wi-Fi, Bluetooth, Hotspot and Airplane
+One-click panel for Wi-Fi, Bluetooth, Hotspot and Airplane	一键管理 Wi-Fi、蓝牙、热点与飞行模式的面板
 Only icons on the buttons	按钮上仅显示图标
 Only read: Aurari Dock never changes your calendar.	只读：Aurari Dock 绝不会更改你的日历。
 Only that screen's	仅该屏幕上的
@@ -519,11 +538,12 @@ Opacity	不透明度
 Open	打开
 Open Aurari Dock Search directly from the dock	Open Aurari Dock Search directly from the dock
 Open Aurari Dock when you sign in	登录时打开 Aurari Dock
+Open Aurari Studio	打开 Aurari Studio
 Open Calendar	打开日历
 Open Gmail	Open Gmail
 Open Google Calendar's settings with the button below.	使用下面的按钮打开 Google 日历的设置。
-Open Notes	Open Notes
 Open Outlook's shared calendar settings with the button below.	使用下面的按钮打开 Outlook 的共享日历设置。
+Open Studio	打开 Studio
 Open Task Manager	打开任务管理器
 Open Todo	Open Todo
 Open Todoist's integration settings with the button below.	使用下面的按钮打开 Todoist 的集成设置。
@@ -534,6 +554,7 @@ Open config file	打开配置文件
 Open corners	展开时圆角
 Open data folder	打开数据文件夹
 Open height	展开时高度
+Open in Island	在灵动岛打开
 Open licenses	Open licenses
 Open network	开放网络
 Open task badge shared live with the Island Todo tab	Open task badge shared live with the Island Todo tab
@@ -553,21 +574,22 @@ Paste link	粘贴链接
 Paste on click	单击即粘贴
 Pause	Pause
 Pause in games	游戏时暂停
-Pause notch	暂停刘海
+Pause island	暂停灵动岛
 Paused	已暂停
 Permission wasn't given	未获得许可
 Pick an area or a window, from any app	在任何应用中选择区域或窗口
 Pin to taskbar	固定到任务栏
+Pin your favorite apps and add live widgets. Drag widgets directly on the Dock to reorder them.	固定常用应用并添加实时小组件，在 Dock 上直接拖动即可排序。
 Pinned	已固定
 Pinned items are always kept	已固定的项目始终保留
-Play/pause icon pill with full media popover	Play/pause icon pill with full media popover
+Play/pause icon pill with full media panel	带完整媒体面板的播放/暂停图标
 Player to follow	优先显示的播放器
 Pomodoro	Pomodoro
 Pop up when Windows' banners are off	关闭 Windows 通知横幅后仍弹出提醒
 Popup time	弹窗时长
 Popups	弹窗
 Power and battery	电源和电池
-Precision stopwatch with lap history popover	Precision stopwatch with lap history popover
+Precision stopwatch with lap history panel	带计次面板的精准秒表
 Press Enter to save	按 Enter 保存
 Preview files with Space	按空格键预览文件
 Printers and scanners	打印机和扫描仪
@@ -583,7 +605,7 @@ Quick controls	Quick controls
 Quick countdown presets (5, 15, 25, 60 min) in one click	Quick countdown presets (5, 15, 25, 60 min) in one click
 Quick microphone mute button with live in-use indicator	Quick microphone mute button with live in-use indicator
 Quick notes preview shared with the Island Notes tab	Quick notes preview shared with the Island Notes tab
-Quick popover listing recently opened files	Quick popover listing recently opened files
+Quick panel listing recently opened files	最近打开文件的快捷面板
 Quick search	快速搜索
 Quick settings	快速设置
 Quick settings button	快速设置按钮
@@ -602,6 +624,7 @@ Recovery	恢复
 Recycle Bin	回收站
 Recycle Bin is empty	回收站为空
 Refresh	刷新
+Release notes on GitHub	在 GitHub 查看说明
 Reminder	提醒
 Remote Desktop	远程桌面
 Remove	卸载
@@ -609,6 +632,7 @@ Remove Aurari Dock	卸载 Aurari Dock
 Remove Aurari Dock from this PC?	要从此电脑卸载 Aurari Dock 吗？
 Remove arrows	移除箭头
 Removing. Windows may ask for your permission…	正在卸载。Windows 可能会请求你的许可…
+Replace Windows taskbar with the Dock	用 Dock 替代 Windows 任务栏
 Reset	Reset
 Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.	将指针停在屏幕顶部的灵动岛上即可打开。它会随 Windows 启动；此项及其他所有选项都在其设置中。
 Restart	重启
@@ -623,8 +647,8 @@ Save	Save
 Save to Vault	Save to Vault
 Saved as {}	已另存为 {}
 Saved just now	刚刚已保存
-Saved {} (DPAPI) — checking inbox…	Saved {} (DPAPI) — checking inbox…
 Saved {} ago	{}前已保存
+Saved {} securely — checking inbox…	已安全保存 {} — 正在检查收件箱…
 Say Yes when Windows asks	Windows 询问时，请选择“是”
 Screen	屏幕
 Screen {}	屏幕 {}
@@ -660,19 +684,22 @@ Show Windows taskbar	显示 Windows 任务栏
 Show Windows' taskbar	显示 Windows 任务栏
 Show desktop	显示桌面
 Show hidden icons	显示隐藏的图标
+Show island	显示灵动岛
 Show it	显示文件
-Show notch	显示刘海
 Show notifications	显示通知
 Show tray icon	显示托盘图标
+Show unread emails and previews directly from your Gmail	直接显示 Gmail 未读邮件和预览
 Showers	阵雨
 Shown when you have more than one; a click switches	有多种键盘语言时显示，单击可切换语言
 Shows item count with quick open and empty actions	显示项目数量并支持一键打开与清空
 Shows when it's muted or in use; a click opens its settings	麦克风静音或使用中时显示，单击可打开麦克风设置
 Shrink to a thin line so it never covers tabs	缩成细线，避免遮挡标签页
 Side	位置
+Sign in securely with Google to view, create, and edit events.	安全登录 Google 以查看、创建和编辑日程。
 Sign-in options	登录选项
 Silence Windows notification toasts in one click	Silence Windows notification toasts in one click
 Size	大小
+Skip	跳过
 Sky icon paired with current weather condition	Sky icon paired with current weather condition
 Sleep	睡眠
 Snow	雪
@@ -692,6 +719,7 @@ Start settings	“开始”设置
 Start with Windows	随 Windows 启动
 Startup apps	启动应用
 Startup, updates and where the island shows	启动、更新和灵动岛显示位置
+Stay up to date with new features and fixes from GitHub	及时获取 GitHub 发布的新功能和修复
 Sticky keys	粘滞键
 Sticky keys aren't available	粘滞键不可用
 Stopped; the rest wasn't converted	已停止；其余文件未转换
@@ -700,9 +728,9 @@ Storage	存储
 Sun	周日
 Sunrise & sunset	日出与日落
 Sunset	日落
-Switch Smart Dock widget presets (also in the dock right-click menu)	Switch Smart Dock widget presets (also in the dock right-click menu)
 Switch Windows between Dark and Light mode in one click	Switch Windows between Dark and Light mode in one click
 Switch to Work or Gamer automatically when matching apps are focused	Switch to Work or Gamer automatically when matching apps are focused
+Switch widget presets (also in the Dock right-click menu)	切换小组件预设（也可在 Dock 右键菜单切换）
 Sync now	Sync now
 Sync, create and delete events directly with your phone and Google account	Sync, create and delete events directly with your phone and Google account
 Synced lyrics	同步歌词
@@ -733,12 +761,13 @@ That kind of file can't be converted	无法转换此类文件
 That link gives a web page, not a calendar: copy the secret (iCal) address.	该链接指向网页而非日历：请复制私密（iCal）地址。
 That picture couldn't be written	无法写入该图片
 That time is over	该时间已过
+The Dock (bottom)	Dock（屏幕底部）
 The Windows logo in your accent colour, or in Windows' blue	Windows 徽标使用你的主题色或 Windows 蓝色
 The closed island stays a thin line; hover it to see the music	收起的灵动岛保持为细线；悬停即可查看音乐
 The dock sits in the middle of this edge	程序坞位于此边缘的中间
+The island already shows the time when nothing is playing	未播放内容时灵动岛已显示时间
 The last ones show here	最近的截图会显示在这里
 The link didn't answer: check the internet connection, or copy it again.	链接无响应：请检查网络连接，或重新复制。
-The notch already shows the time when nothing is playing	未播放时，刘海已会显示时间
 The one playing	正在播放的应用
 The shelf is full	文件架已满
 The update couldn't be put in place. Nothing has changed.	无法应用更新。未做任何更改。
@@ -766,12 +795,14 @@ This file isn't whole ({} names)	此文件不完整（{} 个名称）
 This is Aurari Dock {}	这是 Aurari Dock {}
 This is the newest	已是最新版本
 This needs Microsoft Office or LibreOffice	需要 Microsoft Office 或 LibreOffice
+Three integrated tools designed to stay fast and out of your way.	三款轻量集成工具，快速且不打扰您的工作。
 Three mini analog dials for global time zones	Three mini analog dials for global time zones
 Thu	周四
 Thunderstorm	雷暴
 Time progress	时间进度
 Time's up	时间到
 Timer	计时器
+Tip: Press Ctrl+Alt+N anytime to open Aurari Studio, or Alt+Space for quick search.	提示：按 Ctrl+Alt+N 随时打开 Aurari Studio，按 Alt+Space 快速搜索。
 To {}  ·  {}%	转换为 {}  ·  {}%
 To-dos	To-dos
 Today	今天
@@ -798,6 +829,7 @@ Turn auto-hide on	开启自动隐藏
 Turn off an app's banners in Windows to see it only here	在 Windows 中关闭该应用的通知横幅，即可只在灵动岛查看提醒
 Turn on location for desktop apps to see networks	开启桌面应用的位置访问权限以查看网络
 Turn on the color filter shortcut in Settings once	请先在设置中开启一次颜色滤镜快捷键
+Type your city to show the forecast in the Island and Dock, or skip for now.	输入城市即可在灵动岛和 Dock 显示天气，也可先跳过。
 Type your town to see it here	输入你所在的城镇即可在此显示
 Typing	输入
 Unavailable	不可用
@@ -808,7 +840,7 @@ Unknown title	未知标题
 Unpin from taskbar	从任务栏取消固定
 Unread WhatsApp badge and message preview from Windows notifications	Unread WhatsApp badge and message preview from Windows notifications
 Unread badges	未读徽章
-Unread count and inbox preview via notifications or read-only IMAP	Unread count and inbox preview via notifications or read-only IMAP
+Unread count and inbox preview from notifications or Gmail	通过通知或 Gmail 显示未读数量和预览
 Unread notification count; click opens Notifications	Unread notification count; click opens Notifications
 Until {}	直到 {}
 Untitled window	无标题窗口
@@ -821,7 +853,8 @@ Updates	更新
 Updates come from the Microsoft Store	更新来自 Microsoft Store
 Upload	上传
 Use Aurari Dock's taskbar	使用 Aurari Dock 的任务栏
-Using Windows notifications (no login required). Optional: IMAP App Password.	Using Windows notifications (no login required). Optional: IMAP App Password.
+Use default folder	使用默认文件夹
+Using Windows notifications (no sign-in needed). Optional: connect Gmail directly.	正在使用 Windows 通知（无需登录）。可选：直接连接 Gmail。
 VPN	VPN
 Vault	Vault
 Version {}	版本 {}
@@ -842,9 +875,14 @@ Weather	天气
 Weather details	天气详情
 Weather status	天气状态
 Wed	周三
+Welcome to Aurari Dock	欢迎使用 Aurari Dock
+Welcome to Aurari Studio	欢迎使用 Aurari Studio
+Welcome tour	欢迎向导
 What drops down from the island	从灵动岛下拉显示的内容
 What the closed island shows	灵动岛收起时显示的内容
 What you copy, kept for later	保留你复制的内容，供以后使用
+What's new	更新内容
+What's new in v{}	v{} 更新内容
 Whatever you start shows up here	你启动的任何程序都会显示在这里
 WhatsApp	WhatsApp
 When a network connects or disconnects	网络连接或断开时
@@ -900,14 +938,23 @@ Working on it…	正在处理…
 World clocks	世界时钟
 World time	世界时间
 Write Markdown here…	Write Markdown here…
+Write Markdown notes, build visual Canvas boards, and explore your Graph — Obsidian-compatible.	撰写 Markdown 笔记、构建画布并探索图谱，完全兼容 Obsidian。
 W{}	第 {} 周
 Year progress	今年进度
 Yesterday	昨天
+You can change your city anytime in the Island's Widgets tab.	您随时可以在灵动岛的小组件标签页修改城市。
+You can restore the Windows taskbar anytime by right-clicking the Dock or tray icon.	随时右键点击 Dock 或托盘图标即可恢复 Windows 任务栏。
+You can switch to an existing Obsidian folder anytime.	您可以随时切换到现有的 Obsidian 文件夹。
 You're all caught up	已全部查看
+You're all set!	一切就绪！
+Your Island, Dock, and Aurari Studio in one lightweight native app.	将灵动岛、Dock 与 Aurari Studio 融为一体的轻量原生应用。
 Your calendars	你的日历
 Your info	帐户信息
+Your notes are plain Markdown and Canvas files stored right on your PC — fully compatible with Obsidian.	您的笔记是保存在电脑上的标准 Markdown 和画布文件，完全兼容 Obsidian。
+Your notes folder (optional)	笔记文件夹（可选）
 Your {} minute timer	你的 {} 分钟计时器
 admin	管理员
+e.g. São Paulo, Lisbon, London	例如：北京、上海、深圳
 min	分钟
 not on this PC yet	尚未下载到此电脑
 now	刚刚

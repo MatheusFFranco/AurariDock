@@ -548,10 +548,24 @@ impl App {
             log::debug(&format!("clipboard listener failed: {e}"));
         }
         app.apply_autostart();
-        match update::finish() {
+        let finished = update::finish();
+        match &finished {
             Some(Finished::New) => app.note(GLYPH_UPDATE, tr("Updated"), &trf("This is Aurari Dock {}", &[&env!("CARGO_PKG_VERSION")])),
             Some(Finished::Not) => app.push_popup(PopupKind::Error(tr("The update couldn't be put in place. Nothing has changed.").into())),
             None => {}
+        }
+        if matches!(finished, Some(Finished::New)) {
+            crate::settings::onboarding::open_whats_new(&app.dev, app.tx.clone());
+        } else {
+            match crate::settings::onboarding::startup_prompt() {
+                Some(crate::settings::onboarding::StartupModal::Welcome) => {
+                    crate::settings::onboarding::open_welcome(&app.dev, app.tx.clone());
+                }
+                Some(crate::settings::onboarding::StartupModal::WhatsNew) => {
+                    crate::settings::onboarding::open_whats_new(&app.dev, app.tx.clone());
+                }
+                None => {}
+            }
         }
         Ok(app)
     }
@@ -635,6 +649,7 @@ impl App {
             let key = match job {
                 Job::Search if has(PanelId::Search) => self.cfg.current.search.key,
                 Job::Screenshot if has(PanelId::Tools) => self.cfg.current.screenshots.key,
+                Job::Studio => crate::window::hotkeys::Hotkey::parse("ctrl+alt+n").unwrap_or_default(),
                 _ => Default::default(),
             };
             if !self.hotkeys.set(hwnd, job, key) {
@@ -1520,6 +1535,8 @@ impl App {
                 crate::vault::studio::open(&self.dev, self.tx.clone(), rel_path);
                 self.collapse();
             }
+            AppEvent::OpenWelcome => crate::settings::onboarding::open_welcome(&self.dev, self.tx.clone()),
+            AppEvent::OpenWhatsNew => crate::settings::onboarding::open_whats_new(&self.dev, self.tx.clone()),
             AppEvent::Note { glyph, title, detail } => self.note(glyph, &title, &detail),
             AppEvent::CloseIsland => self.collapse(),
             AppEvent::Tool(n) => {
@@ -1939,11 +1956,12 @@ impl App {
     }
 
     fn open_settings(&self) {
-        crate::settings::window::open(&self.dev);
+        crate::settings::window::open(&self.dev, self.tx.clone());
     }
 
     fn run_tray(&mut self, cmd: TrayCommand) {
         match cmd {
+            TrayCommand::OpenStudio => crate::vault::studio::open(&self.dev, self.tx.clone(), None),
             TrayCommand::OpenSettings => self.open_settings(),
             TrayCommand::TogglePause => self.set_paused(!self.paused),
             TrayCommand::Restart => unsafe {
@@ -2301,6 +2319,7 @@ impl App {
                 match Job::from_id(wparam.0) {
                     Some(Job::Search) if self.picker.is_none() => self.toggle_search(),
                     Some(Job::Screenshot) => self.take_shot(false),
+                    Some(Job::Studio) => crate::vault::studio::open(&self.dev, self.tx.clone(), None),
                     _ => {}
                 }
                 Some(LRESULT(0))

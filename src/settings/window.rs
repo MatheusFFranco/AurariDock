@@ -128,6 +128,7 @@ const SLIDE_FRAME_MS: u32 = 15;
 struct Win {
     hwnd: HWND,
     dev: RenderDevice,
+    tx: crate::events::EventSender,
     _target: DesktopWindowTarget,
     content: SpriteVisual,
     surface: CompositionDrawingSurface,
@@ -166,7 +167,7 @@ struct View {
 }
 
 /// Opens the Settings window, or brings it forward if it is already open.
-pub fn open(dev: &RenderDevice) {
+pub fn open(dev: &RenderDevice, tx: crate::events::EventSender) {
     let open = OPEN.with(|o| o.get());
     if open != 0 {
         let h = HWND(open as *mut _);
@@ -178,7 +179,7 @@ pub fn open(dev: &RenderDevice) {
         }
         return;
     }
-    if let Err(e) = create(dev) {
+    if let Err(e) = create(dev, tx) {
         log::debug(&format!("settings window failed: {e}"));
     }
 }
@@ -199,7 +200,7 @@ pub fn reread() {
     }
 }
 
-fn create(dev: &RenderDevice) -> Result<()> {
+fn create(dev: &RenderDevice, tx: crate::events::EventSender) -> Result<()> {
     unsafe {
         let instance = GetModuleHandleW(None)?;
         let wc = WNDCLASSEXW {
@@ -234,7 +235,7 @@ fn create(dev: &RenderDevice) -> Result<()> {
         let scale = GetDpiForWindow(hwnd) as f32 / 96.0;
         let _ = SetWindowPos(hwnd, None, 0, 0, (START_W * scale) as i32, (START_H * scale) as i32, SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOMOVE);
         glass(hwnd);
-        let win = Win::new(hwnd, dev.clone(), scale)?;
+        let win = Win::new(hwnd, dev.clone(), tx, scale)?;
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, Box::into_raw(Box::new(win)) as isize);
         OPEN.with(|o| o.set(hwnd.0 as isize));
         let _ = ShowWindow(hwnd, SW_SHOWNORMAL);
@@ -314,7 +315,7 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
 }
 
 impl Win {
-    fn new(hwnd: HWND, dev: RenderDevice, scale: f32) -> Result<Win> {
+    fn new(hwnd: HWND, dev: RenderDevice, tx: crate::events::EventSender, scale: f32) -> Result<Win> {
         let c = &dev.compositor;
         let interop: ICompositorDesktopInterop = c.cast()?;
         let target = unsafe { interop.CreateDesktopWindowTarget(hwnd, false)? };
@@ -327,6 +328,7 @@ impl Win {
         Ok(Win {
             hwnd,
             dev,
+            tx,
             _target: target,
             content,
             surface,
@@ -658,7 +660,7 @@ impl Win {
             IntHit::GmailPasteImap => {
                 let text = crate::clipboard::watch::read_text(self.hwnd).unwrap_or_default();
                 self.view.gmail_note = match crate::services::gmail::save_imap_from_paste(&text) {
-                    Ok(addr) => Some(trf("Saved {} (DPAPI) — checking inbox…", &[&addr])),
+                    Ok(addr) => Some(trf("Saved {} securely — checking inbox…", &[&addr])),
                     Err(e) => Some(e),
                 };
             }
@@ -670,6 +672,8 @@ impl Win {
                 crate::services::gmail::disconnect_default();
                 self.view.gmail_note = Some(tr("Reverted to Windows notifications mode.").into());
             }
+            IntHit::OpenWelcome => self.tx.send(crate::events::AppEvent::OpenWelcome),
+            IntHit::OpenWhatsNew => self.tx.send(crate::events::AppEvent::OpenWhatsNew),
             IntHit::OpenLicenses => {
                 if let Some(path) = integrations::licenses_path() {
                     shell_open(&path.to_string_lossy());
@@ -1222,7 +1226,7 @@ fn update_words(s: &Status) -> (Option<String>, &'static str, Hit) {
         Status::Unknown => check(""),
         Status::Looking => check(tr("Looking…")),
         Status::Latest => check(tr("This is the newest")),
-        Status::Trouble => check(tr("GitHub couldn't be asked")),
+        Status::Trouble => check(tr("Couldn't check for updates")),
         Status::Ready(o) => (Some(trf("{} is ready", &[&o.version])), tr("Install and restart"), Hit::InstallUpdate),
     }
 }

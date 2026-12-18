@@ -108,6 +108,10 @@ pub enum AppEvent {
     VaultChanged,
     /// Expand button requested opening the standalone Vault Studio / Explorer target.
     OpenVaultStudio { rel_path: Option<String> },
+    /// Open the guided Welcome wizard.
+    OpenWelcome,
+    /// Open the post-update "What's New" dialog.
+    OpenWhatsNew,
     /// Short notification banner to show on the Dynamic Island (e.g. Pomodoro/Timer done).
     Note { glyph: char, title: String, detail: String },
     /// Found by the Search tab's background threads.

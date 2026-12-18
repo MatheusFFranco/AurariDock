@@ -40,6 +40,8 @@ pub enum IntHit {
     GmailPasteImap,
     GmailRefresh,
     GmailDisconnect,
+    OpenWelcome,
+    OpenWhatsNew,
     OpenLicenses,
 }
 
@@ -73,7 +75,7 @@ pub fn draw_google_oauth(p: &mut Painter, ptr: &Pointer, r: RectF, note: Option<
         OAuthStatus::WaitingBrowser => (tr("Waiting for sign-in in your browser…").into(), Some(WARN)),
         OAuthStatus::ReadyToConnect => (tr("Credentials ready — press Connect to sign in with Google.").into(), Some(GOOD)),
         OAuthStatus::Error(e) => (e.clone(), Some(WARN)),
-        OAuthStatus::Disconnected => (tr("OAuth 2.0 + PKCE (read & write events, DPAPI encrypted, no CASA audit).").into(), None),
+        OAuthStatus::Disconnected => (tr("Sign in securely with Google to view, create, and edit events.").into(), None),
     };
     let st = TextStyle { size: 12.0, weight: if colour.is_some() { 600 } else { 400 }, color: colour.unwrap_or(faint(0xC8)), ellipsis: true, ..TextStyle::default() };
     p.text(&status_line, RectF { x: x0, y: r.y + 58.0, w, h: 18.0 }, &st);
@@ -116,9 +118,9 @@ pub fn draw_google_oauth(p: &mut Painter, ptr: &Pointer, r: RectF, note: Option<
 
     let hint = note.unwrap_or_else(|| {
         if connected || has_client {
-            tr("OAuth 2.0 + PKCE (read & write events, DPAPI encrypted, no CASA audit).")
+            tr("Sign in securely with Google to view, create, and edit events.")
         } else {
-            tr("Download the Desktop OAuth .json from Google Cloud and click Import JSON & connect.")
+            tr("Import your Google sign-in file to connect your calendar.")
         }
     });
     let st_h = TextStyle { size: 11.5, color: faint(0x88), ellipsis: true, ..TextStyle::default() };
@@ -132,8 +134,8 @@ pub fn draw_gmail_imap(p: &mut Painter, ptr: &Pointer, r: RectF, note: Option<&s
     let email = gmail::configured_email();
 
     let (status_line, colour) = match &email {
-        Some(addr) => (trf("IMAP active · {}", &[addr]), Some(GOOD)),
-        None => (tr("Using Windows notifications (no login required). Optional: IMAP App Password.").into(), None),
+        Some(addr) => (trf("Gmail connected · {}", &[addr]), Some(GOOD)),
+        None => (tr("Using Windows notifications (no sign-in needed). Optional: connect Gmail directly.").into(), None),
     };
     let st = TextStyle { size: 12.0, weight: if colour.is_some() { 600 } else { 400 }, color: colour.unwrap_or(faint(0xC8)), ellipsis: true, ..TextStyle::default() };
     p.text(&status_line, RectF { x: x0, y: r.y + 58.0, w, h: 18.0 }, &st);
@@ -154,7 +156,7 @@ pub fn draw_gmail_imap(p: &mut Painter, ptr: &Pointer, r: RectF, note: Option<&s
         hits.push((paste, IntHit::GmailPasteImap));
     }
 
-    let hint = note.unwrap_or_else(|| tr("Copy \"you@gmail.com xxxx xxxx xxxx xxxx\" and press Paste email & password."));
+    let hint = note.unwrap_or_else(|| tr("Copy your email and Google App Password, then click Paste email & password."));
     let st_h = TextStyle { size: 11.5, color: faint(0x88), ellipsis: true, ..TextStyle::default() };
     p.text(hint, RectF { x: x0, y: r.y + 122.0, w, h: 18.0 }, &st_h);
 }
@@ -171,8 +173,12 @@ pub fn draw_about(p: &mut Painter, ptr: &Pointer, r: RectF, hits: &mut Vec<(Rect
     let st2 = TextStyle { size: 11.5, color: faint(0x98), ellipsis: true, ..TextStyle::default() };
     p.text(&format!("Aurari Dock v{} · MIT License", env!("CARGO_PKG_VERSION")), RectF { x: x0, y: r.y + 54.0, w, h: 18.0 }, &st1);
     p.text(tr("Independent fork of PixelPerch (MIT) © 2026 Rover1218 · Built with Rust & windows-rs"), RectF { x: x0, y: r.y + 74.0, w, h: 18.0 }, &st2);
-    let btn = widgets::button(p, ptr, x0, r.y + 102.0, tr("Open licenses"));
-    hits.push((btn, IntHit::OpenLicenses));
+    let b1 = widgets::button(p, ptr, x0, r.y + 102.0, tr("Welcome tour"));
+    hits.push((b1, IntHit::OpenWelcome));
+    let b2 = widgets::button(p, ptr, b1.x + b1.w + 8.0, r.y + 102.0, tr("What's new"));
+    hits.push((b2, IntHit::OpenWhatsNew));
+    let b3 = widgets::button(p, ptr, b2.x + b2.w + 8.0, r.y + 102.0, tr("Open licenses"));
+    hits.push((b3, IntHit::OpenLicenses));
 }
 
 /// Locates `THIRD_PARTY_LICENSES.md` beside the executable or its parent folder.

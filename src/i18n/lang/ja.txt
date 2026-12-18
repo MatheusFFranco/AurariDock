@@ -1,6 +1,5 @@
 +{} more	+{} 件
 1 event	1 件の予定
-25/5/15 focus timer with popover controls and island alerts	25/5/15 focus timer with popover controls and island alerts
 7 days	7日間
 A note before events	予定の前に通知
 A thin strip at the end of the dock	ドックの端にある細いバー
@@ -54,10 +53,15 @@ Aurari Dock needs Windows 11.	Aurari Dock には Windows 11 が必要です。
 Aurari Dock's controls on the island, or Windows' quick settings	アイランドの Aurari Dock コントロール、または Windows のクイック設定
 Aurari Dock's own dock	Aurari Dock 独自のドック
 Aurari Studio	Aurari Studio
+Aurari Studio (Ctrl+Alt+N)	Aurari Studio (Ctrl+Alt+N)
+Aurari Studio: Notes, Canvas & Graph	Aurari Studio: ノート・キャンバス・グラフ
 Auto	自動
 Auto-hide	自動的に隠す
 Auto-switch profiles	Auto-switch profiles
 Automatic	自動
+Automatically looks up lyrics using the song title and artist	曲名とアーティスト名から歌詞を自動検索します
+Automatically pauses the dock and island during fullscreen games	フルスクリーンゲーム中はドックとアイランドを自動停止します
+Back	戻る
 Background	背景
 Backlinks ({})	Backlinks ({})
 Battery	バッテリー
@@ -90,6 +94,7 @@ Camera	カメラ
 Can't be read	読み取れません
 Cancel	キャンセル
 Canvas	Canvas
+Canvas right-click menu & Ctrl+Z	キャンバス右クリックメニューと Ctrl+Z
 Caps Lock	Caps Lock
 Capture a region or full screen from the dock	Capture a region or full screen from the dock
 Card color	カードの色
@@ -97,10 +102,14 @@ Cast	キャスト
 Change	変更
 Charging	充電中
 Check for updates	更新の確認
+Check for updates automatically	アップデートを自動確認する
 Checking Gmail inbox…	Checking Gmail inbox…
 Checking the link…	リンクを確認中…
+Choose Obsidian folder	Obsidian フォルダを選択
 Choose Vault folder	Choose Vault folder
 Choose files	ファイルを選択
+Choose how Aurari Dock starts and stays up to date.	Aurari Dock の起動方法と更新設定を選びます。
+Choose your theme	テーマを選択
 Circular battery ring indicator	Circular battery ring indicator
 Clear	クリア
 Clear all	すべてクリア
@@ -141,18 +150,20 @@ Connected	接続済み
 Connected (read & write) · {} events synced	Connected (read & write) · {} events synced
 Connected (read-only) · {} events · Reconnect to enable writing	Connected (read-only) · {} events · Reconnect to enable writing
 Connected, secured	接続済み、セキュリティ保護あり
+Continue	続ける
 Convert	変換
 Convert files	ファイルを変換
 Converted	変換しました
 Copied, and kept in the Tools tab	コピーしました。ツール タブにも保存されています
 Copy	コピー
-Copy "you@gmail.com xxxx xxxx xxxx xxxx" and press Paste email & password.	Copy "you@gmail.com xxxx xxxx xxxx xxxx" and press Paste email & password.
 Copy screenshots	スクリーンショットをコピー
 Copy text, links, pictures or files and they show up here	テキスト、リンク、画像、ファイルをコピーするとここに表示されます
 Copy the ICS link, then press Paste link.	ICS リンクをコピーして、[リンクを貼り付け] を押します。
 Copy the link, then press Paste link.	リンクをコピーして、[リンクを貼り付け] を押します。
+Copy your email and Google App Password, then click Paste email & password.	メールと Google アプリパスワードをコピーして貼り付けてください。
 Copy “Secret address in iCal format”, then press Paste link.	「iCal 形式の非公開 URL」をコピーして、[リンクを貼り付け] を押します。
 Couldn't be opened	開けませんでした
+Couldn't check for updates	アップデートを確認できませんでした
 Couldn't delete event — reconnect Google Calendar	Couldn't delete event — reconnect Google Calendar
 Couldn't save event — reconnect Google Calendar	Couldn't save event — reconnect Google Calendar
 Countdown finished	Countdown finished
@@ -164,8 +175,8 @@ Ctrl+Shift+S	Ctrl+Shift+S
 Ctrl+Space	Ctrl+Space
 Currency	Currency
 Current day name and month summary	Current day name and month summary
-Current sky icon and live temperature (Open-Meteo)	Current sky icon and live temperature (Open-Meteo)
-Current time paired with live Open-Meteo temperature	Current time paired with live Open-Meteo temperature
+Current sky icon and live temperature	天気アイコンと現在の気温
+Current time paired with live temperature	現在時刻と気温
 DISK	ディスク
 Data & about	データと情報
 Data folder	データ フォルダー
@@ -181,19 +192,18 @@ Delete	削除
 Delete it?	削除しますか？
 Delete settings and history too	設定と履歴も削除する
 Desktop PCs only	デスクトップ PC のみ
-Digital UTC clock with world time zones popover	Digital UTC clock with world time zones popover
+Digital UTC clock with world time zones panel	世界時計パネル付き UTC デジタル時計
 Digital clock	デジタル時計
 Disconnect	切断
 Disconnected	切断されました
 Disconnected from Google Calendar.	Disconnected from Google Calendar.
 Display	ディスプレイ
-Display brightness level with interactive slider popover	Display brightness level with interactive slider popover
+Display brightness level with interactive slider panel	スライダーパネル付き画面明るさ
 Divider	区切り線
 Do Not Disturb	応答不可
 Dock widgets	Dock ウィジェット
 Down and up beside the icon, every second	アイコンの横に下りと上りを毎秒表示
 Download	ダウンロード
-Download the Desktop OAuth .json from Google Cloud and click Import JSON & connect.	Download the Desktop OAuth .json from Google Cloud and click Import JSON & connect.
 Drag all	すべてドラッグ
 Drag out again anywhere	Drag out again anywhere
 Drag over an area, or click a window  ·  Enter takes everything  ·  Esc	範囲をドラッグするか、ウィンドウをクリック  ·  Enter で全体  ·  Esc
@@ -202,6 +212,7 @@ Drive {}	ドライブ {}
 Drives	ドライブ
 Drizzle	霧雨
 Drop files here	ここにファイルをドロップ
+Drop images, PDFs, or notes onto the Island to save them straight to your notes folder with inline previews.	画像・PDF・ノートをアイランドへドロップしてノートフォルダに直接保存し、インライン表示できます。
 Drop pictures, videos or documents here	ここに画像、動画、ドキュメントをドロップ
 Duplicate	複製
 Dynamic Island and dock	Dynamic Island とドック
@@ -221,7 +232,6 @@ Expand	Expand
 Extend	拡張
 Feb	2月
 Feels like	体感
-Fetched from LRCLIB using only the song title and artist	曲名とアーティスト名だけで LRCLIB から取得
 File shelf	ファイル シェルフ
 Files	ファイル
 Filled vertical power core meter	Filled vertical power core meter
@@ -235,6 +245,7 @@ Floating	フローティング
 Floating shape only	フローティングのみ
 Focus	Focus
 Focus session complete — time for a break	Focus session complete — time for a break
+Focus timer with panel controls and island alerts	パネル操作とアイランド通知付き集中タイマー
 Focused screen	フォーカス中の画面
 Fog	霧
 Folder	フォルダー
@@ -246,12 +257,14 @@ Fonts	フォント
 For the weather in the Widgets tab	ウィジェット タブの天気用
 Force end	強制終了
 Forest	フォレスト
+Format cards, connect arrows, change colors, undo/redo, and collapse the sidebar in one click.	カードの書式設定、矢印接続、色変更、元に戻す/やり直し、サイドバー折りたたみに対応。
 Found 1 event in {} ✓	{} で 1 件の予定が見つかりました ✓
 Found {} events in {} ✓	{1} で {0} 件の予定が見つかりました ✓
 Free	Free
 Frequent	よく使う
 Fri	金
-Full now playing pill with playback controls popover	Full now playing pill with playback controls popover
+Full Markdown editor, visual Canvas boards, and graph view compatible with Obsidian. Press Ctrl+Alt+N.	Obsidian 互換の Markdown エディター、Canvas、グラフビュー。Ctrl+Alt+N で開けます。
+Full now playing pill with playback controls panel	操作パネル付き再生中ピル
 Full over maximised windows	最大化ウィンドウ上で全幅
 Full screen	全画面
 Full width	全幅
@@ -264,17 +277,17 @@ Gap from edge	端からの間隔
 Gap from top	上端からの間隔
 General	全般
 Get LibreOffice	LibreOffice を入手
-GitHub couldn't be asked	GitHub に問い合わせできませんでした
+Get started	はじめる
 Glass	ガラス
 Global	Global
 Gmail	Gmail
-Gmail (IMAP)	Gmail (IMAP)
+Gmail connected · {}	Gmail 接続済み · {}
 Google Calendar	Google Calendar
-Google Calendar (OAuth)	Google Calendar (OAuth)
 Google Calendar, Outlook or Todoist, by their secret link	Google カレンダー、Outlook、Todoist を非公開リンクで追加
 Google Cloud	Google Cloud
 Graph	Graph
 Graphite	グラファイト
+Guided welcome & simpler text	ガイド付きウェルカムとわかりやすい文章
 Hang from the edge like the notch, or float above it	ノッチのように端に付けるか、端から浮かせるか
 Hanging	吊り下げ
 Hanging joins the top edge like a laptop notch	吊り下げはノート PC のノッチのように上端につながります
@@ -286,10 +299,10 @@ Hidden on screen and encrypted for your Windows account	画面には表示せず
 Hide in fullscreen	全画面表示で隠す
 Hide the dock	ドックを隠す
 Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.	オンの間は Windows のタスクバーを隠します。ドックを右クリックすると [Windows タスクバーを表示] を選べます。
-Hides the dock and island with zero timer overhead in fullscreen games	フルスクリーンゲーム中はドックとアイランドを非表示にしタイマーを完全停止します
 Hold it down and drag	押したままドラッグ
-Hottest running app by CPU with quick End task popover	Hottest running app by CPU with quick End task popover
+Hottest running app by CPU with quick End task panel	CPU 使用率トップのアプリと終了パネル
 Hourly weather	時間ごとの天気
+Hover the top edge to access music, weather, calendar, notifications, files, and quick notes.	画面上端にカーソルを合わせると音楽・天気・予定・通知・ファイル・メモを開けます。
 How fast the dock moves	ドックが動く速さ
 How large the app icons are	アプリ アイコンの大きさ
 How long the pointer rests before it opens	開くまでポインターを置いておく時間
@@ -297,17 +310,18 @@ How long volume, caps lock… popups stay	音量や Caps Lock などのポップ
 How quickly the island opens and closes	アイランドが開閉する速さ
 How thick the dock is	ドックの太さ
 How thick the line is over maximised windows	最大化ウィンドウ上での線の太さ
-IMAP active · {}	IMAP active · {}
 Icon size	アイコンのサイズ
 Icon zoom	アイコンの拡大
 Icons grow under the pointer	ポインターの下のアイコンが大きくなります
 Images	画像
 Import JSON	Import JSON
 Import JSON & connect	Import JSON & connect
+Import your Google sign-in file to connect your calendar.	カレンダーを接続するには Google サインインファイルをインポートしてください。
 In Explorer and on the desktop; arrow keys go on, Space or Esc closes	エクスプローラーとデスクトップで。矢印キーで次へ、Space または Esc で閉じる
 In {} days	{} 日後
 Inbox zero	Inbox zero
 Independent fork of PixelPerch (MIT) © 2026 Rover1218 · Built with Rust & windows-rs	Independent fork of PixelPerch (MIT) © 2026 Rover1218 · Built with Rust & windows-rs
+Inline images & drop to notes folder	インライン画像表示とノートへのドロップ
 Install	インストール
 Install and restart	インストールして再起動
 Install update	更新をインストール
@@ -317,6 +331,7 @@ Installing…	インストール中…
 Into Word it needs Office or LibreOffice	Word への変換には Office か LibreOffice が必要です
 Into another format	別の形式に
 Island	アイランド
+Island (top of screen)	アイランド（画面上部）
 Island in the music's colour	アイランドを音楽の色に
 It couldn't be put in that folder: {}	そのフォルダーに配置できませんでした：{}
 It couldn't be saved	スクリーンショットを保存できませんでした
@@ -343,7 +358,7 @@ Keyboard language	キーボードの言語
 Language	言語
 Language and region	言語と地域
 Lap	Lap
-Largest app in memory with quick End task popover	Largest app in memory with quick End task popover
+Largest app in memory with quick End task panel	メモリ使用量トップのアプリと終了パネル
 Last: {}	前回：{}
 Last: {} · {}	前回：{} · {}
 Left	左
@@ -352,17 +367,18 @@ LibreOffice couldn't convert that file	LibreOffice でそのファイルを変�
 LibreOffice isn't there any more	LibreOffice が見つからなくなりました
 LibreOffice took too long	LibreOffice の処理に時間がかかりすぎました
 Line on Show desktop	デスクトップの表示の線
+Link notes with [[Inbox]] or organize ideas with #aurari #design	[[Inbox]] でノートをリンクし、#aurari #design で整理できます
 Links	リンク
 List	リスト
 Live RAM ring and gigabytes used	Live RAM ring and gigabytes used
-Live USD/EUR/GBP to BRL exchange rates (no API key)	Live USD/EUR/GBP to BRL exchange rates (no API key)
+Live USD/EUR/GBP to BRL exchange rates	USD/EUR/GBP から BRL の最新レート
 Live captions	ライブ キャプション
 Live download and upload throughput with sparkline	Live download and upload throughput with sparkline
-Live inbox unread count and preview via Google App Password (DPAPI)	Live inbox unread count and preview via Google App Password (DPAPI)
-Live processor load ring with Task Manager popover	Live processor load ring with Task Manager popover
+Live processor load ring with Task Manager panel	タスクマネージャーパネル付き CPU 使用率リング
+Live weather (optional)	リアルタイム天気（任意）
 Loading controls…	コントロールを読み込み中…
 Local	Local
-Local drive usage pill with drive list popover	ローカルドライブ使用量とドライブ一覧ポップオーバー
+Local drive usage pill with drive list panel	ドライブ一覧パネル付きストレージ使用率
 Location	位置情報
 Lock PC	PC をロック
 Lock screen	ロック画面
@@ -384,6 +400,7 @@ May	5月
 Measuring…	測定中…
 Media	メディア
 Media & audio	Media & audio
+Meet your new workspace	新しいワークスペース
 Memory	メモリ
 Memory usage	メモリ使用率
 Microphone	マイク
@@ -417,7 +434,7 @@ Music	音楽
 Muted	ミュート
 Muted apps	ミュートしたアプリ
 NET	ネット
-NVIDIA GPU temperature in user mode (no kernel driver)	ユーザーモードで NVIDIA GPU 温度を取得（カーネルドライバ不要）
+NVIDIA GPU temperature monitor	NVIDIA GPU 温度モニター
 Narrator	ナレーター
 Nearby sharing	近距離共有
 Needs Office or LibreOffice (free)	Office または LibreOffice（無料）が必要です
@@ -429,9 +446,11 @@ Network speed always shown	ネットワーク速度を常に表示
 Never	表示しない
 New canvas	New canvas
 New event	New event
+New first-time setup guide, clearer everyday language in Settings, and the Aurari theme as default.	新しい初回セットアップガイド、わかりやすい設定文言、Aurari テーマを標準化。
 New note	新しいメモ
 New notifications drop down from the island	新しい通知がアイランドから表示されます
 New notifications from your apps show up here	アプリからの新しい通知がここに表示されます
+Next	次へ
 Next Google Calendar or iCal event with live countdown	Next Google Calendar or iCal event with live countdown
 Next display	次の画面
 Next to the original, which is unchanged	元のファイルの隣に保存（元のファイルはそのまま）
@@ -475,6 +494,7 @@ Not supported on this Windows build	この Windows ビルドではサポート�
 Not there now	元の場所にありません
 Notch	ノッチ
 Notes	メモ
+Notes are saved as standard Markdown files on your PC. Connect an Obsidian folder anytime.	ノートは通常の Markdown ファイルとして PC に保存されます。いつでも Obsidian と連携できます。
 Nothing came out of that file	変換後のファイルが生成されませんでした
 Nothing copied yet	まだ何もコピーしていません
 Nothing on this day	この日の予定はありません
@@ -495,7 +515,6 @@ Now playing	再生中
 Now playing bar	再生中（バー）
 Now playing compact	再生中（コンパクト）
 Now playing mini	再生中（ミニ）
-OAuth 2.0 + PKCE (read & write events, DPAPI encrypted, no CASA audit).	OAuth 2.0 + PKCE (read & write events, DPAPI encrypted, no CASA audit).
 Ocean	オーシャン
 Oct	10月
 Of the words in the island, the dock and Settings	アイランド、ドック、設定の表示言語
@@ -511,7 +530,7 @@ On the closed island, between the cover and the bars	閉じたアイランドの
 On the island, 10 minutes before each one starts	各予定の 10 分前にアイランドに表示
 On the left, under “Settings for my calendars”, pick a calendar.	左側の「マイカレンダーの設定」でカレンダーを選びます。
 One moment	お待ちください
-One-click popover for Wi-Fi, Bluetooth, Hotspot and Airplane	One-click popover for Wi-Fi, Bluetooth, Hotspot and Airplane
+One-click panel for Wi-Fi, Bluetooth, Hotspot and Airplane	Wi-Fi・Bluetooth・ホットスポット・機内モードのパネル
 Only icons on the buttons	ボタンにはアイコンのみ
 Only read: Aurari Dock never changes your calendar.	読み取りのみ：Aurari Dock がカレンダーを変更することはありません。
 Only that screen's	その画面のアプリのみ
@@ -519,11 +538,12 @@ Opacity	不透明度
 Open	開く
 Open Aurari Dock Search directly from the dock	Open Aurari Dock Search directly from the dock
 Open Aurari Dock when you sign in	サインイン時に Aurari Dock を開く
+Open Aurari Studio	Aurari Studio を開く
 Open Calendar	カレンダーを開く
 Open Gmail	Open Gmail
 Open Google Calendar's settings with the button below.	下のボタンで Google カレンダーの設定を開きます。
-Open Notes	Open Notes
 Open Outlook's shared calendar settings with the button below.	下のボタンで Outlook の共有カレンダーの設定を開きます。
+Open Studio	Studio を開く
 Open Task Manager	タスク マネージャーを開く
 Open Todo	Open Todo
 Open Todoist's integration settings with the button below.	下のボタンで Todoist の連携設定を開きます。
@@ -534,6 +554,7 @@ Open config file	構成ファイルを開く
 Open corners	開いたときの角
 Open data folder	データ フォルダーを開く
 Open height	開いたときの高さ
+Open in Island	アイランドで開く
 Open licenses	Open licenses
 Open network	オープン ネットワーク
 Open task badge shared live with the Island Todo tab	Open task badge shared live with the Island Todo tab
@@ -553,21 +574,22 @@ Paste link	リンクを貼り付け
 Paste on click	クリックで貼り付け
 Pause	Pause
 Pause in games	ゲーム中は一時停止
-Pause notch	ノッチを一時停止
+Pause island	アイランドを一時停止
 Paused	一時停止中
 Permission wasn't given	許可されませんでした
 Pick an area or a window, from any app	どのアプリからでも範囲やウィンドウを選択
 Pin to taskbar	タスクバーにピン留めする
+Pin your favorite apps and add live widgets. Drag widgets directly on the Dock to reorder them.	よく使うアプリをピン留めし、ライブウィジェットを追加できます。ドック上でドラッグして並べ替え可能です。
 Pinned	ピン留め済み
 Pinned items are always kept	ピン留めした項目は常に保持されます
-Play/pause icon pill with full media popover	Play/pause icon pill with full media popover
+Play/pause icon pill with full media panel	フルメディアパネル付き再生/一時停止アイコン
 Player to follow	優先するプレーヤー
 Pomodoro	Pomodoro
 Pop up when Windows' banners are off	Windows の通知バナーがオフでもポップアップを表示
 Popup time	ポップアップの表示時間
 Popups	ポップアップ
 Power and battery	電源とバッテリー
-Precision stopwatch with lap history popover	Precision stopwatch with lap history popover
+Precision stopwatch with lap history panel	ラップ履歴パネル付きストップウォッチ
 Press Enter to save	Enter で保存
 Preview files with Space	Space でファイルをプレビュー
 Printers and scanners	プリンターとスキャナー
@@ -583,7 +605,7 @@ Quick controls	Quick controls
 Quick countdown presets (5, 15, 25, 60 min) in one click	Quick countdown presets (5, 15, 25, 60 min) in one click
 Quick microphone mute button with live in-use indicator	Quick microphone mute button with live in-use indicator
 Quick notes preview shared with the Island Notes tab	Quick notes preview shared with the Island Notes tab
-Quick popover listing recently opened files	Quick popover listing recently opened files
+Quick panel listing recently opened files	最近開いたファイルのクイックパネル
 Quick search	クイック検索
 Quick settings	クイック設定
 Quick settings button	クイック設定ボタン
@@ -602,6 +624,7 @@ Recovery	回復
 Recycle Bin	ごみ箱
 Recycle Bin is empty	ごみ箱は空です
 Refresh	更新
+Release notes on GitHub	GitHub でリリースノート
 Reminder	リマインダー
 Remote Desktop	リモート デスクトップ
 Remove	削除
@@ -609,6 +632,7 @@ Remove Aurari Dock	Aurari Dock を削除
 Remove Aurari Dock from this PC?	この PC から Aurari Dock を削除しますか？
 Remove arrows	矢印を削除
 Removing. Windows may ask for your permission…	削除しています。Windows から許可を求められる場合があります…
+Replace Windows taskbar with the Dock	Windows タスクバーをドックに置き換える
 Reset	Reset
 Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.	画面上部のアイランドにポインターを置くと開きます。Windows と一緒に起動します。これを含むすべての項目は設定にあります。
 Restart	再起動
@@ -623,8 +647,8 @@ Save	Save
 Save to Vault	Save to Vault
 Saved as {}	{} として保存しました
 Saved just now	たった今保存しました
-Saved {} (DPAPI) — checking inbox…	Saved {} (DPAPI) — checking inbox…
 Saved {} ago	{}前に保存しました
+Saved {} securely — checking inbox…	{} を安全に保存しました — 受信トレイ確認中…
 Say Yes when Windows asks	Windows から確認されたら [はい] を選んでください
 Screen	画面
 Screen {}	ディスプレイ {}
@@ -660,19 +684,22 @@ Show Windows taskbar	Windows タスクバーを表示
 Show Windows' taskbar	Windows のタスクバーを表示
 Show desktop	デスクトップの表示
 Show hidden icons	隠れているインジケーターを表示
+Show island	アイランドを表示
 Show it	ファイルを表示
-Show notch	ノッチを表示
 Show notifications	通知を表示
 Show tray icon	トレイアイコンを表示
+Show unread emails and previews directly from your Gmail	Gmail から未読メールとプレビューを表示
 Showers	にわか雨
 Shown when you have more than one; a click switches	キーボードの言語が複数あるときに表示し、クリックで言語を切り替えます
 Shows item count with quick open and empty actions	項目数を表示し、開く・空にする操作をすぐに行えます
 Shows when it's muted or in use; a click opens its settings	マイクのミュート中や使用中に表示し、クリックでマイクの設定を開きます
 Shrink to a thin line so it never covers tabs	細い線に縮めて、タブを隠さないようにします
 Side	位置
+Sign in securely with Google to view, create, and edit events.	Google で安全にログインし、予定の表示・作成・編集ができます。
 Sign-in options	サインイン オプション
 Silence Windows notification toasts in one click	Silence Windows notification toasts in one click
 Size	サイズ
+Skip	スキップ
 Sky icon paired with current weather condition	Sky icon paired with current weather condition
 Sleep	スリープ
 Snow	雪
@@ -692,6 +719,7 @@ Start settings	スタートの設定
 Start with Windows	Windows と一緒に起動
 Startup apps	スタートアップ アプリ
 Startup, updates and where the island shows	起動、更新、アイランドの表示場所
+Stay up to date with new features and fixes from GitHub	GitHub の新機能や修正を自動で受け取ります
 Sticky keys	固定キー
 Sticky keys aren't available	固定キーは利用できません
 Stopped; the rest wasn't converted	停止しました。残りは変換されていません
@@ -700,9 +728,9 @@ Storage	ストレージ
 Sun	日
 Sunrise & sunset	日の出・日の入り
 Sunset	サンセット
-Switch Smart Dock widget presets (also in the dock right-click menu)	Switch Smart Dock widget presets (also in the dock right-click menu)
 Switch Windows between Dark and Light mode in one click	Switch Windows between Dark and Light mode in one click
 Switch to Work or Gamer automatically when matching apps are focused	Switch to Work or Gamer automatically when matching apps are focused
+Switch widget presets (also in the Dock right-click menu)	ウィジェット構成を切り替え（ドックの右クリックからも可）
 Sync now	Sync now
 Sync, create and delete events directly with your phone and Google account	Sync, create and delete events directly with your phone and Google account
 Synced lyrics	同期歌詞
@@ -733,12 +761,13 @@ That kind of file can't be converted	その種類のファイルは変換でき�
 That link gives a web page, not a calendar: copy the secret (iCal) address.	そのリンクはカレンダーではなく Web ページです。非公開（iCal）アドレスをコピーしてください。
 That picture couldn't be written	その画像を書き込めませんでした
 That time is over	その時刻は過ぎています
+The Dock (bottom)	ドック（画面下部）
 The Windows logo in your accent colour, or in Windows' blue	Windows ロゴをアクセントカラーまたは Windows の青で表示
 The closed island stays a thin line; hover it to see the music	閉じたアイランドは細い線のままです。ポインターを合わせると音楽が表示されます
 The dock sits in the middle of this edge	ドックはこの端の中央に配置されます
+The island already shows the time when nothing is playing	何も再生していない時はアイランドに時刻が表示されます
 The last ones show here	最近のスクリーンショットがここに表示されます
 The link didn't answer: check the internet connection, or copy it again.	リンクから応答がありません。インターネット接続を確認するか、もう一度コピーしてください。
-The notch already shows the time when nothing is playing	何も再生していないときは、ノッチに時刻が表示されます
 The one playing	再生中のアプリ
 The shelf is full	シェルフがいっぱいです
 The update couldn't be put in place. Nothing has changed.	更新を適用できませんでした。何も変更されていません。
@@ -766,12 +795,14 @@ This file isn't whole ({} names)	このファイルは不完全です（名前 {
 This is Aurari Dock {}	Aurari Dock {} です
 This is the newest	最新バージョンです
 This needs Microsoft Office or LibreOffice	Microsoft Office または LibreOffice が必要です
+Three integrated tools designed to stay fast and out of your way.	軽快に連携し、作業を邪魔しない 3 つのツール。
 Three mini analog dials for global time zones	Three mini analog dials for global time zones
 Thu	木
 Thunderstorm	雷雨
 Time progress	時間の進捗
 Time's up	時間です
 Timer	タイマー
+Tip: Press Ctrl+Alt+N anytime to open Aurari Studio, or Alt+Space for quick search.	ヒント: Ctrl+Alt+N で Aurari Studio、Alt+Space でクイック検索が開きます。
 To {}  ·  {}%	{} に変換  ·  {}%
 To-dos	To-dos
 Today	今日
@@ -798,6 +829,7 @@ Turn auto-hide on	自動的に隠すをオン
 Turn off an app's banners in Windows to see it only here	通知をアイランドだけに表示するには、Windows でそのアプリの通知バナーをオフにします
 Turn on location for desktop apps to see networks	ネットワークを表示するには、デスクトップ アプリの位置情報をオンにしてください
 Turn on the color filter shortcut in Settings once	設定でカラー フィルターのショートカットを一度オンにしてください
+Type your city to show the forecast in the Island and Dock, or skip for now.	都市名を入力するとアイランドとドックに天気が表示されます（スキップ可）。
 Type your town to see it here	市区町村を入力するとここに表示されます
 Typing	入力
 Unavailable	利用不可
@@ -808,7 +840,7 @@ Unknown title	不明なタイトル
 Unpin from taskbar	タスクバーからピン留めを外す
 Unread WhatsApp badge and message preview from Windows notifications	Unread WhatsApp badge and message preview from Windows notifications
 Unread badges	未読バッジ
-Unread count and inbox preview via notifications or read-only IMAP	Unread count and inbox preview via notifications or read-only IMAP
+Unread count and inbox preview from notifications or Gmail	通知または Gmail から未読件数とプレビューを表示
 Unread notification count; click opens Notifications	Unread notification count; click opens Notifications
 Until {}	{} まで
 Untitled window	無題のウィンドウ
@@ -821,7 +853,8 @@ Updates	更新
 Updates come from the Microsoft Store	更新は Microsoft Store から配信されます
 Upload	アップロード
 Use Aurari Dock's taskbar	Aurari Dock のタスクバーを使う
-Using Windows notifications (no login required). Optional: IMAP App Password.	Using Windows notifications (no login required). Optional: IMAP App Password.
+Use default folder	標準フォルダを使う
+Using Windows notifications (no sign-in needed). Optional: connect Gmail directly.	Windows の通知を使用中（ログイン不要）。任意で Gmail を直接接続できます。
 VPN	VPN
 Vault	Vault
 Version {}	バージョン {}
@@ -842,9 +875,14 @@ Weather	天気
 Weather details	天気の詳細
 Weather status	天気ステータス
 Wed	水
+Welcome to Aurari Dock	Aurari Dock へようこそ
+Welcome to Aurari Studio	Aurari Studio へようこそ
+Welcome tour	初期ガイド
 What drops down from the island	アイランドから表示するもの
 What the closed island shows	閉じたアイランドに表示するもの
 What you copy, kept for later	コピーした内容を後で使えるよう保持
+What's new	新機能
+What's new in v{}	v{} の新機能
 Whatever you start shows up here	起動したものがここに表示されます
 WhatsApp	WhatsApp
 When a network connects or disconnects	ネットワークの接続時と切断時
@@ -900,14 +938,23 @@ Working on it…	処理中…
 World clocks	世界時計
 World time	世界時刻
 Write Markdown here…	Write Markdown here…
+Write Markdown notes, build visual Canvas boards, and explore your Graph — Obsidian-compatible.	Markdown ノート作成、Canvas ボード、グラフ探索が Obsidian 互換で行えます。
 W{}	第 {} 週
 Year progress	年の進捗
 Yesterday	昨日
+You can change your city anytime in the Island's Widgets tab.	都市名はアイランドのウィジェットタブからいつでも変更できます。
+You can restore the Windows taskbar anytime by right-clicking the Dock or tray icon.	ドックやトレイアイコンを右クリックすれば、いつでも Windows タスクバーに戻せます。
+You can switch to an existing Obsidian folder anytime.	既存の Obsidian フォルダへいつでも切り替えられます。
 You're all caught up	すべて確認済みです
+You're all set!	準備完了！
+Your Island, Dock, and Aurari Studio in one lightweight native app.	アイランド・ドック・Aurari Studio を 1 つの軽量ネイティブアプリに。
 Your calendars	カレンダー
 Your info	ユーザーの情報
+Your notes are plain Markdown and Canvas files stored right on your PC — fully compatible with Obsidian.	ノートは PC に保存される通常の Markdown / Canvas ファイルで、Obsidian と完全互換です。
+Your notes folder (optional)	ノートフォルダ（任意）
 Your {} minute timer	{} 分のタイマー
 admin	管理者
+e.g. São Paulo, Lisbon, London	例: 東京、大阪、福岡
 min	分
 not on this PC yet	この PC にはまだありません
 now	今

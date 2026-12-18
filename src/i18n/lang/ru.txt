@@ -1,6 +1,5 @@
 +{} more	еще +{}
 1 event	1 событие
-25/5/15 focus timer with popover controls and island alerts	25/5/15 focus timer with popover controls and island alerts
 7 days	7 дней
 A note before events	Напоминание перед событиями
 A thin strip at the end of the dock	Тонкая полоса в конце дока
@@ -54,10 +53,15 @@ Aurari Dock needs Windows 11.	Для Aurari Dock нужна Windows 11.
 Aurari Dock's controls on the island, or Windows' quick settings	Элементы управления Aurari Dock на острове или быстрые параметры Windows
 Aurari Dock's own dock	Собственный док Aurari Dock
 Aurari Studio	Aurari Studio
+Aurari Studio (Ctrl+Alt+N)	Aurari Studio (Ctrl+Alt+N)
+Aurari Studio: Notes, Canvas & Graph	Aurari Studio: Заметки, Canvas и Граф
 Auto	Авто
 Auto-hide	Автоскрытие
 Auto-switch profiles	Auto-switch profiles
 Automatic	Автоматически
+Automatically looks up lyrics using the song title and artist	Автоматически ищет текст песни по названию и исполнителю
+Automatically pauses the dock and island during fullscreen games	Автоматически приостанавливает панель и остров в полноэкранных играх
+Back	Назад
 Background	Фон
 Backlinks ({})	Backlinks ({})
 Battery	Батарея
@@ -90,6 +94,7 @@ Camera	Камера
 Can't be read	Не удается прочитать
 Cancel	Отмена
 Canvas	Canvas
+Canvas right-click menu & Ctrl+Z	Меню Canvas и Ctrl+Z
 Caps Lock	Caps Lock
 Capture a region or full screen from the dock	Capture a region or full screen from the dock
 Card color	Цвет карточки
@@ -97,10 +102,14 @@ Cast	Трансляция
 Change	Изменить
 Charging	Зарядка
 Check for updates	Проверить обновления
+Check for updates automatically	Проверять обновления автоматически
 Checking Gmail inbox…	Checking Gmail inbox…
 Checking the link…	Проверка ссылки…
+Choose Obsidian folder	Выбрать папку Obsidian
 Choose Vault folder	Choose Vault folder
 Choose files	Выбрать файлы
+Choose how Aurari Dock starts and stays up to date.	Выберите, как Aurari Dock запускается и обновляется.
+Choose your theme	Выберите тему
 Circular battery ring indicator	Circular battery ring indicator
 Clear	Очистить
 Clear all	Очистить все
@@ -141,18 +150,20 @@ Connected	Подключено
 Connected (read & write) · {} events synced	Connected (read & write) · {} events synced
 Connected (read-only) · {} events · Reconnect to enable writing	Connected (read-only) · {} events · Reconnect to enable writing
 Connected, secured	Подключено, защищено
+Continue	Продолжить
 Convert	Преобразовать
 Convert files	Преобразовать файлы
 Converted	Преобразовано
 Copied, and kept in the Tools tab	Скопировано и сохранено на вкладке «Инструменты»
 Copy	Копировать
-Copy "you@gmail.com xxxx xxxx xxxx xxxx" and press Paste email & password.	Copy "you@gmail.com xxxx xxxx xxxx xxxx" and press Paste email & password.
 Copy screenshots	Копировать снимки экрана
 Copy text, links, pictures or files and they show up here	Скопируйте текст, ссылки, изображения или файлы — они появятся здесь
 Copy the ICS link, then press Paste link.	Скопируйте ссылку ICS и нажмите «Вставить ссылку».
 Copy the link, then press Paste link.	Скопируйте ссылку и нажмите «Вставить ссылку».
+Copy your email and Google App Password, then click Paste email & password.	Скопируйте почту и пароль приложения Google и нажмите Вставить.
 Copy “Secret address in iCal format”, then press Paste link.	Скопируйте «Закрытый адрес в формате iCal» и нажмите «Вставить ссылку».
 Couldn't be opened	Не удалось открыть
+Couldn't check for updates	Не удалось проверить обновления
 Couldn't delete event — reconnect Google Calendar	Couldn't delete event — reconnect Google Calendar
 Couldn't save event — reconnect Google Calendar	Couldn't save event — reconnect Google Calendar
 Countdown finished	Countdown finished
@@ -164,8 +175,8 @@ Ctrl+Shift+S	Ctrl+Shift+S
 Ctrl+Space	Ctrl+Пробел
 Currency	Currency
 Current day name and month summary	Current day name and month summary
-Current sky icon and live temperature (Open-Meteo)	Current sky icon and live temperature (Open-Meteo)
-Current time paired with live Open-Meteo temperature	Current time paired with live Open-Meteo temperature
+Current sky icon and live temperature	Иконка погоды и текущая температура
+Current time paired with live temperature	Текущее время и температура
 DISK	ДИСК
 Data & about	Данные и сведения
 Data folder	Папка данных
@@ -181,19 +192,18 @@ Delete	Удалить
 Delete it?	Удалить?
 Delete settings and history too	Также удалить параметры и журнал
 Desktop PCs only	Только настольные ПК
-Digital UTC clock with world time zones popover	Digital UTC clock with world time zones popover
+Digital UTC clock with world time zones panel	Цифровые часы UTC с панелью часовых поясов
 Digital clock	Цифровые часы
 Disconnect	Отключиться
 Disconnected	Отключено
 Disconnected from Google Calendar.	Disconnected from Google Calendar.
 Display	Дисплей
-Display brightness level with interactive slider popover	Display brightness level with interactive slider popover
+Display brightness level with interactive slider panel	Яркость экрана с панелью регулировки
 Divider	Разделитель
 Do Not Disturb	Не беспокоить
 Dock widgets	Виджеты дока
 Down and up beside the icon, every second	Загрузка и отдача рядом со значком, каждую секунду
 Download	Загрузка
-Download the Desktop OAuth .json from Google Cloud and click Import JSON & connect.	Download the Desktop OAuth .json from Google Cloud and click Import JSON & connect.
 Drag all	Перетащить все
 Drag out again anywhere	Drag out again anywhere
 Drag over an area, or click a window  ·  Enter takes everything  ·  Esc	Выделите область или щелкните окно  ·  Enter — весь экран  ·  Esc
@@ -202,6 +212,7 @@ Drive {}	Диск {}
 Drives	Диски
 Drizzle	Морось
 Drop files here	Перетащите файлы сюда
+Drop images, PDFs, or notes onto the Island to save them straight to your notes folder with inline previews.	Перетаскивайте изображения, PDF и заметки на остров для сохранения в папку заметок.
 Drop pictures, videos or documents here	Перетащите сюда изображения, видео или документы
 Duplicate	Повторяющийся
 Dynamic Island and dock	Динамический остров и док
@@ -221,7 +232,6 @@ Expand	Expand
 Extend	Расширить
 Feb	Фев
 Feels like	Ощущается
-Fetched from LRCLIB using only the song title and artist	Загружается из LRCLIB только по названию песни и исполнителю
 File shelf	Полка файлов
 Files	Файлы
 Filled vertical power core meter	Filled vertical power core meter
@@ -235,6 +245,7 @@ Floating	Плавающий
 Floating shape only	Только для плавающей формы
 Focus	Focus
 Focus session complete — time for a break	Focus session complete — time for a break
+Focus timer with panel controls and island alerts	Таймер фокуса с панелью управления и уведомлениями
 Focused screen	Активный экран
 Fog	Туман
 Folder	Папка
@@ -246,12 +257,14 @@ Fonts	Шрифты
 For the weather in the Widgets tab	Для погоды на вкладке «Виджеты»
 Force end	Завершить принудительно
 Forest	Лес
+Format cards, connect arrows, change colors, undo/redo, and collapse the sidebar in one click.	Форматируйте карточки, соединяйте стрелки, меняйте цвета, отменяйте действия и сворачивайте панель.
 Found 1 event in {} ✓	Найдено 1 событие в «{}» ✓
 Found {} events in {} ✓	Событий в «{1}»: {0} ✓
 Free	Free
 Frequent	Частые
 Fri	Пт
-Full now playing pill with playback controls popover	Full now playing pill with playback controls popover
+Full Markdown editor, visual Canvas boards, and graph view compatible with Obsidian. Press Ctrl+Alt+N.	Редактор Markdown, доски Canvas и граф с поддержкой Obsidian. Нажмите Ctrl+Alt+N.
+Full now playing pill with playback controls panel	Текущий трек с панелью управления
 Full over maximised windows	Во всю ширину над развёрнутыми окнами
 Full screen	Весь экран
 Full width	Во всю ширину
@@ -264,17 +277,17 @@ Gap from edge	Отступ от края
 Gap from top	Отступ сверху
 General	Общие
 Get LibreOffice	Скачать LibreOffice
-GitHub couldn't be asked	Не удалось связаться с GitHub
+Get started	Начать
 Glass	Стекло
 Global	Global
 Gmail	Gmail
-Gmail (IMAP)	Gmail (IMAP)
+Gmail connected · {}	Gmail подключен · {}
 Google Calendar	Google Calendar
-Google Calendar (OAuth)	Google Calendar (OAuth)
 Google Calendar, Outlook or Todoist, by their secret link	Google Календарь, Outlook или Todoist по секретной ссылке
 Google Cloud	Google Cloud
 Graph	Graph
 Graphite	Графит
+Guided welcome & simpler text	Приветственный мастер и понятные тексты
 Hang from the edge like the notch, or float above it	Свисать с края, как вырез, или парить над ним
 Hanging	Подвесной
 Hanging joins the top edge like a laptop notch	Подвесной примыкает к верхнему краю, как вырез ноутбука
@@ -286,10 +299,10 @@ Hidden on screen and encrypted for your Windows account	Скрыто на экр
 Hide in fullscreen	Скрывать в полноэкранном режиме
 Hide the dock	Скрывать док
 Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.	Скрывает панель задач Windows. Вернуть: правый щелчок по доку › «Показать панель задач Windows».
-Hides the dock and island with zero timer overhead in fullscreen games	Скрывает док и островок в полноэкранных играх без фоновых таймеров
 Hold it down and drag	Зажмите и перетащите
-Hottest running app by CPU with quick End task popover	Hottest running app by CPU with quick End task popover
+Hottest running app by CPU with quick End task panel	Самое нагруженное приложение по ЦП
 Hourly weather	Почасовая погода
+Hover the top edge to access music, weather, calendar, notifications, files, and quick notes.	Наведите курсор вверх для доступа к музыке, погоде, календарю, уведомлениям и заметкам.
 How fast the dock moves	Как быстро движется док
 How large the app icons are	Размер значков приложений
 How long the pointer rests before it opens	Сколько держать указатель до открытия
@@ -297,17 +310,18 @@ How long volume, caps lock… popups stay	Сколько видны окна г�
 How quickly the island opens and closes	Как быстро остров открывается и закрывается
 How thick the dock is	Толщина дока
 How thick the line is over maximised windows	Толщина линии над развернутыми окнами
-IMAP active · {}	IMAP active · {}
 Icon size	Размер значков
 Icon zoom	Увеличение значков
 Icons grow under the pointer	Значки увеличиваются под указателем
 Images	Изображения
 Import JSON	Import JSON
 Import JSON & connect	Import JSON & connect
+Import your Google sign-in file to connect your calendar.	Импортируйте файл входа Google, чтобы подключить календарь.
 In Explorer and on the desktop; arrow keys go on, Space or Esc closes	В проводнике и на рабочем столе; стрелки — дальше, Пробел или Esc — закрыть
 In {} days	Через {} дн.
 Inbox zero	Inbox zero
 Independent fork of PixelPerch (MIT) © 2026 Rover1218 · Built with Rust & windows-rs	Independent fork of PixelPerch (MIT) © 2026 Rover1218 · Built with Rust & windows-rs
+Inline images & drop to notes folder	Встроенные изображения и сохранение в заметки
 Install	Установить
 Install and restart	Установить и перезапустить
 Install update	Установить обновление
@@ -317,6 +331,7 @@ Installing…	Установка…
 Into Word it needs Office or LibreOffice	Для Word нужен Office или LibreOffice
 Into another format	В другой формат
 Island	Остров
+Island (top of screen)	Остров (сверху экрана)
 Island in the music's colour	Остров в цвет музыки
 It couldn't be put in that folder: {}	Не удалось поместить в эту папку: {}
 It couldn't be saved	Не удалось сохранить снимок экрана
@@ -343,7 +358,7 @@ Keyboard language	Язык клавиатуры
 Language	Язык
 Language and region	Язык и регион
 Lap	Lap
-Largest app in memory with quick End task popover	Largest app in memory with quick End task popover
+Largest app in memory with quick End task panel	Крупнейшее приложение в памяти
 Last: {}	Последнее: {}
 Last: {} · {}	Последнее: {} · {}
 Left	Слева
@@ -352,17 +367,18 @@ LibreOffice couldn't convert that file	LibreOffice не удалось прео�
 LibreOffice isn't there any more	LibreOffice больше не найден
 LibreOffice took too long	LibreOffice слишком долго не отвечал
 Line on Show desktop	Линия на «Показать рабочий стол»
+Link notes with [[Inbox]] or organize ideas with #aurari #design	Связывайте заметки через [[Inbox]] и теги #aurari #design
 Links	Ссылки
 List	Список
 Live RAM ring and gigabytes used	Live RAM ring and gigabytes used
-Live USD/EUR/GBP to BRL exchange rates (no API key)	Live USD/EUR/GBP to BRL exchange rates (no API key)
+Live USD/EUR/GBP to BRL exchange rates	Курсы USD/EUR/GBP к BRL в реальном времени
 Live captions	Динамические субтитры
 Live download and upload throughput with sparkline	Live download and upload throughput with sparkline
-Live inbox unread count and preview via Google App Password (DPAPI)	Live inbox unread count and preview via Google App Password (DPAPI)
-Live processor load ring with Task Manager popover	Live processor load ring with Task Manager popover
+Live processor load ring with Task Manager panel	Кольцо загрузки ЦП с панелью диспетчера
+Live weather (optional)	Погода (необязательно)
 Loading controls…	Загрузка элементов управления…
 Local	Local
-Local drive usage pill with drive list popover	Индикатор диска со списком всех локальных дисков
+Local drive usage pill with drive list panel	Использование дисков с панелью списка
 Location	Расположение
 Lock PC	Блокировка
 Lock screen	Экран блокировки
@@ -384,6 +400,7 @@ May	Май
 Measuring…	Измерение…
 Media	Медиа
 Media & audio	Media & audio
+Meet your new workspace	Ваше новое пространство
 Memory	Память
 Memory usage	Использование памяти
 Microphone	Микрофон
@@ -417,7 +434,7 @@ Music	Музыка
 Muted	Без звука
 Muted apps	Заглушенные приложения
 NET	СЕТЬ
-NVIDIA GPU temperature in user mode (no kernel driver)	Температура NVIDIA GPU в пользовательском режиме (без драйвера ядра)
+NVIDIA GPU temperature monitor	Монитор температуры GPU NVIDIA
 Narrator	Экранный диктор
 Nearby sharing	Обмен с устройствами поблизости
 Needs Office or LibreOffice (free)	Нужен Office или LibreOffice (бесплатно)
@@ -429,9 +446,11 @@ Network speed always shown	Всегда показывать скорость с
 Never	Никогда
 New canvas	New canvas
 New event	New event
+New first-time setup guide, clearer everyday language in Settings, and the Aurari theme as default.	Новый мастер настройки, понятные тексты и тема Aurari по умолчанию.
 New note	Новая заметка
 New notifications drop down from the island	Новые уведомления выпадают из острова
 New notifications from your apps show up here	Здесь появляются новые уведомления от приложений
+Next	Далее
 Next Google Calendar or iCal event with live countdown	Next Google Calendar or iCal event with live countdown
 Next display	Следующий экран
 Next to the original, which is unchanged	Рядом с оригиналом, который не изменяется
@@ -475,6 +494,7 @@ Not supported on this Windows build	Не поддерживается в это�
 Not there now	Больше нет на месте
 Notch	Вырез
 Notes	Заметки
+Notes are saved as standard Markdown files on your PC. Connect an Obsidian folder anytime.	Заметки хранятся на ПК в формате Markdown. Папку Obsidian можно подключить в любой момент.
 Nothing came out of that file	При преобразовании не создано ни одного файла
 Nothing copied yet	Пока ничего не скопировано
 Nothing on this day	В этот день ничего нет
@@ -495,7 +515,6 @@ Now playing	Сейчас играет
 Now playing bar	Плеер (шкала)
 Now playing compact	Плеер (компакт)
 Now playing mini	Плеер (мини)
-OAuth 2.0 + PKCE (read & write events, DPAPI encrypted, no CASA audit).	OAuth 2.0 + PKCE (read & write events, DPAPI encrypted, no CASA audit).
 Ocean	Океан
 Oct	Окт
 Of the words in the island, the dock and Settings	Текста на острове, в доке и в параметрах
@@ -511,7 +530,7 @@ On the closed island, between the cover and the bars	На закрытом ос�
 On the island, 10 minutes before each one starts	На острове, за 10 минут до начала каждого
 On the left, under “Settings for my calendars”, pick a calendar.	Слева в разделе «Настройки моих календарей» выберите календарь.
 One moment	Минутку
-One-click popover for Wi-Fi, Bluetooth, Hotspot and Airplane	One-click popover for Wi-Fi, Bluetooth, Hotspot and Airplane
+One-click panel for Wi-Fi, Bluetooth, Hotspot and Airplane	Панель Wi-Fi, Bluetooth, точки доступа и авиарежима
 Only icons on the buttons	Только значки на кнопках
 Only read: Aurari Dock never changes your calendar.	Только чтение: Aurari Dock никогда не изменяет ваш календарь.
 Only that screen's	Только этого экрана
@@ -519,11 +538,12 @@ Opacity	Непрозрачность
 Open	Открыть
 Open Aurari Dock Search directly from the dock	Open Aurari Dock Search directly from the dock
 Open Aurari Dock when you sign in	Открывать Aurari Dock при входе в систему
+Open Aurari Studio	Открыть Aurari Studio
 Open Calendar	Открыть календарь
 Open Gmail	Open Gmail
 Open Google Calendar's settings with the button below.	Откройте настройки Google Календаря кнопкой ниже.
-Open Notes	Open Notes
 Open Outlook's shared calendar settings with the button below.	Откройте параметры общих календарей Outlook кнопкой ниже.
+Open Studio	Открыть Studio
 Open Task Manager	Открыть Диспетчер задач
 Open Todo	Open Todo
 Open Todoist's integration settings with the button below.	Откройте настройки интеграций Todoist кнопкой ниже.
@@ -534,6 +554,7 @@ Open config file	Открыть файл конфигурации
 Open corners	Углы в открытом виде
 Open data folder	Открыть папку данных
 Open height	Высота в открытом виде
+Open in Island	Открыть в острове
 Open licenses	Open licenses
 Open network	Открытая сеть
 Open task badge shared live with the Island Todo tab	Open task badge shared live with the Island Todo tab
@@ -553,21 +574,22 @@ Paste link	Вставить ссылку
 Paste on click	Вставлять по щелчку
 Pause	Pause
 Pause in games	Пауза в играх
-Pause notch	Приостановить вырез
+Pause island	Приостановить остров
 Paused	Пауза
 Permission wasn't given	разрешение не получено
 Pick an area or a window, from any app	Выберите область или окно в любом приложении
 Pin to taskbar	Закрепить на панели задач
+Pin your favorite apps and add live widgets. Drag widgets directly on the Dock to reorder them.	Закрепляйте приложения и добавляйте виджеты. Перетаскивайте их прямо на панели.
 Pinned	Закреплённые
 Pinned items are always kept	Закрепленные элементы сохраняются всегда
-Play/pause icon pill with full media popover	Play/pause icon pill with full media popover
+Play/pause icon pill with full media panel	Кнопка воспроизведения с полной панелью
 Player to follow	Предпочитаемый плеер
 Pomodoro	Pomodoro
 Pop up when Windows' banners are off	Показывать уведомления и без баннеров Windows
 Popup time	Время показа окон
 Popups	Всплывающие окна
 Power and battery	Питание и батарея
-Precision stopwatch with lap history popover	Precision stopwatch with lap history popover
+Precision stopwatch with lap history panel	Точный секундомер с историей кругов
 Press Enter to save	Нажмите Enter, чтобы сохранить
 Preview files with Space	Просмотр файлов клавишей Пробел
 Printers and scanners	Принтеры и сканеры
@@ -583,7 +605,7 @@ Quick controls	Quick controls
 Quick countdown presets (5, 15, 25, 60 min) in one click	Quick countdown presets (5, 15, 25, 60 min) in one click
 Quick microphone mute button with live in-use indicator	Quick microphone mute button with live in-use indicator
 Quick notes preview shared with the Island Notes tab	Quick notes preview shared with the Island Notes tab
-Quick popover listing recently opened files	Quick popover listing recently opened files
+Quick panel listing recently opened files	Панель недавно открытых файлов
 Quick search	Быстрый поиск
 Quick settings	Быстрые настройки
 Quick settings button	Кнопка быстрых настроек
@@ -602,6 +624,7 @@ Recovery	Восстановление
 Recycle Bin	Корзина
 Recycle Bin is empty	Корзина пуста
 Refresh	Обновить
+Release notes on GitHub	Примечания на GitHub
 Reminder	Напоминание
 Remote Desktop	Удаленный рабочий стол
 Remove	Удалить
@@ -609,6 +632,7 @@ Remove Aurari Dock	Удалить Aurari Dock
 Remove Aurari Dock from this PC?	Удалить Aurari Dock с этого компьютера?
 Remove arrows	Удалить стрелки
 Removing. Windows may ask for your permission…	Удаление. Windows может запросить разрешение…
+Replace Windows taskbar with the Dock	Заменить панель задач Windows на Dock
 Reset	Reset
 Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.	Наведите указатель на остров вверху экрана, чтобы открыть его. Он запускается вместе с Windows; это и все остальное настраивается в его параметрах.
 Restart	Перезапустить
@@ -623,8 +647,8 @@ Save	Save
 Save to Vault	Save to Vault
 Saved as {}	Сохранено как {}
 Saved just now	Сохранено только что
-Saved {} (DPAPI) — checking inbox…	Saved {} (DPAPI) — checking inbox…
 Saved {} ago	Сохранено {} назад
+Saved {} securely — checking inbox…	{} безопасно сохранено — проверка…
 Say Yes when Windows asks	Нажмите «Да», когда Windows спросит
 Screen	Экран
 Screen {}	Экран {}
@@ -660,19 +684,22 @@ Show Windows taskbar	Показать панель задач Windows
 Show Windows' taskbar	Показать панель задач Windows
 Show desktop	Показать рабочий стол
 Show hidden icons	Показать скрытые значки
+Show island	Показать остров
 Show it	Показать
-Show notch	Показать вырез
 Show notifications	Показывать уведомления
 Show tray icon	Показывать значок в трее
+Show unread emails and previews directly from your Gmail	Непрочитанные письма и превью из Gmail
 Showers	Ливни
 Shown when you have more than one; a click switches	Виден при нескольких языках ввода. Щелчок меняет язык
 Shows item count with quick open and empty actions	Показывает число элементов и позволяет быстро открыть или очистить корзину
 Shows when it's muted or in use; a click opens its settings	Виден, когда микрофон отключён или занят. Щелчок открывает параметры микрофона
 Shrink to a thin line so it never covers tabs	Сжимать в тонкую линию, чтобы не закрывать вкладки
 Side	Сторона
+Sign in securely with Google to view, create, and edit events.	Безопасный вход через Google для просмотра и создания событий.
 Sign-in options	Варианты входа
 Silence Windows notification toasts in one click	Silence Windows notification toasts in one click
 Size	Размер
+Skip	Пропустить
 Sky icon paired with current weather condition	Sky icon paired with current weather condition
 Sleep	Сон
 Snow	Снег
@@ -692,6 +719,7 @@ Start settings	Параметры меню «Пуск»
 Start with Windows	Запускать вместе с Windows
 Startup apps	Автозагрузка
 Startup, updates and where the island shows	Запуск, обновления и где показывается остров
+Stay up to date with new features and fixes from GitHub	Получайте новые функции и исправления с GitHub
 Sticky keys	Залипание клавиш
 Sticky keys aren't available	Залипание клавиш недоступно
 Stopped; the rest wasn't converted	Остановлено; остальное не преобразовано
@@ -700,9 +728,9 @@ Storage	Память
 Sun	Вс
 Sunrise & sunset	Восход и закат
 Sunset	Закат
-Switch Smart Dock widget presets (also in the dock right-click menu)	Switch Smart Dock widget presets (also in the dock right-click menu)
 Switch Windows between Dark and Light mode in one click	Switch Windows between Dark and Light mode in one click
 Switch to Work or Gamer automatically when matching apps are focused	Switch to Work or Gamer automatically when matching apps are focused
+Switch widget presets (also in the Dock right-click menu)	Переключение наборов виджетов (также в меню Dock)
 Sync now	Sync now
 Sync, create and delete events directly with your phone and Google account	Sync, create and delete events directly with your phone and Google account
 Synced lyrics	Синхронизированный текст
@@ -733,12 +761,13 @@ That kind of file can't be converted	Файлы такого типа нельз
 That link gives a web page, not a calendar: copy the secret (iCal) address.	Эта ссылка ведет на веб-страницу, а не на календарь: скопируйте секретный адрес (iCal).
 That picture couldn't be written	Не удалось записать изображение
 That time is over	Это время уже прошло
+The Dock (bottom)	Панель Dock (снизу)
 The Windows logo in your accent colour, or in Windows' blue	Логотип Windows в цвете акцента или в синем цвете Windows
 The closed island stays a thin line; hover it to see the music	Закрытый остров остаётся тонкой линией; наведите указатель, чтобы увидеть музыку
 The dock sits in the middle of this edge	Док располагается посередине этого края
+The island already shows the time when nothing is playing	Остров уже показывает время, когда ничего не играет
 The last ones show here	Здесь появятся последние снимки экрана
 The link didn't answer: check the internet connection, or copy it again.	Ссылка не отвечает: проверьте подключение к Интернету или скопируйте ее снова.
-The notch already shows the time when nothing is playing	Вырез и так показывает время, когда ничего не играет
 The one playing	Активный плеер
 The shelf is full	Полка заполнена
 The update couldn't be put in place. Nothing has changed.	Не удалось установить обновление. Ничего не изменилось.
@@ -766,12 +795,14 @@ This file isn't whole ({} names)	Файл поврежден (имен: {})
 This is Aurari Dock {}	Это Aurari Dock {}
 This is the newest	Это последняя версия
 This needs Microsoft Office or LibreOffice	Для этого нужен Microsoft Office или LibreOffice
+Three integrated tools designed to stay fast and out of your way.	Три встроенных инструмента, работающих быстро и ненавязчиво.
 Three mini analog dials for global time zones	Three mini analog dials for global time zones
 Thu	Чт
 Thunderstorm	Гроза
 Time progress	Прогресс времени
 Time's up	Время вышло
 Timer	Таймер
+Tip: Press Ctrl+Alt+N anytime to open Aurari Studio, or Alt+Space for quick search.	Совет: Ctrl+Alt+N открывает Aurari Studio, Alt+Space — быстрый поиск.
 To {}  ·  {}%	В {}  ·  {}%
 To-dos	To-dos
 Today	Сегодня
@@ -798,6 +829,7 @@ Turn auto-hide on	Включить автоскрытие
 Turn off an app's banners in Windows to see it only here	Отключите баннеры приложения в Windows, чтобы видеть уведомления только на острове
 Turn on location for desktop apps to see networks	Включите доступ к расположению для классических приложений, чтобы видеть сети
 Turn on the color filter shortcut in Settings once	Один раз включите сочетание клавиш для цветовых фильтров в Параметрах
+Type your city to show the forecast in the Island and Dock, or skip for now.	Введите город для прогноза погоды или пропустите этот шаг.
 Type your town to see it here	Введите свой город, чтобы видеть погоду здесь
 Typing	Ввод
 Unavailable	Недоступно
@@ -808,7 +840,7 @@ Unknown title	Без названия
 Unpin from taskbar	Открепить от панели задач
 Unread WhatsApp badge and message preview from Windows notifications	Unread WhatsApp badge and message preview from Windows notifications
 Unread badges	Значки непрочитанного
-Unread count and inbox preview via notifications or read-only IMAP	Unread count and inbox preview via notifications or read-only IMAP
+Unread count and inbox preview from notifications or Gmail	Счётчик непрочитанных и превью из уведомлений или Gmail
 Unread notification count; click opens Notifications	Unread notification count; click opens Notifications
 Until {}	До {}
 Untitled window	Окно без названия
@@ -821,7 +853,8 @@ Updates	Обновления
 Updates come from the Microsoft Store	Обновления приходят из Microsoft Store
 Upload	Отдача
 Use Aurari Dock's taskbar	Использовать панель задач Aurari Dock
-Using Windows notifications (no login required). Optional: IMAP App Password.	Using Windows notifications (no login required). Optional: IMAP App Password.
+Use default folder	Использовать стандартную папку
+Using Windows notifications (no sign-in needed). Optional: connect Gmail directly.	Используются уведомления Windows (без входа). Необязательно: подключить Gmail.
 VPN	VPN
 Vault	Vault
 Version {}	Версия {}
@@ -842,9 +875,14 @@ Weather	Погода
 Weather details	Детали погоды
 Weather status	Статус погоды
 Wed	Ср
+Welcome to Aurari Dock	Добро пожаловать в Aurari Dock
+Welcome to Aurari Studio	Добро пожаловать в Aurari Studio
+Welcome tour	Обзор
 What drops down from the island	Что выпадает из острова
 What the closed island shows	Что показывает закрытый остров
 What you copy, kept for later	Скопированное, сохраненное на потом
+What's new	Что нового
+What's new in v{}	Что нового в v{}
 Whatever you start shows up here	Здесь появится все, что вы запустите
 WhatsApp	WhatsApp
 When a network connects or disconnects	Когда сеть подключается или отключается
@@ -900,14 +938,23 @@ Working on it…	Выполняется…
 World clocks	Мировые часы
 World time	Мировое время
 Write Markdown here…	Write Markdown here…
+Write Markdown notes, build visual Canvas boards, and explore your Graph — Obsidian-compatible.	Пишите заметки Markdown, создавайте Canvas-доски и изучайте граф — совместимо с Obsidian.
 W{}	Нед. {}
 Year progress	Прогресс года
 Yesterday	Вчера
+You can change your city anytime in the Island's Widgets tab.	Город можно изменить в любой момент во вкладке виджетов на острове.
+You can restore the Windows taskbar anytime by right-clicking the Dock or tray icon.	Панель задач Windows всегда можно вернуть через правый клик по Dock или трею.
+You can switch to an existing Obsidian folder anytime.	Переключиться на существующую папку Obsidian можно в любой момент.
 You're all caught up	Новых уведомлений нет
+You're all set!	Всё готово!
+Your Island, Dock, and Aurari Studio in one lightweight native app.	Остров, Dock и Aurari Studio в одном лёгком нативном приложении.
 Your calendars	Ваши календари
 Your info	Ваши данные
+Your notes are plain Markdown and Canvas files stored right on your PC — fully compatible with Obsidian.	Заметки хранятся на ПК как обычные файлы Markdown и Canvas — совместимо с Obsidian.
+Your notes folder (optional)	Папка заметок (необязательно)
 Your {} minute timer	Таймер на {} мин
 admin	админ
+e.g. São Paulo, Lisbon, London	напр. Москва, Казань
 min	мин
 not on this PC yet	пока нет на этом компьютере
 now	сейчас

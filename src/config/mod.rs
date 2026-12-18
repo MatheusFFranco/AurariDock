@@ -134,7 +134,7 @@ impl Default for General {
     fn default() -> Self {
         Self {
             start_with_windows: true,
-            updates: false,
+            updates: true,
             show_tray_icon: true,
             follow: FollowMode::Focused,
             fixed_monitor: None,
@@ -880,7 +880,7 @@ impl Default for Config {
         let mut c = Self {
             general: General::default(),
             island: IslandCfg::default(),
-            theme: "glass".into(),
+            theme: "aurari".into(),
             themes: BTreeMap::new(),
             panels: PANELS.map(String::from).to_vec(),
             panels_version: 0,
@@ -1191,7 +1191,8 @@ speed = \"quick\"
     fn empty_text_gives_defaults() {
         let c = parse("").unwrap();
         assert_eq!(c.panels, PANELS);
-        assert_eq!(c.theme, "glass");
+        assert_eq!(c.theme, "aurari");
+        assert!(c.general.updates);
         assert!(!c.music.lyrics);
         assert_eq!(c.clipboard.max_items, 200);
         assert_eq!(c.island.collapsed_w, 200.0);

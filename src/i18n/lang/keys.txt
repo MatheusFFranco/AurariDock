@@ -1,6 +1,5 @@
 +{} more
 1 event
-25/5/15 focus timer with popover controls and island alerts
 7 days
 A note before events
 A thin strip at the end of the dock
@@ -54,10 +53,15 @@ Aurari Dock needs Windows 11.
 Aurari Dock's controls on the island, or Windows' quick settings
 Aurari Dock's own dock
 Aurari Studio
+Aurari Studio (Ctrl+Alt+N)
+Aurari Studio: Notes, Canvas & Graph
 Auto
 Auto-hide
 Auto-switch profiles
 Automatic
+Automatically looks up lyrics using the song title and artist
+Automatically pauses the dock and island during fullscreen games
+Back
 Background
 Backlinks ({})
 Battery
@@ -90,6 +94,7 @@ Camera
 Can't be read
 Cancel
 Canvas
+Canvas right-click menu & Ctrl+Z
 Caps Lock
 Capture a region or full screen from the dock
 Card color
@@ -97,10 +102,14 @@ Cast
 Change
 Charging
 Check for updates
+Check for updates automatically
 Checking Gmail inbox…
 Checking the link…
+Choose Obsidian folder
 Choose Vault folder
 Choose files
+Choose how Aurari Dock starts and stays up to date.
+Choose your theme
 Circular battery ring indicator
 Clear
 Clear all
@@ -141,18 +150,20 @@ Connected
 Connected (read & write) · {} events synced
 Connected (read-only) · {} events · Reconnect to enable writing
 Connected, secured
+Continue
 Convert
 Convert files
 Converted
 Copied, and kept in the Tools tab
 Copy
-Copy "you@gmail.com xxxx xxxx xxxx xxxx" and press Paste email & password.
 Copy screenshots
 Copy text, links, pictures or files and they show up here
 Copy the ICS link, then press Paste link.
 Copy the link, then press Paste link.
+Copy your email and Google App Password, then click Paste email & password.
 Copy “Secret address in iCal format”, then press Paste link.
 Couldn't be opened
+Couldn't check for updates
 Couldn't delete event — reconnect Google Calendar
 Couldn't save event — reconnect Google Calendar
 Countdown finished
@@ -164,8 +175,8 @@ Ctrl+Shift+S
 Ctrl+Space
 Currency
 Current day name and month summary
-Current sky icon and live temperature (Open-Meteo)
-Current time paired with live Open-Meteo temperature
+Current sky icon and live temperature
+Current time paired with live temperature
 DISK
 Data & about
 Data folder
@@ -181,19 +192,18 @@ Delete
 Delete it?
 Delete settings and history too
 Desktop PCs only
-Digital UTC clock with world time zones popover
+Digital UTC clock with world time zones panel
 Digital clock
 Disconnect
 Disconnected
 Disconnected from Google Calendar.
 Display
-Display brightness level with interactive slider popover
+Display brightness level with interactive slider panel
 Divider
 Do Not Disturb
 Dock widgets
 Down and up beside the icon, every second
 Download
-Download the Desktop OAuth .json from Google Cloud and click Import JSON & connect.
 Drag all
 Drag out again anywhere
 Drag over an area, or click a window  ·  Enter takes everything  ·  Esc
@@ -202,6 +212,7 @@ Drive {}
 Drives
 Drizzle
 Drop files here
+Drop images, PDFs, or notes onto the Island to save them straight to your notes folder with inline previews.
 Drop pictures, videos or documents here
 Duplicate
 Dynamic Island and dock
@@ -221,7 +232,6 @@ Expand
 Extend
 Feb
 Feels like
-Fetched from LRCLIB using only the song title and artist
 File shelf
 Files
 Filled vertical power core meter
@@ -235,6 +245,7 @@ Floating
 Floating shape only
 Focus
 Focus session complete — time for a break
+Focus timer with panel controls and island alerts
 Focused screen
 Fog
 Folder
@@ -246,12 +257,14 @@ Fonts
 For the weather in the Widgets tab
 Force end
 Forest
+Format cards, connect arrows, change colors, undo/redo, and collapse the sidebar in one click.
 Found 1 event in {} ✓
 Found {} events in {} ✓
 Free
 Frequent
 Fri
-Full now playing pill with playback controls popover
+Full Markdown editor, visual Canvas boards, and graph view compatible with Obsidian. Press Ctrl+Alt+N.
+Full now playing pill with playback controls panel
 Full over maximised windows
 Full screen
 Full width
@@ -264,17 +277,17 @@ Gap from edge
 Gap from top
 General
 Get LibreOffice
-GitHub couldn't be asked
+Get started
 Glass
 Global
 Gmail
-Gmail (IMAP)
+Gmail connected · {}
 Google Calendar
-Google Calendar (OAuth)
 Google Calendar, Outlook or Todoist, by their secret link
 Google Cloud
 Graph
 Graphite
+Guided welcome & simpler text
 Hang from the edge like the notch, or float above it
 Hanging
 Hanging joins the top edge like a laptop notch
@@ -286,10 +299,10 @@ Hidden on screen and encrypted for your Windows account
 Hide in fullscreen
 Hide the dock
 Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.
-Hides the dock and island with zero timer overhead in fullscreen games
 Hold it down and drag
-Hottest running app by CPU with quick End task popover
+Hottest running app by CPU with quick End task panel
 Hourly weather
+Hover the top edge to access music, weather, calendar, notifications, files, and quick notes.
 How fast the dock moves
 How large the app icons are
 How long the pointer rests before it opens
@@ -297,17 +310,18 @@ How long volume, caps lock… popups stay
 How quickly the island opens and closes
 How thick the dock is
 How thick the line is over maximised windows
-IMAP active · {}
 Icon size
 Icon zoom
 Icons grow under the pointer
 Images
 Import JSON
 Import JSON & connect
+Import your Google sign-in file to connect your calendar.
 In Explorer and on the desktop; arrow keys go on, Space or Esc closes
 In {} days
 Inbox zero
 Independent fork of PixelPerch (MIT) © 2026 Rover1218 · Built with Rust & windows-rs
+Inline images & drop to notes folder
 Install
 Install and restart
 Install update
@@ -317,6 +331,7 @@ Installing…
 Into Word it needs Office or LibreOffice
 Into another format
 Island
+Island (top of screen)
 Island in the music's colour
 It couldn't be put in that folder: {}
 It couldn't be saved
@@ -343,7 +358,7 @@ Keyboard language
 Language
 Language and region
 Lap
-Largest app in memory with quick End task popover
+Largest app in memory with quick End task panel
 Last: {}
 Last: {} · {}
 Left
@@ -352,17 +367,18 @@ LibreOffice couldn't convert that file
 LibreOffice isn't there any more
 LibreOffice took too long
 Line on Show desktop
+Link notes with [[Inbox]] or organize ideas with #aurari #design
 Links
 List
 Live RAM ring and gigabytes used
-Live USD/EUR/GBP to BRL exchange rates (no API key)
+Live USD/EUR/GBP to BRL exchange rates
 Live captions
 Live download and upload throughput with sparkline
-Live inbox unread count and preview via Google App Password (DPAPI)
-Live processor load ring with Task Manager popover
+Live processor load ring with Task Manager panel
+Live weather (optional)
 Loading controls…
 Local
-Local drive usage pill with drive list popover
+Local drive usage pill with drive list panel
 Location
 Lock PC
 Lock screen
@@ -384,6 +400,7 @@ May
 Measuring…
 Media
 Media & audio
+Meet your new workspace
 Memory
 Memory usage
 Microphone
@@ -417,7 +434,7 @@ Music
 Muted
 Muted apps
 NET
-NVIDIA GPU temperature in user mode (no kernel driver)
+NVIDIA GPU temperature monitor
 Narrator
 Nearby sharing
 Needs Office or LibreOffice (free)
@@ -429,9 +446,11 @@ Network speed always shown
 Never
 New canvas
 New event
+New first-time setup guide, clearer everyday language in Settings, and the Aurari theme as default.
 New note
 New notifications drop down from the island
 New notifications from your apps show up here
+Next
 Next Google Calendar or iCal event with live countdown
 Next display
 Next to the original, which is unchanged
@@ -475,6 +494,7 @@ Not supported on this Windows build
 Not there now
 Notch
 Notes
+Notes are saved as standard Markdown files on your PC. Connect an Obsidian folder anytime.
 Nothing came out of that file
 Nothing copied yet
 Nothing on this day
@@ -495,7 +515,6 @@ Now playing
 Now playing bar
 Now playing compact
 Now playing mini
-OAuth 2.0 + PKCE (read & write events, DPAPI encrypted, no CASA audit).
 Ocean
 Oct
 Of the words in the island, the dock and Settings
@@ -511,7 +530,7 @@ On the closed island, between the cover and the bars
 On the island, 10 minutes before each one starts
 On the left, under “Settings for my calendars”, pick a calendar.
 One moment
-One-click popover for Wi-Fi, Bluetooth, Hotspot and Airplane
+One-click panel for Wi-Fi, Bluetooth, Hotspot and Airplane
 Only icons on the buttons
 Only read: Aurari Dock never changes your calendar.
 Only that screen's
@@ -519,11 +538,12 @@ Opacity
 Open
 Open Aurari Dock Search directly from the dock
 Open Aurari Dock when you sign in
+Open Aurari Studio
 Open Calendar
 Open Gmail
 Open Google Calendar's settings with the button below.
-Open Notes
 Open Outlook's shared calendar settings with the button below.
+Open Studio
 Open Task Manager
 Open Todo
 Open Todoist's integration settings with the button below.
@@ -534,6 +554,7 @@ Open config file
 Open corners
 Open data folder
 Open height
+Open in Island
 Open licenses
 Open network
 Open task badge shared live with the Island Todo tab
@@ -553,21 +574,22 @@ Paste link
 Paste on click
 Pause
 Pause in games
-Pause notch
+Pause island
 Paused
 Permission wasn't given
 Pick an area or a window, from any app
 Pin to taskbar
+Pin your favorite apps and add live widgets. Drag widgets directly on the Dock to reorder them.
 Pinned
 Pinned items are always kept
-Play/pause icon pill with full media popover
+Play/pause icon pill with full media panel
 Player to follow
 Pomodoro
 Pop up when Windows' banners are off
 Popup time
 Popups
 Power and battery
-Precision stopwatch with lap history popover
+Precision stopwatch with lap history panel
 Press Enter to save
 Preview files with Space
 Printers and scanners
@@ -583,7 +605,7 @@ Quick controls
 Quick countdown presets (5, 15, 25, 60 min) in one click
 Quick microphone mute button with live in-use indicator
 Quick notes preview shared with the Island Notes tab
-Quick popover listing recently opened files
+Quick panel listing recently opened files
 Quick search
 Quick settings
 Quick settings button
@@ -602,6 +624,7 @@ Recovery
 Recycle Bin
 Recycle Bin is empty
 Refresh
+Release notes on GitHub
 Reminder
 Remote Desktop
 Remove
@@ -609,6 +632,7 @@ Remove Aurari Dock
 Remove Aurari Dock from this PC?
 Remove arrows
 Removing. Windows may ask for your permission…
+Replace Windows taskbar with the Dock
 Reset
 Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.
 Restart
@@ -623,8 +647,8 @@ Save
 Save to Vault
 Saved as {}
 Saved just now
-Saved {} (DPAPI) — checking inbox…
 Saved {} ago
+Saved {} securely — checking inbox…
 Say Yes when Windows asks
 Screen
 Screen {}
@@ -660,19 +684,22 @@ Show Windows taskbar
 Show Windows' taskbar
 Show desktop
 Show hidden icons
+Show island
 Show it
-Show notch
 Show notifications
 Show tray icon
+Show unread emails and previews directly from your Gmail
 Showers
 Shown when you have more than one; a click switches
 Shows item count with quick open and empty actions
 Shows when it's muted or in use; a click opens its settings
 Shrink to a thin line so it never covers tabs
 Side
+Sign in securely with Google to view, create, and edit events.
 Sign-in options
 Silence Windows notification toasts in one click
 Size
+Skip
 Sky icon paired with current weather condition
 Sleep
 Snow
@@ -692,6 +719,7 @@ Start settings
 Start with Windows
 Startup apps
 Startup, updates and where the island shows
+Stay up to date with new features and fixes from GitHub
 Sticky keys
 Sticky keys aren't available
 Stopped; the rest wasn't converted
@@ -700,9 +728,9 @@ Storage
 Sun
 Sunrise & sunset
 Sunset
-Switch Smart Dock widget presets (also in the dock right-click menu)
 Switch Windows between Dark and Light mode in one click
 Switch to Work or Gamer automatically when matching apps are focused
+Switch widget presets (also in the Dock right-click menu)
 Sync now
 Sync, create and delete events directly with your phone and Google account
 Synced lyrics
@@ -733,12 +761,13 @@ That kind of file can't be converted
 That link gives a web page, not a calendar: copy the secret (iCal) address.
 That picture couldn't be written
 That time is over
+The Dock (bottom)
 The Windows logo in your accent colour, or in Windows' blue
 The closed island stays a thin line; hover it to see the music
 The dock sits in the middle of this edge
+The island already shows the time when nothing is playing
 The last ones show here
 The link didn't answer: check the internet connection, or copy it again.
-The notch already shows the time when nothing is playing
 The one playing
 The shelf is full
 The update couldn't be put in place. Nothing has changed.
@@ -766,12 +795,14 @@ This file isn't whole ({} names)
 This is Aurari Dock {}
 This is the newest
 This needs Microsoft Office or LibreOffice
+Three integrated tools designed to stay fast and out of your way.
 Three mini analog dials for global time zones
 Thu
 Thunderstorm
 Time progress
 Time's up
 Timer
+Tip: Press Ctrl+Alt+N anytime to open Aurari Studio, or Alt+Space for quick search.
 To {}  ·  {}%
 To-dos
 Today
@@ -798,6 +829,7 @@ Turn auto-hide on
 Turn off an app's banners in Windows to see it only here
 Turn on location for desktop apps to see networks
 Turn on the color filter shortcut in Settings once
+Type your city to show the forecast in the Island and Dock, or skip for now.
 Type your town to see it here
 Typing
 Unavailable
@@ -808,7 +840,7 @@ Unknown title
 Unpin from taskbar
 Unread WhatsApp badge and message preview from Windows notifications
 Unread badges
-Unread count and inbox preview via notifications or read-only IMAP
+Unread count and inbox preview from notifications or Gmail
 Unread notification count; click opens Notifications
 Until {}
 Untitled window
@@ -821,7 +853,8 @@ Updates
 Updates come from the Microsoft Store
 Upload
 Use Aurari Dock's taskbar
-Using Windows notifications (no login required). Optional: IMAP App Password.
+Use default folder
+Using Windows notifications (no sign-in needed). Optional: connect Gmail directly.
 VPN
 Vault
 Version {}
@@ -842,9 +875,14 @@ Weather
 Weather details
 Weather status
 Wed
+Welcome to Aurari Dock
+Welcome to Aurari Studio
+Welcome tour
 What drops down from the island
 What the closed island shows
 What you copy, kept for later
+What's new
+What's new in v{}
 Whatever you start shows up here
 WhatsApp
 When a network connects or disconnects
@@ -900,14 +938,23 @@ Working on it…
 World clocks
 World time
 Write Markdown here…
+Write Markdown notes, build visual Canvas boards, and explore your Graph — Obsidian-compatible.
 W{}
 Year progress
 Yesterday
+You can change your city anytime in the Island's Widgets tab.
+You can restore the Windows taskbar anytime by right-clicking the Dock or tray icon.
+You can switch to an existing Obsidian folder anytime.
 You're all caught up
+You're all set!
+Your Island, Dock, and Aurari Studio in one lightweight native app.
 Your calendars
 Your info
+Your notes are plain Markdown and Canvas files stored right on your PC — fully compatible with Obsidian.
+Your notes folder (optional)
 Your {} minute timer
 admin
+e.g. São Paulo, Lisbon, London
 min
 not on this PC yet
 now

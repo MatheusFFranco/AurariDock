@@ -14,6 +14,7 @@ use crate::events::WM_APP_TRAY;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum TrayCommand {
+    OpenStudio,
     OpenSettings,
     TogglePause,
     Restart,
@@ -30,6 +31,7 @@ const ID_RESTART: u32 = 3;
 const ID_QUIT: u32 = 4;
 const ID_SHOW_TASKBAR: u32 = 5;
 const ID_UPDATE: u32 = 6;
+const ID_STUDIO: u32 = 7;
 /// A separator line in `menu_items`.
 const SEPARATOR: u32 = 0;
 
@@ -38,7 +40,11 @@ const SEPARATOR: u32 = 0;
 /// "Install update" only when there is one.
 pub fn menu_items(paused: bool, taskbar: bool, update: bool) -> Vec<(u32, &'static str)> {
     let mut items = if update { vec![(ID_UPDATE, tr("Install update")), (SEPARATOR, "")] } else { Vec::new() };
-    items.extend([(ID_SETTINGS, tr("Settings")), (ID_PAUSE, if paused { tr("Show notch") } else { tr("Pause notch") })]);
+    items.extend([
+        (ID_STUDIO, tr("Aurari Studio")),
+        (ID_SETTINGS, tr("Settings")),
+        (ID_PAUSE, if paused { tr("Show island") } else { tr("Pause island") }),
+    ]);
     if taskbar {
         items.push((ID_SHOW_TASKBAR, tr("Show Windows taskbar")));
     }
@@ -137,6 +143,7 @@ impl Tray {
             );
             let _ = DestroyMenu(menu);
             match cmd.0 as u32 {
+                ID_STUDIO => Some(TrayCommand::OpenStudio),
                 ID_SETTINGS => Some(TrayCommand::OpenSettings),
                 ID_PAUSE => Some(TrayCommand::TogglePause),
                 ID_RESTART => Some(TrayCommand::Restart),
@@ -197,7 +204,8 @@ mod tests {
     fn app_menu_offers_show_windows_taskbar_only_with_the_bar_on() {
         assert!(menu_items(false, true, false).iter().any(|(_, s)| *s == "Show Windows taskbar"));
         assert!(!menu_items(false, false, false).iter().any(|(_, s)| *s == "Show Windows taskbar"));
-        assert!(menu_items(true, false, false).iter().any(|(_, s)| *s == "Show notch"));
+        assert!(menu_items(true, false, false).iter().any(|(_, s)| *s == "Show island"));
+        assert!(menu_items(false, false, false).iter().any(|(_, s)| *s == "Aurari Studio"));
         let has = |update| menu_items(false, false, update).iter().any(|(_, s)| *s == "Install update");
         assert!(has(true) && !has(false));
     }

@@ -27,6 +27,7 @@ const POPOVER_R: f32 = 12.0;
 #[derive(Clone, Debug, PartialEq)]
 pub enum PopoverAction {
     OpenTab(PanelId),
+    OpenStudio,
     OpenSettings,
     OpenTarget(String),
     MediaPrev,
@@ -978,9 +979,14 @@ fn paint_notes_pop(p: &mut Painter, full: RectF, data: &WidgetData, theme: &Them
         }
     }
 
-    let btn = RectF { x: PAD, y: y + 4.0, w, h: 32.0 };
-    draw_button(p, btn, Some('\u{E70B}'), tr("Open Notes"), false, theme);
-    hits.push((btn, PopoverAction::OpenTab(PanelId::Notes)));
+    let gap = 8.0;
+    let half = (w - gap) / 2.0;
+    let b1 = RectF { x: PAD, y: y + 4.0, w: half, h: 32.0 };
+    let b2 = RectF { x: PAD + half + gap, y: y + 4.0, w: half, h: 32.0 };
+    draw_button(p, b1, Some('\u{E8A9}'), tr("Open Studio"), true, theme);
+    draw_button(p, b2, Some('\u{E70B}'), tr("Open in Island"), false, theme);
+    hits.push((b1, PopoverAction::OpenStudio));
+    hits.push((b2, PopoverAction::OpenTab(PanelId::Notes)));
 }
 
 fn paint_whatsapp_pop(p: &mut Painter, full: RectF, data: &WidgetData, theme: &Theme, hits: &mut Vec<(RectF, PopoverAction)>) {

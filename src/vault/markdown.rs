@@ -150,11 +150,33 @@ pub fn parse_markdown(input: &str) -> ParsedMd {
         // Bullet / task list item (`- `, `* `, `+ `, `1. `)
         if let Some((indent, checked, content)) = parse_list_item(raw) {
             scan_line_meta(content, &mut out);
-            let spans = parse_inlines(content);
             if out.excerpt.is_empty() {
                 out.excerpt = plain_excerpt(content);
             }
-            out.blocks.push(MdBlock::Bullet { indent, checked, spans });
+            let segs = split_inline_embeds(content);
+            let mut text_parts = Vec::new();
+            let mut embeds = Vec::new();
+            for seg in segs {
+                match seg {
+                    Segment::Text(t) => {
+                        let trm = t.trim();
+                        if !trm.is_empty() {
+                            text_parts.push(trm.to_string());
+                        }
+                    }
+                    Segment::Embed { target, alt } => embeds.push((target, alt)),
+                }
+            }
+            if !text_parts.is_empty() {
+                let joined = text_parts.join(" ");
+                out.blocks.push(MdBlock::Bullet { indent, checked, spans: parse_inlines(&joined) });
+            } else if embeds.is_empty() {
+                out.blocks.push(MdBlock::Bullet { indent, checked, spans: parse_inlines(content) });
+            }
+            for (target, alt) in embeds {
+                push_unique(&mut out.embeds, target.clone());
+                out.blocks.push(MdBlock::Embed { target, alt });
+            }
             i += 1;
             continue;
         }
@@ -183,7 +205,20 @@ pub fn parse_markdown(input: &str) -> ParsedMd {
         if out.excerpt.is_empty() {
             out.excerpt = plain_excerpt(&joined);
         }
-        out.blocks.push(MdBlock::Paragraph(parse_inlines(&joined)));
+        for seg in split_inline_embeds(&joined) {
+            match seg {
+                Segment::Text(t) => {
+                    let trm = t.trim();
+                    if !trm.is_empty() {
+                        out.blocks.push(MdBlock::Paragraph(parse_inlines(trm)));
+                    }
+                }
+                Segment::Embed { target, alt } => {
+                    push_unique(&mut out.embeds, target.clone());
+                    out.blocks.push(MdBlock::Embed { target, alt });
+                }
+            }
+        }
     }
 
     out
@@ -518,8 +553,85 @@ pub fn parse_inlines(s: &str) -> Vec<InlineSpan> {
     out
 }
 
+enum Segment {
+    Text(String),
+    Embed { target: String, alt: Option<String> },
+}
+
+/// Splits a paragraph or list item into alternating text chunks and inline embeds
+/// (`![[file.png]]` or `![alt](file.png)`), ignoring inline code spans.
+fn split_inline_embeds(s: &str) -> Vec<Segment> {
+    let mut out = Vec::new();
+    let mut buf = String::new();
+    let bytes = s.as_bytes();
+    let mut i = 0;
+    let mut in_code = false;
+
+    let flush = |buf: &mut String, out: &mut Vec<Segment>| {
+        if !buf.is_empty() {
+            out.push(Segment::Text(std::mem::take(buf)));
+        }
+    };
+
+    while i < bytes.len() {
+        if bytes[i] == b'`' {
+            in_code = !in_code;
+            buf.push('`');
+            i += 1;
+            continue;
+        }
+        if !in_code && bytes[i] == b'!' && bytes.get(i + 1..i + 3) == Some(b"[[") {
+            let start = i + 3;
+            if let Some(rel_end) = s[start..].find("]]") {
+                let inner = &s[start..start + rel_end];
+                let (target, alt) = split_wikilink_inner(inner);
+                if !target.is_empty() {
+                    flush(&mut buf, &mut out);
+                    out.push(Segment::Embed { target, alt });
+                    i = start + rel_end + 2;
+                    continue;
+                }
+            }
+        }
+        if !in_code && bytes[i] == b'!' && bytes.get(i + 1) == Some(&b'[') {
+            let alt_start = i + 2;
+            if let Some(close_br) = s[alt_start..].find("](") {
+                let url_start = alt_start + close_br + 2;
+                if let Some(close_par) = s[url_start..].find(')') {
+                    let raw_alt = s[alt_start..alt_start + close_br].trim();
+                    let raw_url = s[url_start..url_start + close_par].trim();
+                    let is_web = raw_url.starts_with("http://") || raw_url.starts_with("https://");
+                    if !raw_url.is_empty() && !is_web {
+                        let target = decode_md_target(raw_url);
+                        if !target.is_empty() {
+                            flush(&mut buf, &mut out);
+                            let alt = (!raw_alt.is_empty()).then(|| raw_alt.to_string());
+                            out.push(Segment::Embed { target, alt });
+                            i = url_start + close_par + 1;
+                            continue;
+                        }
+                    }
+                }
+            }
+        }
+        let ch = s[i..].chars().next().unwrap();
+        buf.push(ch);
+        i += ch.len_utf8();
+    }
+    flush(&mut buf, &mut out);
+    out
+}
+
 fn plain_excerpt(s: &str) -> String {
-    let cleaned = s.replace("[[", "").replace("]]", "").replace("**", "").replace('`', "");
+    let text_only: String = split_inline_embeds(s)
+        .into_iter()
+        .filter_map(|seg| match seg {
+            Segment::Text(t) => Some(t),
+            Segment::Embed { .. } => None,
+        })
+        .collect::<Vec<_>>()
+        .join(" ");
+    let cleaned = text_only.replace("[[", "").replace("]]", "").replace("**", "").replace('`', "");
     let trimmed = cleaned.trim();
     if trimmed.chars().count() <= 140 {
         trimmed.to_string()
@@ -581,5 +693,22 @@ let fake = "[[NotALink]] #not_a_tag";
         assert!(p.blocks.iter().any(|b| matches!(b, MdBlock::Embed { target, .. } if target == "moodboard/hero.png")));
         assert!(p.blocks.iter().any(|b| matches!(b, MdBlock::CodeBlock { lang, .. } if lang == "rust")));
         assert!(p.blocks.iter().any(|b| matches!(b, MdBlock::Bullet { checked: Some(true), .. })));
+    }
+
+    #[test]
+    fn splits_inline_embeds_inside_paragraphs_and_bullets() {
+        let md = "![[img1.png]]Para ajudar\n\nImpacto inicial ex: ![[img2.png]]\n\nCaso de estudo :![[img3.png]] Os objetivos\n\n- Item ![[img4.png]]";
+        let p = parse_markdown(md);
+        let embeds: Vec<&str> = p
+            .blocks
+            .iter()
+            .filter_map(|b| match b {
+                MdBlock::Embed { target, .. } => Some(target.as_str()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(embeds, vec!["img1.png", "img2.png", "img3.png", "img4.png"]);
+        assert!(p.blocks.iter().any(|b| matches!(b, MdBlock::Bullet { .. })));
+        assert!(!p.excerpt.contains("img1.png"));
     }
 }

@@ -83,10 +83,13 @@ pub fn ensure_default_vault(root: &Path) {
         .ok()
         .is_some_and(|mut it| it.any(|e| e.ok().is_some_and(|de| !de.file_name().to_string_lossy().starts_with('.'))));
     if !has_any {
-        let welcome = "# Welcome to Aurari Vault\n\n\
-            Your notes live as plain `.md` and `.canvas` files — 100% compatible with Obsidian.\n\n\
-            - Link notes with `[[Inbox]]` or organize ideas with #aurari #design\n\
-            - Point Aurari Vault to any existing Obsidian folder anytime.\n";
+        let welcome = format!(
+            "# {}\n\n{}\n\n- {}\n- {}\n",
+            crate::i18n::tr("Welcome to Aurari Studio"),
+            crate::i18n::tr("Your notes are plain Markdown and Canvas files stored right on your PC — fully compatible with Obsidian."),
+            crate::i18n::tr("Link notes with [[Inbox]] or organize ideas with #aurari #design"),
+            crate::i18n::tr("You can switch to an existing Obsidian folder anytime."),
+        );
         let _ = std::fs::write(root.join("Welcome.md"), welcome);
     }
 }

@@ -6,5 +6,6 @@ pub mod edit;
 pub mod gallery;
 pub mod integrations;
 pub mod model;
+pub mod onboarding;
 pub mod widgets;
 pub mod window;

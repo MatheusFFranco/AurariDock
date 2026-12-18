@@ -153,7 +153,7 @@ pub fn pages() -> Vec<Page> {
                 ),
                 row(
                     k!("Active profile"),
-                    k!("Switch Smart Dock widget presets (also in the dock right-click menu)"),
+                    k!("Switch widget presets (also in the Dock right-click menu)"),
                     Control::Choice {
                         table: "profiles",
                         key: "active",
@@ -184,7 +184,7 @@ pub fn pages() -> Vec<Page> {
                         },
                     },
                 ).apart(),
-                row(k!("Pause in games"), k!("Hides the dock and island with zero timer overhead in fullscreen games"), toggle("general", "pause_in_games", |c| c.general.pause_in_games)),
+                row(k!("Pause in games"), k!("Automatically pauses the dock and island during fullscreen games"), toggle("general", "pause_in_games", |c| c.general.pause_in_games)),
                 row(k!("Hide in fullscreen"), k!("Games and videos get the whole screen"), toggle("island", "hide_in_fullscreen", |c| c.island.hide_in_fullscreen)),
                 row(
                     k!("Over maximised windows"),
@@ -445,7 +445,7 @@ pub fn pages() -> Vec<Page> {
                         },
                     },
                 ),
-                row(k!("Clock on the dock"), k!("The notch already shows the time when nothing is playing"), toggle("taskbar", "clock", |c| c.taskbar.clock)),
+                row(k!("Clock on the dock"), k!("The island already shows the time when nothing is playing"), toggle("taskbar", "clock", |c| c.taskbar.clock)),
                 row(k!("Volume with the wheel"), k!("Scroll over the dock to turn the volume"), toggle("taskbar", "wheel_volume", |c| c.taskbar.wheel_volume)),
                 row(k!("Show desktop"), k!("A thin strip at the end of the dock"), toggle("taskbar", "desktop", |c| c.taskbar.desktop)),
                 row(k!("Line on Show desktop"), k!("Without it, the strip lights up only under the pointer"), toggle("taskbar", "desktop_line", |c| c.taskbar.desktop_line)),
@@ -539,7 +539,7 @@ pub fn pages() -> Vec<Page> {
             rows: vec![
                 row(
                     k!("Synced lyrics"),
-                    k!("Fetched from LRCLIB using only the song title and artist"),
+                    k!("Automatically looks up lyrics using the song title and artist"),
                     toggle("music", "lyrics", |c| c.music.lyrics),
                 ),
                 row(k!("Island in the music's colour"), k!("While something plays"), toggle("music", "tint", |c| c.music.tint)),
@@ -554,7 +554,7 @@ pub fn pages() -> Vec<Page> {
             subtitle: k!("Events from the calendars you use"),
             colour: Rgba(0xE8, 0x45, 0x45, 0xFF),
             rows: vec![
-                row(k!("Google Calendar (OAuth)"), k!("Sync, create and delete events directly with your phone and Google account"), Control::GoogleOAuth),
+                row(k!("Google Calendar"), k!("Sync, create and delete events directly with your phone and Google account"), Control::GoogleOAuth),
                 row(k!("Your calendars"), k!("Google Calendar, Outlook or Todoist, by their secret link"), Control::Calendars),
                 row(k!("A note before events"), k!("On the island, 10 minutes before each one starts"), toggle("calendar", "notes", |c| c.calendar.notes)),
             ],
@@ -585,7 +585,7 @@ pub fn pages() -> Vec<Page> {
                     toggle("notifications", "without_banners", |c| c.notifications.without_banners),
                 ),
                 row(k!("Muted apps"), k!("These never pop up"), Control::Muted),
-                row(k!("Gmail (IMAP)"), k!("Live inbox unread count and preview via Google App Password (DPAPI)"), Control::GmailImap),
+                row(k!("Gmail"), k!("Show unread emails and previews directly from your Gmail"), Control::GmailImap),
             ],
         },
         Page {

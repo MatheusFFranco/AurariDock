@@ -1,6 +1,5 @@
 +{} more	+{} और
 1 event	1 इवेंट
-25/5/15 focus timer with popover controls and island alerts	25/5/15 focus timer with popover controls and island alerts
 7 days	7 दिन
 A note before events	इवेंट से पहले रिमाइंडर
 A thin strip at the end of the dock	डॉक के अंत में एक पतली पट्टी
@@ -54,10 +53,15 @@ Aurari Dock needs Windows 11.	Aurari Dock के लिए Windows 11 चाह�
 Aurari Dock's controls on the island, or Windows' quick settings	आइलैंड पर Aurari Dock के नियंत्रण या Windows की त्वरित सेटिंग्स
 Aurari Dock's own dock	Aurari Dock का अपना डॉक
 Aurari Studio	Aurari Studio
+Aurari Studio (Ctrl+Alt+N)	Aurari Studio (Ctrl+Alt+N)
+Aurari Studio: Notes, Canvas & Graph	Aurari Studio: नोट्स, कैनवास और ग्राफ़
 Auto	स्वतः
 Auto-hide	स्वतः छिपाएँ
 Auto-switch profiles	Auto-switch profiles
 Automatic	अपने-आप
+Automatically looks up lyrics using the song title and artist	गाने के शीर्षक और कलाकार से अपने आप बोल ढूंढता है
+Automatically pauses the dock and island during fullscreen games	फ़ुलस्क्रीन गेम के दौरान डॉक और आइलैंड को अपने आप रोक देता है
+Back	पीछे
 Background	पृष्ठभूमि
 Backlinks ({})	Backlinks ({})
 Battery	बैटरी
@@ -90,6 +94,7 @@ Camera	कैमरा
 Can't be read	पढ़ा नहीं जा सकता
 Cancel	रद्द करें
 Canvas	Canvas
+Canvas right-click menu & Ctrl+Z	कैनवास राइट-क्लिक मेनू और Ctrl+Z
 Caps Lock	Caps Lock
 Capture a region or full screen from the dock	Capture a region or full screen from the dock
 Card color	कार्ड का रंग
@@ -97,10 +102,14 @@ Cast	कास्ट करें
 Change	बदलें
 Charging	चार्ज हो रहा है
 Check for updates	अपडेट की जाँच करें
+Check for updates automatically	अपने आप अपडेट जांचें
 Checking Gmail inbox…	Checking Gmail inbox…
 Checking the link…	लिंक जाँचा जा रहा है…
+Choose Obsidian folder	Obsidian फ़ोल्डर चुनें
 Choose Vault folder	Choose Vault folder
 Choose files	फ़ाइलें चुनें
+Choose how Aurari Dock starts and stays up to date.	चुनें कि Aurari Dock कैसे शुरू और अपडेट हो।
+Choose your theme	अपनी थीम चुनें
 Circular battery ring indicator	Circular battery ring indicator
 Clear	साफ़ करें
 Clear all	सभी साफ़ करें
@@ -141,18 +150,20 @@ Connected	कनेक्ट है
 Connected (read & write) · {} events synced	Connected (read & write) · {} events synced
 Connected (read-only) · {} events · Reconnect to enable writing	Connected (read-only) · {} events · Reconnect to enable writing
 Connected, secured	कनेक्ट है, सुरक्षित
+Continue	जारी रखें
 Convert	कन्वर्ट करें
 Convert files	फ़ाइलें कन्वर्ट करें
 Converted	कन्वर्ट हो गया
 Copied, and kept in the Tools tab	कॉपी हुआ और टूल्स टैब में रखा गया
 Copy	कॉपी करें
-Copy "you@gmail.com xxxx xxxx xxxx xxxx" and press Paste email & password.	Copy "you@gmail.com xxxx xxxx xxxx xxxx" and press Paste email & password.
 Copy screenshots	स्क्रीनशॉट कॉपी करें
 Copy text, links, pictures or files and they show up here	टेक्स्ट, लिंक, चित्र या फ़ाइलें कॉपी करें, वे यहाँ दिखेंगे
 Copy the ICS link, then press Paste link.	ICS लिंक कॉपी करें, फिर लिंक पेस्ट करें दबाएँ।
 Copy the link, then press Paste link.	लिंक कॉपी करें, फिर लिंक पेस्ट करें दबाएँ।
+Copy your email and Google App Password, then click Paste email & password.	अपना ईमेल और Google ऐप पासवर्ड कॉपी करें और पेस्ट करें।
 Copy “Secret address in iCal format”, then press Paste link.	“Secret address in iCal format” कॉपी करें, फिर लिंक पेस्ट करें दबाएँ।
 Couldn't be opened	खोला नहीं जा सका
+Couldn't check for updates	अपडेट की जांच नहीं हो सकी
 Couldn't delete event — reconnect Google Calendar	Couldn't delete event — reconnect Google Calendar
 Couldn't save event — reconnect Google Calendar	Couldn't save event — reconnect Google Calendar
 Countdown finished	Countdown finished
@@ -164,8 +175,8 @@ Ctrl+Shift+S	Ctrl+Shift+S
 Ctrl+Space	Ctrl+Space
 Currency	Currency
 Current day name and month summary	Current day name and month summary
-Current sky icon and live temperature (Open-Meteo)	Current sky icon and live temperature (Open-Meteo)
-Current time paired with live Open-Meteo temperature	Current time paired with live Open-Meteo temperature
+Current sky icon and live temperature	मौसम आइकन और लाइव तापमान
+Current time paired with live temperature	वर्तमान समय और लाइव तापमान
 DISK	डिस्क
 Data & about	डेटा और परिचय
 Data folder	डेटा फ़ोल्डर
@@ -181,19 +192,18 @@ Delete	हटाएं
 Delete it?	हटाएँ?
 Delete settings and history too	सेटिंग्स और इतिहास भी हटाएँ
 Desktop PCs only	सिर्फ़ डेस्कटॉप PC
-Digital UTC clock with world time zones popover	Digital UTC clock with world time zones popover
+Digital UTC clock with world time zones panel	विश्व समय क्षेत्र पैनल के साथ UTC घड़ी
 Digital clock	डिजिटल घड़ी
 Disconnect	डिस्कनेक्ट करें
 Disconnected	डिस्कनेक्ट हुआ
 Disconnected from Google Calendar.	Disconnected from Google Calendar.
 Display	डिस्प्ले
-Display brightness level with interactive slider popover	Display brightness level with interactive slider popover
+Display brightness level with interactive slider panel	स्लाइडर पैनल के साथ स्क्रीन चमक
 Divider	विभाजक
 Do Not Disturb	डू नॉट डिस्टर्ब
 Dock widgets	डॉक विजेट्स
 Down and up beside the icon, every second	आइकन के पास डाउनलोड और अपलोड, हर सेकंड
 Download	डाउनलोड
-Download the Desktop OAuth .json from Google Cloud and click Import JSON & connect.	Download the Desktop OAuth .json from Google Cloud and click Import JSON & connect.
 Drag all	सभी खींचें
 Drag out again anywhere	Drag out again anywhere
 Drag over an area, or click a window  ·  Enter takes everything  ·  Esc	किसी क्षेत्र पर खींचें या विंडो क्लिक करें  ·  Enter: पूरी स्क्रीन  ·  Esc
@@ -202,6 +212,7 @@ Drive {}	ड्राइव {}
 Drives	ड्राइव
 Drizzle	बूँदाबाँदी
 Drop files here	फ़ाइलें यहाँ छोड़ें
+Drop images, PDFs, or notes onto the Island to save them straight to your notes folder with inline previews.	छवियों, PDF या नोट्स को आइलैंड पर छोड़ें और सीधे अपने नोट्स फ़ोल्डर में सहेजें।
 Drop pictures, videos or documents here	चित्र, वीडियो या दस्तावेज़ यहाँ छोड़ें
 Duplicate	डुप्लिकेट
 Dynamic Island and dock	डायनामिक आइलैंड और डॉक
@@ -221,7 +232,6 @@ Expand	Expand
 Extend	विस्तारित करें
 Feb	फ़रवरी
 Feels like	महसूस
-Fetched from LRCLIB using only the song title and artist	केवल गाने के शीर्षक और कलाकार से LRCLIB से लाए गए
 File shelf	फ़ाइल शेल्फ़
 Files	फ़ाइलें
 Filled vertical power core meter	Filled vertical power core meter
@@ -235,6 +245,7 @@ Floating	तैरता हुआ
 Floating shape only	केवल तैरते आकार के लिए
 Focus	Focus
 Focus session complete — time for a break	Focus session complete — time for a break
+Focus timer with panel controls and island alerts	पैनल नियंत्रण और आइलैंड अलर्ट वाला फ़ोकस टाइमर
 Focused screen	फोकस की गई स्क्रीन
 Fog	कोहरा
 Folder	फ़ोल्डर
@@ -246,12 +257,14 @@ Fonts	फ़ॉन्ट
 For the weather in the Widgets tab	विजेट टैब में मौसम के लिए
 Force end	ज़बरदस्ती बंद करें
 Forest	वन
+Format cards, connect arrows, change colors, undo/redo, and collapse the sidebar in one click.	कार्ड फ़ॉर्मेट करें, तीर जोड़ें, रंग बदलें, पूर्ववत/पुनः करें और साइडबार छुपाएं।
 Found 1 event in {} ✓	{} में 1 इवेंट मिला ✓
 Found {} events in {} ✓	{1} में {0} इवेंट मिले ✓
 Free	Free
 Frequent	बार-बार
 Fri	शुक्र
-Full now playing pill with playback controls popover	Full now playing pill with playback controls popover
+Full Markdown editor, visual Canvas boards, and graph view compatible with Obsidian. Press Ctrl+Alt+N.	Obsidian के अनुकूल पूर्ण Markdown संपादक, Canvas और ग्राफ़ व्यू। Ctrl+Alt+N दबाएं।
+Full now playing pill with playback controls panel	नियंत्रण पैनल के साथ वर्तमान में चल रहा संगीत
 Full over maximised windows	बड़ी विंडो पर पूरी चौड़ाई
 Full screen	पूरी स्क्रीन
 Full width	पूरी चौड़ाई
@@ -264,17 +277,17 @@ Gap from edge	किनारे से दूरी
 Gap from top	ऊपर से दूरी
 General	सामान्य
 Get LibreOffice	LibreOffice पाएँ
-GitHub couldn't be asked	GitHub से पूछा नहीं जा सका
+Get started	शुरू करें
 Glass	ग्लास
 Global	Global
 Gmail	Gmail
-Gmail (IMAP)	Gmail (IMAP)
+Gmail connected · {}	Gmail कनेक्टेड · {}
 Google Calendar	Google Calendar
-Google Calendar (OAuth)	Google Calendar (OAuth)
 Google Calendar, Outlook or Todoist, by their secret link	Google Calendar, Outlook या Todoist, उनके गुप्त लिंक से
 Google Cloud	Google Cloud
 Graph	Graph
 Graphite	ग्रेफ़ाइट
+Guided welcome & simpler text	मार्गदर्शित स्वागत और सरल भाषा
 Hang from the edge like the notch, or float above it	नॉच की तरह किनारे से लटकाएँ या उसके ऊपर तैराएँ
 Hanging	लटका हुआ
 Hanging joins the top edge like a laptop notch	लटका हुआ आकार लैपटॉप नॉच की तरह ऊपरी किनारे से जुड़ता है
@@ -286,10 +299,10 @@ Hidden on screen and encrypted for your Windows account	स्क्रीन �
 Hide in fullscreen	फ़ुल स्क्रीन में छिपाएँ
 Hide the dock	डॉक छिपाएँ
 Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.	चालू होने पर Windows का टास्कबार छिपाता है। Windows टास्कबार दिखाएँ के लिए डॉक पर राइट-क्लिक करें।
-Hides the dock and island with zero timer overhead in fullscreen games	फुलस्क्रीन गेम में डॉक और आइलैंड छिपाता है और सभी टाइमर रोकता है
 Hold it down and drag	दबाए रखें और खींचें
-Hottest running app by CPU with quick End task popover	Hottest running app by CPU with quick End task popover
+Hottest running app by CPU with quick End task panel	CPU उपयोग के अनुसार शीर्ष ऐप और बंद करने का पैनल
 Hourly weather	Hourly weather
+Hover the top edge to access music, weather, calendar, notifications, files, and quick notes.	संगीत, मौसम, कैलेंडर, सूचनाओं, फ़ाइलों और नोट्स के लिए शीर्ष किनारे पर जाएं।
 How fast the dock moves	डॉक कितनी तेज़ी से चलता है
 How large the app icons are	ऐप आइकन कितने बड़े हों
 How long the pointer rests before it opens	खुलने से पहले पॉइंटर कितनी देर रुके
@@ -297,17 +310,18 @@ How long volume, caps lock… popups stay	वॉल्यूम, Caps Lock… �
 How quickly the island opens and closes	आइलैंड कितनी जल्दी खुलता और बंद होता है
 How thick the dock is	डॉक कितना मोटा हो
 How thick the line is over maximised windows	अधिकतम विंडो पर लाइन कितनी मोटी हो
-IMAP active · {}	IMAP active · {}
 Icon size	आइकन का आकार
 Icon zoom	आइकन ज़ूम
 Icons grow under the pointer	पॉइंटर के नीचे आइकन बड़े होते हैं
 Images	चित्र
 Import JSON	Import JSON
 Import JSON & connect	Import JSON & connect
+Import your Google sign-in file to connect your calendar.	अपना कैलेंडर जोड़ने के लिए Google साइन-इन फ़ाइल आयात करें।
 In Explorer and on the desktop; arrow keys go on, Space or Esc closes	Explorer और डेस्कटॉप में; तीर कुंजियों से आगे बढ़ें, Space या Esc से बंद करें
 In {} days	{} दिन में
 Inbox zero	Inbox zero
 Independent fork of PixelPerch (MIT) © 2026 Rover1218 · Built with Rust & windows-rs	Independent fork of PixelPerch (MIT) © 2026 Rover1218 · Built with Rust & windows-rs
+Inline images & drop to notes folder	इनलाइन चित्र और नोट्स फ़ोल्डर में ड्रॉप
 Install	इंस्टॉल करें
 Install and restart	इंस्टॉल करें और पुनः प्रारंभ करें
 Install update	अपडेट इंस्टॉल करें
@@ -317,6 +331,7 @@ Installing…	इंस्टॉल हो रहा है…
 Into Word it needs Office or LibreOffice	Word में बदलने के लिए Office या LibreOffice चाहिए
 Into another format	दूसरे फ़ॉर्मेट में
 Island	आइलैंड
+Island (top of screen)	आइलैंड (स्क्रीन के ऊपर)
 Island in the music's colour	संगीत के रंग में आइलैंड
 It couldn't be put in that folder: {}	उस फ़ोल्डर में नहीं रखा जा सका: {}
 It couldn't be saved	स्क्रीनशॉट सहेजा नहीं जा सका
@@ -343,7 +358,7 @@ Keyboard language	कीबोर्ड भाषा
 Language	भाषा
 Language and region	भाषा और क्षेत्र
 Lap	Lap
-Largest app in memory with quick End task popover	Largest app in memory with quick End task popover
+Largest app in memory with quick End task panel	मेमोरी में सबसे बड़ा ऐप और बंद करने का पैनल
 Last: {}	पिछला: {}
 Last: {} · {}	पिछला: {} · {}
 Left	बाएँ
@@ -352,17 +367,18 @@ LibreOffice couldn't convert that file	LibreOffice वह फ़ाइल कन
 LibreOffice isn't there any more	LibreOffice अब मौजूद नहीं है
 LibreOffice took too long	LibreOffice ने बहुत समय लिया
 Line on Show desktop	डेस्कटॉप दिखाएँ पर लाइन
+Link notes with [[Inbox]] or organize ideas with #aurari #design	[[Inbox]] से नोट्स जोड़ें या #aurari #design से व्यवस्थित करें
 Links	लिंक
 List	सूची
 Live RAM ring and gigabytes used	Live RAM ring and gigabytes used
-Live USD/EUR/GBP to BRL exchange rates (no API key)	Live USD/EUR/GBP to BRL exchange rates (no API key)
+Live USD/EUR/GBP to BRL exchange rates	लाइव USD/EUR/GBP से BRL विनिमय दरें
 Live captions	लाइव कैप्शन
 Live download and upload throughput with sparkline	Live download and upload throughput with sparkline
-Live inbox unread count and preview via Google App Password (DPAPI)	Live inbox unread count and preview via Google App Password (DPAPI)
-Live processor load ring with Task Manager popover	Live processor load ring with Task Manager popover
+Live processor load ring with Task Manager panel	टास्क मैनेजर पैनल के साथ लाइव CPU रिंग
+Live weather (optional)	लाइव मौसम (वैकल्पिक)
 Loading controls…	नियंत्रण लोड हो रहे हैं…
 Local	Local
-Local drive usage pill with drive list popover	लोकल ड्राइव उपयोग और ड्राइव सूची पॉपओवर
+Local drive usage pill with drive list panel	ड्राइव सूची पैनल के साथ डिस्क उपयोग
 Location	स्थान
 Lock PC	पीसी लॉक करें
 Lock screen	लॉक स्क्रीन
@@ -384,6 +400,7 @@ May	मई
 Measuring…	मापा जा रहा है…
 Media	मीडिया
 Media & audio	Media & audio
+Meet your new workspace	अपने नए कार्यक्षेत्र से मिलें
 Memory	मेमोरी
 Memory usage	मेमोरी उपयोग
 Microphone	माइक्रोफ़ोन
@@ -417,7 +434,7 @@ Music	संगीत
 Muted	म्यूट
 Muted apps	म्यूट किए गए ऐप्स
 NET	नेटवर्क
-NVIDIA GPU temperature in user mode (no kernel driver)	यूज़र मोड में NVIDIA GPU तापमान (बिना कर्नेल ड्राइवर)
+NVIDIA GPU temperature monitor	NVIDIA GPU तापमान मॉनिटर
 Narrator	कथावाचक
 Nearby sharing	आस-पास साझाकरण
 Needs Office or LibreOffice (free)	Office या LibreOffice (निःशुल्क) चाहिए
@@ -429,9 +446,11 @@ Network speed always shown	नेटवर्क स्पीड हमेशा
 Never	कभी नहीं
 New canvas	New canvas
 New event	New event
+New first-time setup guide, clearer everyday language in Settings, and the Aurari theme as default.	नया सेटअप गाइड, सरल भाषा और डिफ़ॉल्ट रूप से Aurari थीम।
 New note	नया नोट
 New notifications drop down from the island	नई सूचनाएँ आइलैंड से नीचे आती हैं
 New notifications from your apps show up here	आपके ऐप्स की नई सूचनाएँ यहाँ दिखती हैं
+Next	अगला
 Next Google Calendar or iCal event with live countdown	Next Google Calendar or iCal event with live countdown
 Next display	Next display
 Next to the original, which is unchanged	मूल फ़ाइल के बगल में, जो अपरिवर्तित रहती है
@@ -475,6 +494,7 @@ Not supported on this Windows build	इस Windows बिल्ड पर सम
 Not there now	अब यहाँ नहीं है
 Notch	नॉच
 Notes	नोट्स
+Notes are saved as standard Markdown files on your PC. Connect an Obsidian folder anytime.	नोट्स आपके PC पर सामान्य Markdown फ़ाइलों के रूप में सहेजे जाते हैं।
 Nothing came out of that file	रूपांतरण से कोई फ़ाइल नहीं बनी
 Nothing copied yet	अभी तक कुछ कॉपी नहीं किया गया
 Nothing on this day	इस दिन कुछ नहीं
@@ -495,7 +515,6 @@ Now playing	अभी चल रहा है
 Now playing bar	Now playing bar
 Now playing compact	Now playing compact
 Now playing mini	Now playing mini
-OAuth 2.0 + PKCE (read & write events, DPAPI encrypted, no CASA audit).	OAuth 2.0 + PKCE (read & write events, DPAPI encrypted, no CASA audit).
 Ocean	समुद्र
 Oct	अक्टूबर
 Of the words in the island, the dock and Settings	आइलैंड, डॉक और सेटिंग्स में दिखने वाले शब्दों की
@@ -511,7 +530,7 @@ On the closed island, between the cover and the bars	बंद आइलैं�
 On the island, 10 minutes before each one starts	आइलैंड पर, हर इवेंट शुरू होने से 10 मिनट पहले
 On the left, under “Settings for my calendars”, pick a calendar.	बाईं ओर, “Settings for my calendars” के नीचे एक कैलेंडर चुनें।
 One moment	एक क्षण
-One-click popover for Wi-Fi, Bluetooth, Hotspot and Airplane	One-click popover for Wi-Fi, Bluetooth, Hotspot and Airplane
+One-click panel for Wi-Fi, Bluetooth, Hotspot and Airplane	Wi-Fi, Bluetooth, हॉटस्पॉट और फ़्लाइट मोड के लिए एक-क्लिक पैनल
 Only icons on the buttons	बटनों पर केवल आइकन
 Only read: Aurari Dock never changes your calendar.	केवल पढ़ता है: Aurari Dock आपका कैलेंडर कभी नहीं बदलता।
 Only that screen's	केवल उस स्क्रीन के
@@ -519,11 +538,12 @@ Opacity	अपारदर्शिता
 Open	खोलें
 Open Aurari Dock Search directly from the dock	Open Aurari Dock Search directly from the dock
 Open Aurari Dock when you sign in	साइन इन करने पर Aurari Dock खोलें
+Open Aurari Studio	Aurari Studio खोलें
 Open Calendar	Open Calendar
 Open Gmail	Open Gmail
 Open Google Calendar's settings with the button below.	नीचे दिए बटन से Google Calendar की सेटिंग्स खोलें।
-Open Notes	Open Notes
 Open Outlook's shared calendar settings with the button below.	नीचे दिए बटन से Outlook की साझा कैलेंडर सेटिंग्स खोलें।
+Open Studio	Studio खोलें
 Open Task Manager	टास्क मैनेजर खोलें
 Open Todo	Open Todo
 Open Todoist's integration settings with the button below.	नीचे दिए बटन से Todoist की इंटीग्रेशन सेटिंग्स खोलें।
@@ -534,6 +554,7 @@ Open config file	कॉन्फ़िग फ़ाइल खोलें
 Open corners	खुलने पर कोने
 Open data folder	डेटा फ़ोल्डर खोलें
 Open height	खुलने पर ऊँचाई
+Open in Island	आइलैंड में खोलें
 Open licenses	Open licenses
 Open network	खुला नेटवर्क
 Open task badge shared live with the Island Todo tab	Open task badge shared live with the Island Todo tab
@@ -553,21 +574,22 @@ Paste link	लिंक पेस्ट करें
 Paste on click	क्लिक पर पेस्ट करें
 Pause	Pause
 Pause in games	गेम में रोकें
-Pause notch	नॉच रोकें
+Pause island	आइलैंड रोकें
 Paused	रुका हुआ
 Permission wasn't given	अनुमति नहीं दी गई
 Pick an area or a window, from any app	किसी भी ऐप से क्षेत्र या विंडो चुनें
 Pin to taskbar	टास्कबार पर पिन करें
+Pin your favorite apps and add live widgets. Drag widgets directly on the Dock to reorder them.	अपने पसंदीदा ऐप पिन करें और लाइव विजेट जोड़ें। क्रम बदलने के लिए ड्रैग करें।
 Pinned	पिन किए गए
 Pinned items are always kept	पिन किए गए आइटम हमेशा रखे जाते हैं
-Play/pause icon pill with full media popover	Play/pause icon pill with full media popover
+Play/pause icon pill with full media panel	पूर्ण मीडिया पैनल के साथ प्ले/पॉज़ आइकन
 Player to follow	पसंदीदा प्लेयर
 Pomodoro	Pomodoro
 Pop up when Windows' banners are off	Windows के बैनर बंद होने पर भी सूचनाएँ दिखाएँ
 Popup time	पॉपअप समय
 Popups	पॉपअप
 Power and battery	पावर और बैटरी
-Precision stopwatch with lap history popover	Precision stopwatch with lap history popover
+Precision stopwatch with lap history panel	लैप इतिहास पैनल के साथ सटीक स्टॉपवॉच
 Press Enter to save	सहेजने के लिए Enter दबाएँ
 Preview files with Space	Space से फ़ाइलों का पूर्वावलोकन
 Printers and scanners	प्रिंटर और स्कैनर
@@ -583,7 +605,7 @@ Quick controls	Quick controls
 Quick countdown presets (5, 15, 25, 60 min) in one click	Quick countdown presets (5, 15, 25, 60 min) in one click
 Quick microphone mute button with live in-use indicator	Quick microphone mute button with live in-use indicator
 Quick notes preview shared with the Island Notes tab	Quick notes preview shared with the Island Notes tab
-Quick popover listing recently opened files	Quick popover listing recently opened files
+Quick panel listing recently opened files	हाल ही में खोली गई फ़ाइलों का पैनल
 Quick search	Quick search
 Quick settings	त्वरित सेटिंग्स
 Quick settings button	त्वरित सेटिंग्स बटन
@@ -602,6 +624,7 @@ Recovery	पुनर्प्राप्ति
 Recycle Bin	रीसायकल बिन
 Recycle Bin is empty	रीसायकल बिन खाली है
 Refresh	रीफ़्रेश
+Release notes on GitHub	GitHub पर रिलीज़ नोट्स
 Reminder	रिमाइंडर
 Remote Desktop	रिमोट डेस्कटॉप
 Remove	हटाएँ
@@ -609,6 +632,7 @@ Remove Aurari Dock	Aurari Dock हटाएँ
 Remove Aurari Dock from this PC?	इस PC से Aurari Dock हटाएँ?
 Remove arrows	तीर हटाएं
 Removing. Windows may ask for your permission…	हटाया जा रहा है। Windows आपकी अनुमति माँग सकता है…
+Replace Windows taskbar with the Dock	Windows टास्कबार को डॉक से बदलें
 Reset	Reset
 Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.	इसे खोलने के लिए स्क्रीन के ऊपर आइलैंड पर पॉइंटर रखें। यह Windows के साथ शुरू होता है; यह और बाकी सब इसकी सेटिंग्स में है।
 Restart	पुनः प्रारंभ करें
@@ -623,8 +647,8 @@ Save	Save
 Save to Vault	Save to Vault
 Saved as {}	{} के रूप में सहेजा गया
 Saved just now	अभी सहेजा गया
-Saved {} (DPAPI) — checking inbox…	Saved {} (DPAPI) — checking inbox…
 Saved {} ago	{} पहले सहेजा गया
+Saved {} securely — checking inbox…	{} सुरक्षित रूप से सहेजा गया — जांच हो रही है…
 Say Yes when Windows asks	Windows पूछे तो हाँ चुनें
 Screen	स्क्रीन
 Screen {}	स्क्रीन {}
@@ -660,19 +684,22 @@ Show Windows taskbar	Windows टास्कबार दिखाएँ
 Show Windows' taskbar	Windows का टास्कबार दिखाएँ
 Show desktop	डेस्कटॉप दिखाएँ
 Show hidden icons	छिपे हुए आइकन दिखाएँ
+Show island	आइलैंड दिखाएं
 Show it	फ़ोल्डर में दिखाएँ
-Show notch	नॉच दिखाएँ
 Show notifications	सूचनाएँ दिखाएँ
 Show tray icon	ट्रे आइकन दिखाएँ
+Show unread emails and previews directly from your Gmail	अपने Gmail से सीधे अपठित ईमेल दिखाएं
 Showers	बौछारें
 Shown when you have more than one; a click switches	एक से ज़्यादा कीबोर्ड भाषाएँ होने पर दिखता है। भाषा बदलने के लिए क्लिक करें
 Shows item count with quick open and empty actions	आइटम गिनती और तुरंत खोलने व खाली करने के विकल्प दिखाता है
 Shows when it's muted or in use; a click opens its settings	माइक्रोफ़ोन म्यूट या इस्तेमाल में होने पर दिखता है। इसकी सेटिंग्स खोलने के लिए क्लिक करें
 Shrink to a thin line so it never covers tabs	पतली लाइन में सिमट जाए ताकि टैब कभी न ढकें
 Side	किनारा
+Sign in securely with Google to view, create, and edit events.	ईवेंट देखने, बनाने और संपादित करने के लिए Google से सुरक्षित लॉगिन करें।
 Sign-in options	साइन-इन विकल्प
 Silence Windows notification toasts in one click	Silence Windows notification toasts in one click
 Size	आकार
+Skip	छोड़ें
 Sky icon paired with current weather condition	Sky icon paired with current weather condition
 Sleep	स्लीप
 Snow	बर्फ़
@@ -692,6 +719,7 @@ Start settings	प्रारंभ सेटिंग्स
 Start with Windows	Windows के साथ प्रारंभ करें
 Startup apps	स्टार्टअप ऐप्स
 Startup, updates and where the island shows	स्टार्टअप, अपडेट और आइलैंड कहाँ दिखे
+Stay up to date with new features and fixes from GitHub	GitHub से नई सुविधाओं और सुधारों के साथ अपडेट रहें
 Sticky keys	स्टिकी कुंजियाँ
 Sticky keys aren't available	स्टिकी कुंजियाँ उपलब्ध नहीं हैं
 Stopped; the rest wasn't converted	रोका गया; बाकी कन्वर्ट नहीं हुए
@@ -700,9 +728,9 @@ Storage	संग्रहण
 Sun	रवि
 Sunrise & sunset	Sunrise & sunset
 Sunset	सूर्यास्त
-Switch Smart Dock widget presets (also in the dock right-click menu)	Switch Smart Dock widget presets (also in the dock right-click menu)
 Switch Windows between Dark and Light mode in one click	Switch Windows between Dark and Light mode in one click
 Switch to Work or Gamer automatically when matching apps are focused	Switch to Work or Gamer automatically when matching apps are focused
+Switch widget presets (also in the Dock right-click menu)	विजेट प्रीसेट बदलें (डॉक राइट-क्लिक मेनू में भी)
 Sync now	Sync now
 Sync, create and delete events directly with your phone and Google account	Sync, create and delete events directly with your phone and Google account
 Synced lyrics	सिंक किए गए बोल
@@ -733,12 +761,13 @@ That kind of file can't be converted	इस प्रकार की फ़ा�
 That link gives a web page, not a calendar: copy the secret (iCal) address.	वह लिंक कैलेंडर नहीं, वेब पेज देता है: गुप्त (iCal) पता कॉपी करें।
 That picture couldn't be written	वह चित्र लिखा नहीं जा सका
 That time is over	वह समय बीत चुका है
+The Dock (bottom)	डॉक (नीचे)
 The Windows logo in your accent colour, or in Windows' blue	Windows लोगो आपके एक्सेंट रंग में या Windows के नीले रंग में
 The closed island stays a thin line; hover it to see the music	बंद आइलैंड पतली लाइन ही रहता है; संगीत देखने के लिए पॉइंटर ले जाएँ
 The dock sits in the middle of this edge	डॉक इस किनारे के बीच में रहता है
+The island already shows the time when nothing is playing	कुछ न चलने पर आइलैंड पहले ही समय दिखाता है
 The last ones show here	हाल के स्क्रीनशॉट यहाँ दिखेंगे
 The link didn't answer: check the internet connection, or copy it again.	लिंक ने जवाब नहीं दिया: इंटरनेट कनेक्शन जाँचें या इसे फिर से कॉपी करें।
-The notch already shows the time when nothing is playing	कुछ न चलने पर नॉच पहले से समय दिखाता है
 The one playing	सक्रिय प्लेयर
 The shelf is full	शेल्फ़ भर गया है
 The update couldn't be put in place. Nothing has changed.	अपडेट लागू नहीं किया जा सका। कुछ नहीं बदला।
@@ -766,12 +795,14 @@ This file isn't whole ({} names)	यह फ़ाइल पूरी नही�
 This is Aurari Dock {}	यह Aurari Dock {} है
 This is the newest	यह नवीनतम है
 This needs Microsoft Office or LibreOffice	इसके लिए Microsoft Office या LibreOffice चाहिए
+Three integrated tools designed to stay fast and out of your way.	तीन एकीकृत टूल जो तेज़ और सरल रहने के लिए बने हैं।
 Three mini analog dials for global time zones	Three mini analog dials for global time zones
 Thu	गुरु
 Thunderstorm	आँधी-तूफ़ान
 Time progress	Time progress
 Time's up	समय समाप्त
 Timer	टाइमर
+Tip: Press Ctrl+Alt+N anytime to open Aurari Studio, or Alt+Space for quick search.	सुझाव: Aurari Studio के लिए Ctrl+Alt+N या त्वरित खोज के लिए Alt+Space दबाएं।
 To {}  ·  {}%	{} में  ·  {}%
 To-dos	To-dos
 Today	आज
@@ -798,6 +829,7 @@ Turn auto-hide on	स्वतः छिपाना चालू करें
 Turn off an app's banners in Windows to see it only here	सूचनाएँ सिर्फ़ आइलैंड पर देखने के लिए Windows में उस ऐप के बैनर बंद करें
 Turn on location for desktop apps to see networks	नेटवर्क देखने के लिए डेस्कटॉप ऐप्स के लिए स्थान चालू करें
 Turn on the color filter shortcut in Settings once	सेटिंग्स में एक बार रंग फ़िल्टर शॉर्टकट चालू करें
+Type your city to show the forecast in the Island and Dock, or skip for now.	पूर्वानुमान देखने के लिए अपना शहर लिखें, या अभी छोड़ें।
 Type your town to see it here	यहाँ देखने के लिए अपना शहर लिखें
 Typing	टाइपिंग
 Unavailable	अनुपलब्ध
@@ -808,7 +840,7 @@ Unknown title	अज्ञात शीर्षक
 Unpin from taskbar	टास्कबार से अनपिन करें
 Unread WhatsApp badge and message preview from Windows notifications	Unread WhatsApp badge and message preview from Windows notifications
 Unread badges	अपठित बैज
-Unread count and inbox preview via notifications or read-only IMAP	Unread count and inbox preview via notifications or read-only IMAP
+Unread count and inbox preview from notifications or Gmail	सूचनाओं या Gmail से अपठित गिनती और पूर्वावलोकन
 Unread notification count; click opens Notifications	Unread notification count; click opens Notifications
 Until {}	{} तक
 Untitled window	बिना शीर्षक की विंडो
@@ -821,7 +853,8 @@ Updates	अपडेट
 Updates come from the Microsoft Store	अपडेट Microsoft Store से आते हैं
 Upload	अपलोड
 Use Aurari Dock's taskbar	Aurari Dock का टास्कबार उपयोग करें
-Using Windows notifications (no login required). Optional: IMAP App Password.	Using Windows notifications (no login required). Optional: IMAP App Password.
+Use default folder	डिफ़ॉल्ट फ़ोल्डर का उपयोग करें
+Using Windows notifications (no sign-in needed). Optional: connect Gmail directly.	Windows सूचनाओं का उपयोग (लॉगिन की आवश्यकता नहीं)। वैकल्पिक: Gmail जोड़ें।
 VPN	VPN
 Vault	Vault
 Version {}	संस्करण {}
@@ -842,9 +875,14 @@ Weather	मौसम
 Weather details	Weather details
 Weather status	Weather status
 Wed	बुध
+Welcome to Aurari Dock	Aurari Dock में आपका स्वागत है
+Welcome to Aurari Studio	Aurari Studio में आपका स्वागत है
+Welcome tour	स्वागत टूर
 What drops down from the island	आइलैंड से क्या नीचे आता है
 What the closed island shows	बंद आइलैंड क्या दिखाता है
 What you copy, kept for later	आप जो कॉपी करते हैं, वह बाद के लिए रखा जाता है
+What's new	नया क्या है
+What's new in v{}	v{} में नया क्या है
 Whatever you start shows up here	आप जो भी चलाएँगे, वह यहाँ दिखेगा
 WhatsApp	WhatsApp
 When a network connects or disconnects	जब कोई नेटवर्क कनेक्ट या डिस्कनेक्ट हो
@@ -900,14 +938,23 @@ Working on it…	काम चल रहा है…
 World clocks	World clocks
 World time	World time
 Write Markdown here…	Write Markdown here…
+Write Markdown notes, build visual Canvas boards, and explore your Graph — Obsidian-compatible.	Markdown नोट्स लिखें, Canvas बोर्ड बनाएं और ग्राफ़ देखें — Obsidian के अनुकूल।
 W{}	सप्ताह {}
 Year progress	Year progress
 Yesterday	बीता कल
+You can change your city anytime in the Island's Widgets tab.	आप आइलैंड के विजेट टैब में कभी भी अपना शहर बदल सकते हैं।
+You can restore the Windows taskbar anytime by right-clicking the Dock or tray icon.	डॉक या ट्रे आइकन पर राइट-क्लिक करके कभी भी Windows टास्कबार वापस लाएं।
+You can switch to an existing Obsidian folder anytime.	आप कभी भी किसी मौजूदा Obsidian फ़ोल्डर पर स्विच कर सकते हैं।
 You're all caught up	आपने सब देख लिया
+You're all set!	सब तैयार है!
+Your Island, Dock, and Aurari Studio in one lightweight native app.	आपका आइलैंड, डॉक और Aurari Studio एक हल्के नेटिव ऐप में।
 Your calendars	आपके कैलेंडर
 Your info	आपकी जानकारी
+Your notes are plain Markdown and Canvas files stored right on your PC — fully compatible with Obsidian.	आपके नोट्स PC पर सहेजी गई सामान्य Markdown और Canvas फ़ाइलें हैं।
+Your notes folder (optional)	आपका नोट्स फ़ोल्डर (वैकल्पिक)
 Your {} minute timer	आपका {} मिनट का टाइमर
 admin	व्यवस्थापक
+e.g. São Paulo, Lisbon, London	जैसे दिल्ली, मुंबई, बेंगलुरु
 min	मिनट
 not on this PC yet	अभी इस PC पर नहीं
 now	अभी
