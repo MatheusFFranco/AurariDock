@@ -644,6 +644,8 @@ impl Host {
     /// Windows' bar given back) when no bar could be made.
     fn start(mode: Mode, cfg: &Config, dev: &RenderDevice, tx: &EventSender) -> Option<Host> {
         PACE.with(|p| p.set(cfg.taskbar.speed.pace()));
+        let prod = widgets_prod::ProdClocks::load();
+        let prod_snap = prod.snapshot();
         let mut h = Host {
             mode,
             side: geometry::resolve_side(cfg.taskbar.edge, explorer::windows_side()),
@@ -701,7 +703,7 @@ impl Host {
             game_paused: GAME_PAUSED.with(Cell::get),
             profiles: cfg.profiles.clone(),
             auto_profile: None,
-            prod: widgets_prod::ProdClocks::default(),
+            prod,
             prod_last_tick: buttons::now_ms(),
             slots: slots::parse_slots(cfg.slots_for_profile(cfg.profiles.active)),
             widget_data: slots::WidgetData {
@@ -715,7 +717,7 @@ impl Host {
                 weather: None,
                 temp_unit: cfg.widgets.units,
                 weather_city: cfg.widgets.place.clone(),
-                prod: widgets_prod::ProdSnapshot::default(),
+                prod: prod_snap,
                 currency: None,
                 gmail: crate::services::gmail::GmailState {
                     configured_imap: crate::services::gmail::is_imap_configured(),
@@ -1345,8 +1347,9 @@ impl Host {
     }
 
     /// Keeps Windows' Search and Start menu clear of the dock on their screen,
-    /// aligning Start directly above the Start button. Returns `true` when one
-    /// of them is currently in front.
+    /// aligning Start's visual base with the left edge of the dock on that
+    /// monitor without ever teleporting Start across differently-sized monitors.
+    /// Returns `true` when one of them is currently in front.
     fn keep_shell_panels_clear(&self) -> bool {
         let bar_for = |panel: RectI| {
             let cx = (panel.left + panel.right) / 2;
@@ -1358,20 +1361,26 @@ impl Host {
                     cx >= m.left && cx < m.right && cy >= m.top && cy < m.bottom
                 })
                 .or_else(|| {
-                    self.bars.iter().find(|b| {
-                        let m = b.monitor.rect;
-                        panel.left < m.right && m.left < panel.right && panel.top < m.bottom && m.top < panel.bottom
-                    })
+                    self.bars
+                        .iter()
+                        .filter_map(|b| {
+                            let m = b.monitor.rect;
+                            let ox = (panel.right.min(m.right) - panel.left.max(m.left)).max(0);
+                            let oy = (panel.bottom.min(m.bottom) - panel.top.max(m.top)).max(0);
+                            let area = i64::from(ox) * i64::from(oy);
+                            (area > 0).then_some((area, b))
+                        })
+                        .max_by_key(|(area, _)| *area)
+                        .map(|(_, b)| b)
                 })
-                .or_else(|| self.bars.first())
         };
         let search_front = winwatch::move_search(|panel| {
             let bar = bar_for(panel)?;
             let gap = (SEARCH_GAP_DIP * bar.monitor.scale).round() as i32;
             geometry::clear_of(panel, bar.area, bar.side, gap)
         });
-        let start_front = winwatch::move_start(|panel| {
-            let bar = bar_for(panel)?;
+        let start_front = winwatch::move_start(|info| {
+            let bar = bar_for(info.rect)?;
             let dock = bar.dock().unwrap_or(bar.area);
             let start_btn = bar.part_on_screen(BarHit::Start).unwrap_or(RectI {
                 left: dock.left,
@@ -1379,17 +1388,21 @@ impl Host {
                 right: dock.left + (40.0 * bar.monitor.scale).round() as i32,
                 bottom: dock.bottom,
             });
-            let gap = (SEARCH_GAP_DIP * bar.monitor.scale).round() as i32;
+            let scale = if info.scale > 0.5 { info.scale } else { bar.monitor.scale };
+            let gap = (SEARCH_GAP_DIP * scale).round() as i32;
+            let panel_w_dip = info.rect.width() as f32 / scale;
+            let panel_h_dip = info.rect.height() as f32 / scale;
             geometry::place_start_menu(
-                panel,
+                info.rect,
                 start_btn,
                 dock,
                 bar.monitor.rect,
                 bar.side,
                 gap,
-                bar.monitor.scale,
+                scale,
                 winwatch::windows_start_centered(),
-                winwatch::windows_start_card_width_dip(),
+                winwatch::windows_start_card_width_dip(panel_w_dip, panel_h_dip),
+                info.card,
             )
         });
         search_front || start_front

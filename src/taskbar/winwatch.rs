@@ -3,14 +3,18 @@
 //! a cloak/uncloak event hook (virtual desktops, suspended apps). Nothing
 //! polls.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 
 use windows::Win32::Foundation::{CloseHandle, ERROR_SUCCESS, HWND, LPARAM, PROPERTYKEY, RECT, WPARAM};
-use windows::Win32::Storage::Packaging::Appx::GetApplicationUserModelId;
-use windows::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
 use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
+use windows::Win32::Storage::Packaging::Appx::GetApplicationUserModelId;
+use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
+use windows::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
+use windows::Win32::UI::Accessibility::{
+    CUIAutomation, HWINEVENTHOOK, IUIAutomation, IUIAutomationElement, IUIAutomationTreeWalker, SetWinEventHook, UnhookWinEvent,
+};
+use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Input::KeyboardAndMouse::{VK_ESCAPE, VK_LWIN};
-use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows::Win32::UI::Shell::PropertiesSystem::{IPropertyStore, SHGetPropertyStoreForWindow};
 use windows::Win32::UI::WindowsAndMessaging::{
     DeregisterShellHookWindow, EVENT_OBJECT_CLOAKED, EVENT_OBJECT_UNCLOAKED, EnumWindows, FindWindowExW, GA_ROOT,
@@ -332,10 +336,34 @@ pub fn windows_start_centered() -> bool {
     ) != Some(0)
 }
 
-/// Expected Start card width in DIPs inside the full-width Windows 11 canvas:
-/// Windows 11 25H2 (build 26100+) uses the wider unified Start card (~836 DIP),
-/// earlier Windows 11 builds use the classic 640 DIP card.
-pub fn windows_start_card_width_dip() -> f32 {
+/// Live geometry of Windows' open Start menu CoreWindow.
+#[derive(Clone, Copy, Debug)]
+pub struct StartPanelInfo {
+    pub rect: RectI,
+    /// Actual DPI scale of the Start CoreWindow (`GetDpiForWindow / 96.0`).
+    pub scale: f32,
+    /// Live visual Start card bounding rect inside `rect`, measured via UI Automation when available.
+    pub card: Option<RectI>,
+}
+
+/// Cached relative Start card offsets `(off_x, off_y, card_w, card_h)` for a given
+/// `(hwnd, panel_w, panel_h, dpi)` so repeated 40ms positioning ticks don't re-walk UIA.
+#[derive(Clone, Copy)]
+struct CachedStartCard {
+    key: (isize, i32, i32, u32),
+    offsets: (i32, i32, i32, i32),
+}
+
+thread_local! {
+    static UIA: RefCell<Option<IUIAutomation>> = const { RefCell::new(None) };
+    static START_CARD_CACHE: Cell<Option<CachedStartCard>> = const { Cell::new(None) };
+}
+
+/// Responsive fallback Start card width in DIPs when UIA hasn't populated yet:
+/// Windows 11 24H2/25H2 (build 26100+) switches between the 8-column (~836 DIP)
+/// layout on wide displays and the 6-column (~640 DIP) layout on narrower/scaled
+/// displays; earlier Windows 11 builds use 640 DIP.
+pub fn windows_start_card_width_dip(panel_w_dip: f32, panel_h_dip: f32) -> f32 {
     static BUILD: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
     let build = *BUILD.get_or_init(|| {
         use windows::Wdk::System::SystemServices::RtlGetVersion;
@@ -344,7 +372,88 @@ pub fn windows_start_card_width_dip() -> f32 {
         let _ = unsafe { RtlGetVersion(&mut v) };
         v.dwBuildNumber
     });
-    if build >= 26100 { 836.0 } else { 640.0 }
+    let base: f32 = if build >= 26100 && panel_w_dip >= 1500.0 && panel_h_dip >= 820.0 { 836.0 } else { 640.0 };
+    base.min((panel_w_dip - 24.0).max(320.0))
+}
+
+/// Fast bounded UIA scan (depth <= 4, max 36 nodes) to measure the visible Start
+/// card frame inside `StartMenuExperienceHost`'s full-width transparent `CoreWindow`.
+fn measure_start_card(hwnd: HWND, panel: RectI, dpi: u32) -> Option<RectI> {
+    let key = (hwnd.0 as isize, panel.width(), panel.height(), dpi);
+    if let Some(hit) = START_CARD_CACHE.get().filter(|c| c.key == key) {
+        let (ox, oy, cw, ch) = hit.offsets;
+        return Some(RectI { left: panel.left + ox, top: panel.top + oy, right: panel.left + ox + cw, bottom: panel.top + oy + ch });
+    }
+    let scale = (dpi as f32 / 96.0).max(0.5);
+    let min_w = (340.0 * scale).round() as i32;
+    let max_w = panel.width() - (40.0 * scale).round() as i32;
+    let min_h = (320.0 * scale).round() as i32;
+    if max_w <= min_w || panel.height() < min_h {
+        return None;
+    }
+
+    let card = UIA.with_borrow_mut(|slot| {
+        if slot.is_none() {
+            *slot = unsafe { CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER).ok() };
+        }
+        let uia = slot.as_ref()?;
+        let root = unsafe { uia.ElementFromHandle(hwnd).ok()? };
+        let walker: IUIAutomationTreeWalker = unsafe { uia.ControlViewWalker().ok()? };
+        let mut best: Option<(i64, RectI)> = None;
+        let mut budget = 36u32;
+
+        fn scan(
+            walker: &IUIAutomationTreeWalker,
+            el: &IUIAutomationElement,
+            depth: u8,
+            panel: RectI,
+            min_w: i32,
+            max_w: i32,
+            min_h: i32,
+            budget: &mut u32,
+            best: &mut Option<(i64, RectI)>,
+        ) {
+            if depth > 4 || *budget == 0 {
+                return;
+            }
+            let Ok(mut child) = (unsafe { walker.GetFirstChildElement(el) }) else {
+                return;
+            };
+            let mut siblings = 0u8;
+            while siblings < 12 && *budget > 0 {
+                *budget -= 1;
+                siblings += 1;
+                if let Ok(r) = unsafe { child.CurrentBoundingRectangle() } {
+                    let rect = RectI { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+                    let w = rect.width();
+                    let h = rect.height();
+                    let inside = rect.left >= panel.left && rect.right <= panel.right && rect.top >= panel.top && rect.bottom <= panel.bottom;
+                    if inside && w >= min_w && w <= max_w && h >= min_h && h <= panel.height() {
+                        let area = i64::from(w) * i64::from(h);
+                        if best.is_none_or(|(ba, _)| area > ba) {
+                            *best = Some((area, rect));
+                        }
+                    } else if inside && w > max_w && h >= min_h {
+                        // Still at full-canvas wrapper level; descend one level to reach the card.
+                        scan(walker, &child, depth + 1, panel, min_w, max_w, min_h, budget, best);
+                    }
+                }
+                match unsafe { walker.GetNextSiblingElement(&child) } {
+                    Ok(next) => child = next,
+                    Err(_) => break,
+                }
+            }
+        }
+
+        scan(&walker, &root, 0, panel, min_w, max_w, min_h, &mut budget, &mut best);
+        best.map(|(_, r)| r)
+    })?;
+
+    START_CARD_CACHE.set(Some(CachedStartCard {
+        key,
+        offsets: (card.left - panel.left, card.top - panel.top, card.width(), card.height()),
+    }));
+    Some(card)
 }
 
 /// Moves `which` (Start or Search), when its CoreWindow is open (uncloaked),
@@ -374,10 +483,28 @@ pub fn move_search(spot: impl FnOnce(RectI) -> Option<(i32, i32)>) -> bool {
 }
 
 /// Moves Windows' Start menu, when it is in front, to `spot` (its new
-/// top-left, physical px) so it aligns with the dock's Start button and
-/// stays clear of the dock.
-pub fn move_start(spot: impl FnOnce(RectI) -> Option<(i32, i32)>) -> bool {
-    move_shell_panel(ShellPanel::Start, spot)
+/// top-left, physical px) so its base aligns cleanly with the left edge of the
+/// dock across any monitor size or DPI.
+pub fn move_start(spot: impl FnOnce(StartPanelInfo) -> Option<(i32, i32)>) -> bool {
+    let Some(hwnd) = open_panel_hwnd(ShellPanel::Start) else {
+        START_CARD_CACHE.set(None);
+        return false;
+    };
+    unsafe {
+        let mut r = RECT::default();
+        if GetWindowRect(hwnd, &mut r).is_err() {
+            return true;
+        }
+        let rect = RectI { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+        let dpi = GetDpiForWindow(hwnd);
+        let scale = if dpi > 0 { dpi as f32 / 96.0 } else { 1.0 };
+        let card = measure_start_card(hwnd, rect, if dpi > 0 { dpi } else { 96 });
+        let Some((x, y)) = spot(StartPanelInfo { rect, scale, card }) else { return true };
+        if let Err(e) = SetWindowPos(hwnd, None, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE) {
+            crate::log::debug(&format!("taskbar: Start stays where it is: {e}"));
+        }
+    }
+    true
 }
 
 /// Polls `done` for a short while; true once it holds.

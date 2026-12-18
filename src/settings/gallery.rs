@@ -168,6 +168,7 @@ pub fn sample_data(cfg: &Config) -> WidgetData {
             sw_running: true,
             sw_elapsed_ms: 4 * 60 * 1000 + 18 * 1000,
             sw_laps: vec![95_000],
+            ..ProdSnapshot::default()
         },
         currency: Some(Rates {
             usd_brl: 5.80,

@@ -1,6 +1,7 @@
 //! Productivity (8) & Mail (1) Smart Dock widgets — completing the 62-widget v1 catalog:
 //! Pomodoro, Timer, Stopwatch, Todos, Notes, WhatsApp, Currency, Calendar, and Gmail.
 
+use serde::{Deserialize, Serialize};
 use windows::Win32::System::Diagnostics::Debug::MessageBeep;
 use windows::Win32::UI::WindowsAndMessaging::MB_OK;
 
@@ -18,9 +19,54 @@ use crate::notifications::store::NotifItem;
 use crate::todo::{self, Todo};
 use crate::ui::painter::{Align, Painter, TextStyle};
 
-const FOCUS_MS: u64 = 25 * 60 * 1000;
-const SHORT_BREAK_MS: u64 = 5 * 60 * 1000;
-const LONG_BREAK_MS: u64 = 15 * 60 * 1000;
+const DEFAULT_FOCUS_MIN: u32 = 25;
+const DEFAULT_SHORT_BREAK_MIN: u32 = 5;
+const DEFAULT_LONG_BREAK_MIN: u32 = 15;
+
+/// User-customizable Pomodoro durations & automatic phase switching (persisted in `data/pomodoro.json`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PomodoroConfig {
+    pub focus_min: u32,
+    pub short_break_min: u32,
+    pub long_break_min: u32,
+    /// When true, finishing Focus automatically starts Break and finishing Break automatically starts Focus.
+    pub auto_switch: bool,
+}
+
+impl Default for PomodoroConfig {
+    fn default() -> Self {
+        Self {
+            focus_min: DEFAULT_FOCUS_MIN,
+            short_break_min: DEFAULT_SHORT_BREAK_MIN,
+            long_break_min: DEFAULT_LONG_BREAK_MIN,
+            auto_switch: true,
+        }
+    }
+}
+
+impl PomodoroConfig {
+    pub fn normalized(self) -> Self {
+        Self {
+            focus_min: self.focus_min.clamp(1, 180),
+            short_break_min: self.short_break_min.clamp(1, 60),
+            long_break_min: self.long_break_min.clamp(1, 90),
+            auto_switch: self.auto_switch,
+        }
+    }
+
+    pub fn minutes(self, phase: PomodoroPhase) -> u32 {
+        match phase {
+            PomodoroPhase::Focus => self.focus_min.clamp(1, 180),
+            PomodoroPhase::ShortBreak => self.short_break_min.clamp(1, 60),
+            PomodoroPhase::LongBreak => self.long_break_min.clamp(1, 90),
+        }
+    }
+
+    pub fn duration_ms(self, phase: PomodoroPhase) -> u64 {
+        u64::from(self.minutes(phase)) * 60 * 1000
+    }
+}
 
 /// Current Pomodoro phase.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -32,14 +78,6 @@ pub enum PomodoroPhase {
 }
 
 impl PomodoroPhase {
-    pub fn duration_ms(self) -> u64 {
-        match self {
-            PomodoroPhase::Focus => FOCUS_MS,
-            PomodoroPhase::ShortBreak => SHORT_BREAK_MS,
-            PomodoroPhase::LongBreak => LONG_BREAK_MS,
-        }
-    }
-
     pub fn label(self) -> &'static str {
         match self {
             PomodoroPhase::Focus => k!("Focus"),
@@ -63,6 +101,7 @@ pub struct ProdSnapshot {
     pub pomo_running: bool,
     pub pomo_remaining_ms: u64,
     pub pomo_completed: u32,
+    pub pomo_cfg: PomodoroConfig,
     pub timer_running: bool,
     pub timer_remaining_ms: u64,
     pub timer_total_ms: u64,
@@ -71,13 +110,21 @@ pub struct ProdSnapshot {
     pub sw_laps: Vec<u64>,
 }
 
+impl ProdSnapshot {
+    pub fn pomo_phase_duration_ms(&self) -> u64 {
+        self.pomo_cfg.duration_ms(self.pomo_phase)
+    }
+}
+
 impl Default for ProdSnapshot {
     fn default() -> Self {
+        let pomo_cfg = PomodoroConfig::default();
         Self {
             pomo_phase: PomodoroPhase::Focus,
             pomo_running: false,
-            pomo_remaining_ms: FOCUS_MS,
+            pomo_remaining_ms: pomo_cfg.duration_ms(PomodoroPhase::Focus),
             pomo_completed: 0,
+            pomo_cfg,
             timer_running: false,
             timer_remaining_ms: 0,
             timer_total_ms: 0,
@@ -92,11 +139,12 @@ impl Default for ProdSnapshot {
 #[derive(Clone, Debug)]
 pub struct ProdClocks {
     snap: ProdSnapshot,
+    persist: bool,
 }
 
 impl Default for ProdClocks {
     fn default() -> Self {
-        Self { snap: ProdSnapshot::default() }
+        Self { snap: ProdSnapshot::default(), persist: false }
     }
 }
 
@@ -108,6 +156,21 @@ pub struct ProdEvents {
 }
 
 impl ProdClocks {
+    /// Loads saved custom Pomodoro durations & auto-switch from `data/pomodoro.json`.
+    pub fn load() -> Self {
+        let cfg: PomodoroConfig = kept::load::<PomodoroConfig>(&data_dir().join("pomodoro.json")).normalized();
+        let mut snap = ProdSnapshot::default();
+        snap.pomo_cfg = cfg;
+        snap.pomo_remaining_ms = cfg.duration_ms(PomodoroPhase::Focus);
+        Self { snap, persist: true }
+    }
+
+    fn save_pomo_cfg(&self) {
+        if self.persist {
+            let _ = kept::save(&data_dir().join("pomodoro.json"), &self.snap.pomo_cfg);
+        }
+    }
+
     pub fn snapshot(&self) -> ProdSnapshot {
         self.snap.clone()
     }
@@ -118,19 +181,64 @@ impl ProdClocks {
 
     pub fn pomo_toggle(&mut self) {
         if self.snap.pomo_remaining_ms == 0 {
-            self.snap.pomo_remaining_ms = self.snap.pomo_phase.duration_ms();
+            self.snap.pomo_remaining_ms = self.snap.pomo_phase_duration_ms();
         }
         self.snap.pomo_running = !self.snap.pomo_running;
     }
 
     pub fn pomo_reset(&mut self) {
         self.snap.pomo_running = false;
-        self.snap.pomo_remaining_ms = self.snap.pomo_phase.duration_ms();
+        self.snap.pomo_remaining_ms = self.snap.pomo_phase_duration_ms();
     }
 
     pub fn pomo_skip(&mut self) {
-        self.snap.pomo_running = false;
+        let was_running = self.snap.pomo_running;
         self.advance_pomo_phase(false);
+        self.snap.pomo_running = was_running;
+    }
+
+    /// Applies a quick Focus / Short break / Long break preset (in minutes) and persists it.
+    pub fn pomo_set_preset(&mut self, focus_min: u32, short_break_min: u32, long_break_min: u32) {
+        self.snap.pomo_cfg = PomodoroConfig {
+            focus_min,
+            short_break_min,
+            long_break_min,
+            auto_switch: self.snap.pomo_cfg.auto_switch,
+        }
+        .normalized();
+        self.snap.pomo_remaining_ms = self.snap.pomo_phase_duration_ms();
+        self.save_pomo_cfg();
+    }
+
+    /// Adjusts one Pomodoro phase duration by `delta_min` minutes (e.g. -5, -1, +1, +5) and persists it.
+    pub fn pomo_adjust_phase(&mut self, phase: PomodoroPhase, delta_min: i32) {
+        let shift = |cur: u32, min_v: u32, max_v: u32| -> u32 {
+            (i64::from(cur) + i64::from(delta_min)).clamp(i64::from(min_v), i64::from(max_v)) as u32
+        };
+        let old_min = self.snap.pomo_cfg.minutes(phase);
+        match phase {
+            PomodoroPhase::Focus => self.snap.pomo_cfg.focus_min = shift(self.snap.pomo_cfg.focus_min, 1, 180),
+            PomodoroPhase::ShortBreak => self.snap.pomo_cfg.short_break_min = shift(self.snap.pomo_cfg.short_break_min, 1, 60),
+            PomodoroPhase::LongBreak => self.snap.pomo_cfg.long_break_min = shift(self.snap.pomo_cfg.long_break_min, 1, 90),
+        }
+        let new_min = self.snap.pomo_cfg.minutes(phase);
+        if phase == self.snap.pomo_phase {
+            let new_dur = self.snap.pomo_phase_duration_ms();
+            if !self.snap.pomo_running {
+                self.snap.pomo_remaining_ms = new_dur;
+            } else {
+                let diff_ms = (i64::from(new_min) - i64::from(old_min)) * 60_000;
+                let adjusted = (self.snap.pomo_remaining_ms as i64 + diff_ms).clamp(1_000, new_dur as i64) as u64;
+                self.snap.pomo_remaining_ms = adjusted;
+            }
+        }
+        self.save_pomo_cfg();
+    }
+
+    /// Toggles automatic Focus <-> Break transition and persists it.
+    pub fn pomo_toggle_auto(&mut self) {
+        self.snap.pomo_cfg.auto_switch = !self.snap.pomo_cfg.auto_switch;
+        self.save_pomo_cfg();
     }
 
     fn advance_pomo_phase(&mut self, count_focus: bool) {
@@ -147,7 +255,7 @@ impl ProdClocks {
             }
             PomodoroPhase::ShortBreak | PomodoroPhase::LongBreak => PomodoroPhase::Focus,
         };
-        self.snap.pomo_remaining_ms = self.snap.pomo_phase.duration_ms();
+        self.snap.pomo_remaining_ms = self.snap.pomo_phase_duration_ms();
     }
 
     pub fn timer_start_mins(&mut self, mins: u32) {
@@ -198,8 +306,8 @@ impl ProdClocks {
         if self.snap.pomo_running {
             if elapsed_ms >= self.snap.pomo_remaining_ms {
                 let done = self.snap.pomo_phase;
-                self.snap.pomo_running = false;
                 self.advance_pomo_phase(done == PomodoroPhase::Focus);
+                self.snap.pomo_running = self.snap.pomo_cfg.auto_switch;
                 ev.pomodoro_finished = Some(done);
             } else {
                 self.snap.pomo_remaining_ms -= elapsed_ms;
@@ -337,7 +445,7 @@ pub fn paint_prod(p: &mut Painter, pill: RectF, id: WidgetId, data: &WidgetData,
 fn paint_pomodoro(p: &mut Painter, pill: RectF, data: &WidgetData, theme: &Theme, compact: bool) {
     let phase_col = data.prod.pomo_phase.color();
     let col = if data.prod.pomo_running { phase_col } else { Rgba(phase_col.0, phase_col.1, phase_col.2, 0xAA) };
-    let total = data.prod.pomo_phase.duration_ms().max(1) as f32;
+    let total = data.prod.pomo_phase_duration_ms().max(1) as f32;
     let frac = (1.0 - (data.prod.pomo_remaining_ms as f32 / total)).clamp(0.0, 1.0);
     if data.prod.pomo_running {
         super::slots::paint_pill_glow(p, pill, phase_col, 0x36);
@@ -549,26 +657,53 @@ mod tests {
     use super::*;
 
     #[test]
-    fn pomodoro_cycles_through_focus_short_and_long_break() {
+    fn pomodoro_auto_switches_and_supports_custom_durations() {
         let mut c = ProdClocks::default();
         assert!(!c.any_running());
+        assert!(c.snapshot().pomo_cfg.auto_switch);
+
+        // Apply custom 30/10/20 preset and fine-tune focus to 35m.
+        c.pomo_set_preset(30, 10, 20);
+        assert_eq!(c.snapshot().pomo_remaining_ms, 30 * 60 * 1000);
+        c.pomo_adjust_phase(PomodoroPhase::Focus, 5);
+        assert_eq!(c.snapshot().pomo_cfg.focus_min, 35);
+        assert_eq!(c.snapshot().pomo_remaining_ms, 35 * 60 * 1000);
+
         c.pomo_toggle();
         assert!(c.any_running());
-        // Finish 3 focus sessions -> ShortBreak each time
+        let focus_ms = 35 * 60 * 1000;
+        let short_ms = 10 * 60 * 1000;
+
+        // Finish 3 focus sessions: each automatically transitions into ShortBreak AND keeps running!
         for expected_completed in 1..=3 {
-            let ev = c.tick(FOCUS_MS);
+            let ev = c.tick(focus_ms);
             assert_eq!(ev.pomodoro_finished, Some(PomodoroPhase::Focus));
             assert_eq!(c.snapshot().pomo_completed, expected_completed);
             assert_eq!(c.snapshot().pomo_phase, PomodoroPhase::ShortBreak);
-            c.pomo_skip();
+            assert!(c.snapshot().pomo_running, "auto_switch should keep running into ShortBreak");
+            assert_eq!(c.snapshot().pomo_remaining_ms, short_ms);
+
+            // Finishing ShortBreak automatically transitions back into Focus AND keeps running!
+            let ev_b = c.tick(short_ms);
+            assert_eq!(ev_b.pomodoro_finished, Some(PomodoroPhase::ShortBreak));
             assert_eq!(c.snapshot().pomo_phase, PomodoroPhase::Focus);
-            c.pomo_toggle();
+            assert!(c.snapshot().pomo_running, "auto_switch should keep running back into Focus");
         }
-        // 4th focus session -> LongBreak
-        let ev = c.tick(FOCUS_MS);
+        // 4th focus session -> LongBreak (20m) and keeps running.
+        let ev = c.tick(focus_ms);
         assert_eq!(ev.pomodoro_finished, Some(PomodoroPhase::Focus));
         assert_eq!(c.snapshot().pomo_completed, 4);
         assert_eq!(c.snapshot().pomo_phase, PomodoroPhase::LongBreak);
+        assert_eq!(c.snapshot().pomo_remaining_ms, 20 * 60 * 1000);
+        assert!(c.snapshot().pomo_running);
+
+        // Turning auto_switch OFF pauses at phase boundary.
+        c.pomo_toggle_auto();
+        assert!(!c.snapshot().pomo_cfg.auto_switch);
+        let ev_l = c.tick(20 * 60 * 1000);
+        assert_eq!(ev_l.pomodoro_finished, Some(PomodoroPhase::LongBreak));
+        assert_eq!(c.snapshot().pomo_phase, PomodoroPhase::Focus);
+        assert!(!c.snapshot().pomo_running);
     }
 
     #[test]

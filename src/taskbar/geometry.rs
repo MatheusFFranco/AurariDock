@@ -158,14 +158,15 @@ pub fn clear_of(panel: RectI, area: RectI, side: Side, gap: i32) -> Option<(i32,
 }
 
 /// Where Windows' Start menu goes so it stays clear of `dock` along `side`
-/// and aligns cleanly above `start_btn` inside `screen`, using pure translation
-/// (`SWP_NOSIZE`) so Windows 11's UWP XAML viewport is never clipped.
+/// and aligns its visual bottom-left corner with `dock`'s left edge inside
+/// `screen`, using pure translation (`SWP_NOSIZE`) so Windows 11's UWP XAML
+/// viewport is never clipped or distorted across monitors of different sizes/DPIs.
 ///
-/// On Windows 11 24H2/25H2, `StartMenuExperienceHost`'s `CoreWindow` spans
-/// the full monitor width (`panel.width() >= screen.width() - 40*scale`) and
-/// paints the Start card inside it (centred when `centered` is true, or ~12 DIP
-/// from the left when `TaskbarAl == 0`), with ~12 DIP bottom padding already
-/// built into the canvas. Narrower popup builds use `panel` directly.
+/// When `measured_card` is provided (exact live pixel rect of the visible Start
+/// card inside `panel` from UI Automation), it aligns to the single pixel on
+/// any Windows 11 layout (6-col, 8-col, Phone Link, any DPI/resolution).
+/// Otherwise it falls back to responsive DPI-aware geometry (`panel_scale` and
+/// `card_w_dip`).
 #[allow(clippy::too_many_arguments)]
 pub fn place_start_menu(
     panel: RectI,
@@ -174,22 +175,37 @@ pub fn place_start_menu(
     screen: RectI,
     side: Side,
     gap: i32,
-    scale: f32,
+    panel_scale: f32,
     centered: bool,
     card_w_dip: f32,
+    measured_card: Option<RectI>,
 ) -> Option<(i32, i32)> {
+    let scale = panel_scale.max(0.5);
     let px = |dip: f32| (dip * scale).round() as i32;
     let (pw, ph) = (panel.width(), panel.height());
     if pw <= 0 || ph <= 0 {
         return None;
     }
-    let full_canvas = pw >= screen.width() - px(40.0);
-    let (card_w, card_offset_x) = if full_canvas {
+
+    let valid_measured = measured_card.filter(|c| {
+        c.width() >= px(320.0)
+            && c.height() >= px(280.0)
+            && c.left >= panel.left
+            && c.right <= panel.right
+            && c.top >= panel.top
+            && c.bottom <= panel.bottom
+    });
+
+    let full_canvas = pw >= (screen.width() - px(48.0)).max(px(900.0));
+    let (card_w, card_offset_x, card_top_off, card_bottom_off) = if let Some(c) = valid_measured {
+        (c.width(), c.left - panel.left, c.top - panel.top, c.bottom - panel.top)
+    } else if full_canvas {
         let cw = px(card_w_dip).min(pw);
         let ox = if centered { (pw - cw) / 2 } else { px(12.0) };
-        (cw, ox)
+        // Full-canvas Start already has ~12 DIP internal bottom padding.
+        (cw, ox, 0, ph - px(12.0))
     } else {
-        (pw, 0)
+        (pw, 0, 0, ph)
     };
 
     let clamp_card_x = |wanted: i32| {
@@ -198,22 +214,28 @@ pub fn place_start_menu(
         wanted.clamp(min_x, max_x)
     };
 
-    let (x, y) = match side {
+    let (raw_x, y) = match side {
         Side::Bottom => {
-            let card_x = clamp_card_x(start_btn.left);
-            // Full-canvas Start already has ~12 DIP internal bottom padding;
-            // adding 4 DIP yields a crisp ~16 DIP visual gap with zero clipping.
-            let target_bottom = if full_canvas { dock.top - px(4.0) } else { dock.top - gap };
-            let target_y = if full_canvas {
-                target_bottom - ph
-            } else {
-                (target_bottom - ph).max(screen.top + gap)
-            };
+            // Align the Start card's left edge directly with our dock's left edge.
+            let card_x = clamp_card_x(dock.left);
+            let target_card_bottom = dock.top - gap;
+            let mut target_y = target_card_bottom - card_bottom_off;
+            if valid_measured.is_some() {
+                // Keep the Start card's top (search bar) on-screen on very short displays.
+                let min_y = screen.top - card_top_off;
+                target_y = target_y.max(min_y);
+            } else if !full_canvas {
+                target_y = target_y.max(screen.top + gap);
+            }
             (card_x - card_offset_x, target_y)
         }
         Side::Top => {
-            let card_x = clamp_card_x(start_btn.left);
-            let target_y = if full_canvas {
+            let card_x = clamp_card_x(dock.left);
+            let target_y = if valid_measured.is_some() {
+                let target_card_top = dock.bottom + gap;
+                let max_y = screen.bottom - gap - card_bottom_off;
+                (target_card_top - card_top_off).min(max_y)
+            } else if full_canvas {
                 panel.top
             } else {
                 panel.top.max(dock.bottom + gap).min((screen.bottom - gap - ph).max(screen.top + gap))
@@ -243,13 +265,20 @@ pub fn place_start_menu(
             (card_x - card_offset_x, target_y)
         }
     };
+
+    // Keep CoreWindow's horizontal center strictly inside `screen` so Windows
+    // never fires WM_DPICHANGED from an adjacent monitor with different scaling.
+    let min_panel_x = screen.left + 1 - pw / 2;
+    let max_panel_x = screen.right - 1 - pw / 2;
+    let x = raw_x.clamp(min_panel_x.min(max_panel_x), min_panel_x.max(max_panel_x));
+
     ((x - panel.left).abs() > 1 || (y - panel.top).abs() > 1).then_some((x, y))
 }
 
 #[cfg(test)]
 mod tests {
     #[test]
-    fn start_menu_aligns_above_start_button_and_clears_bottom_dock() {
+    fn start_menu_aligns_with_dock_left_across_screen_sizes_and_dpi() {
         use super::{Side, place_start_menu};
         use crate::layout::RectI;
         let screen = RectI { left: 0, top: 0, right: 1920, bottom: 1080 };
@@ -258,30 +287,48 @@ mod tests {
 
         // Full-width Windows 11 25H2 CoreWindow (1920x1048, 836 DIP card), centered alignment.
         let canvas = RectI { left: 0, top: 0, right: 1920, bottom: 1048 };
-        let (x, y) = place_start_menu(canvas, start_btn, dock, screen, Side::Bottom, 8, 1.0, true, 836.0).unwrap();
-        // Bottom clears dock.top (1020) by 4px + ~12px internal Start padding -> ~16px crisp gap.
-        assert_eq!(y + canvas.height(), 1016);
-        // Card left (x + (1920-836)/2 = x + 542) lands right on start_btn.left (410).
-        assert_eq!(x + 542, start_btn.left);
+        let (x, y) = place_start_menu(canvas, start_btn, dock, screen, Side::Bottom, 8, 1.0, true, 836.0, None).unwrap();
+        // Visual card bottom (y + ph - 12) clears dock.top (1020) by gap (8) -> 1012.
+        assert_eq!(y + canvas.height() - 12, dock.top - 8);
+        // Card left (x + (1920-836)/2 = x + 542) aligns cleanly with dock.left (400).
+        assert_eq!(x + 542, dock.left);
         // Already positioned -> returns None (no jitter).
         let moved = RectI { left: x, top: y, right: x + canvas.width(), bottom: y + canvas.height() };
-        assert_eq!(place_start_menu(moved, start_btn, dock, screen, Side::Bottom, 8, 1.0, true, 836.0), None);
+        assert_eq!(place_start_menu(moved, start_btn, dock, screen, Side::Bottom, 8, 1.0, true, 836.0, None), None);
+
+        // Live UIA measured card on a 2560x1440 monitor at 1.25x DPI: exact pixel match.
+        let big_screen = RectI { left: 0, top: 0, right: 2560, bottom: 1440 };
+        let big_dock = RectI { left: 520, top: 1365, right: 2040, bottom: 1430 };
+        let big_canvas = RectI { left: 0, top: 0, right: 2560, bottom: 1380 };
+        let measured = RectI { left: 758, top: 480, right: 1802, bottom: 1364 };
+        let (bx, by) = place_start_menu(big_canvas, start_btn, big_dock, big_screen, Side::Bottom, 10, 1.25, true, 836.0, Some(measured)).unwrap();
+        assert_eq!(bx + (measured.left - big_canvas.left), big_dock.left);
+        assert_eq!(by + (measured.bottom - big_canvas.top), big_dock.top - 10);
+
+        // Secondary monitor on the left with negative coordinates (-1920..0, -150..930).
+        let neg_screen = RectI { left: -1920, top: -150, right: 0, bottom: 930 };
+        let neg_dock = RectI { left: -1520, top: 870, right: -400, bottom: 922 };
+        let neg_canvas = RectI { left: -1920, top: -150, right: 0, bottom: 898 };
+        let (nx, ny) = place_start_menu(neg_canvas, start_btn, neg_dock, neg_screen, Side::Bottom, 8, 1.0, true, 836.0, None).unwrap();
+        assert_eq!(nx + 542, neg_dock.left);
+        assert_eq!(ny + neg_canvas.height() - 12, neg_dock.top - 8);
+        assert!(nx + neg_canvas.width() / 2 > neg_screen.left && nx + neg_canvas.width() / 2 < neg_screen.right);
 
         // Left-aligned Windows taskbar (TaskbarAl = 0): card sits 12px from canvas left.
-        let (lx, ly) = place_start_menu(canvas, start_btn, dock, screen, Side::Bottom, 8, 1.0, false, 836.0).unwrap();
-        assert_eq!(lx + 12, start_btn.left);
-        assert_eq!(ly + canvas.height(), 1016);
+        let (lx, ly) = place_start_menu(canvas, start_btn, dock, screen, Side::Bottom, 8, 1.0, false, 836.0, None).unwrap();
+        assert_eq!(lx + 12, dock.left);
+        assert_eq!(ly + canvas.height() - 12, dock.top - 8);
 
-        // Compact popup Start window (non-full-width): sits directly over start_btn with `gap` above dock.
+        // Compact popup Start window (non-full-width): sits directly over dock.left with `gap` above dock.
         let popup = RectI { left: 600, top: 300, right: 1240, bottom: 1050 };
-        let (px, py) = place_start_menu(popup, start_btn, dock, screen, Side::Bottom, 8, 1.0, true, 836.0).unwrap();
-        assert_eq!(px, start_btn.left);
+        let (px, py) = place_start_menu(popup, start_btn, dock, screen, Side::Bottom, 8, 1.0, true, 836.0, None).unwrap();
+        assert_eq!(px, dock.left);
         assert_eq!(py + popup.height(), dock.top - 8);
 
         // Left dock pushes Start to the right of the dock.
         let left_dock = RectI { left: 8, top: 200, right: 64, bottom: 880 };
         let left_btn = RectI { left: 12, top: 212, right: 60, bottom: 256 };
-        let (rx, _) = place_start_menu(popup, left_btn, left_dock, screen, Side::Left, 8, 1.0, true, 836.0).unwrap();
+        let (rx, _) = place_start_menu(popup, left_btn, left_dock, screen, Side::Left, 8, 1.0, true, 836.0, None).unwrap();
         assert_eq!(rx, left_dock.right + 8);
     }
     #[test]

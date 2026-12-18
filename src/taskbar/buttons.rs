@@ -1279,6 +1279,26 @@ impl Host {
                 self.redraw_all();
                 self.refresh_widget_popover(false);
             }
+            PopoverAction::PomodoroPreset { focus, short_break, long_break } => {
+                self.prod.pomo_set_preset(focus, short_break, long_break);
+                self.widget_data.prod = self.prod.snapshot();
+                self.arm_prod_timer();
+                self.redraw_all();
+                self.refresh_widget_popover(false);
+            }
+            PopoverAction::PomodoroAdjust { phase, delta_min } => {
+                self.prod.pomo_adjust_phase(phase, delta_min);
+                self.widget_data.prod = self.prod.snapshot();
+                self.arm_prod_timer();
+                self.redraw_all();
+                self.refresh_widget_popover(false);
+            }
+            PopoverAction::PomodoroToggleAuto => {
+                self.prod.pomo_toggle_auto();
+                self.widget_data.prod = self.prod.snapshot();
+                self.redraw_all();
+                self.refresh_widget_popover(false);
+            }
             PopoverAction::TimerStart(mins) => {
                 self.prod.timer_start_mins(mins);
                 self.widget_data.prod = self.prod.snapshot();

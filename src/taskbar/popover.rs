@@ -7,7 +7,7 @@ use super::metrics::format_bytes;
 use super::net::rate;
 use super::slots::{WidgetData, WidgetId, load_color, temp_color};
 use super::widgets_clocks::{WORLD_ZONES, time_at_offset};
-use super::widgets_prod::{event_time_label, fmt_mmss, fmt_stopwatch};
+use super::widgets_prod::{PomodoroPhase, event_time_label, fmt_mmss, fmt_stopwatch};
 use super::widgets_sys::{day_progress, month_progress, year_progress};
 use crate::config::{Rgba, Theme};
 use crate::controls::audio::Output;
@@ -51,6 +51,9 @@ pub enum PopoverAction {
     PomodoroToggle,
     PomodoroSkip,
     PomodoroReset,
+    PomodoroPreset { focus: u32, short_break: u32, long_break: u32 },
+    PomodoroAdjust { phase: PomodoroPhase, delta_min: i32 },
+    PomodoroToggleAuto,
     TimerStart(u32),
     TimerToggle,
     TimerStop,
@@ -141,7 +144,7 @@ pub fn popover_size(widget: WidgetId, data: &WidgetData, outputs: &[Output]) -> 
         | WidgetId::ClockWeather => {
             if data.weather.is_some() { (304.0, 278.0) } else { (276.0, 132.0) }
         }
-        WidgetId::Pomodoro => (276.0, 174.0),
+        WidgetId::Pomodoro => (324.0, 318.0),
         WidgetId::Timer => (284.0, 184.0),
         WidgetId::Stopwatch => {
             let laps = data.prod.sw_laps.len().min(4) as f32;
@@ -763,20 +766,43 @@ fn paint_weather(p: &mut Painter, full: RectF, data: &WidgetData, theme: &Theme,
 
 fn paint_pomodoro_pop(p: &mut Painter, full: RectF, data: &WidgetData, theme: &Theme, hits: &mut Vec<(RectF, PopoverAction)>) {
     let phase = data.prod.pomo_phase;
-    let badge = if data.prod.pomo_completed > 0 { Some(format!("×{}", data.prod.pomo_completed)) } else { None };
-    let mut y = draw_header(p, full, '\u{E916}', tr("Pomodoro"), badge.as_deref(), theme);
+    let cfg = data.prod.pomo_cfg;
+    let mut y = draw_header(p, full, '\u{E916}', tr("Pomodoro"), None, theme);
     let w = full.w - 2.0 * PAD;
 
-    let card = RectF { x: PAD, y, w, h: 66.0 };
+    // Header right: dynamic-width Auto-switch pill (fits localized labels like "Automático") + session counter.
+    let auto_lbl = tr("Auto");
+    let st_auto = TextStyle { size: 11.5, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() };
+    let auto_w = (p.text_width(auto_lbl, &st_auto) + 18.0).clamp(56.0, 118.0);
+    let auto_r = RectF { x: full.w - PAD - auto_w, y: PAD - 1.0, w: auto_w, h: 24.0 };
+    draw_button(p, auto_r, None, auto_lbl, cfg.auto_switch, theme);
+    hits.push((auto_r, PopoverAction::PomodoroToggleAuto));
+    if data.prod.pomo_completed > 0 {
+        let badge = format!("×{}", data.prod.pomo_completed);
+        let st_b = TextStyle { size: 12.0, weight: 600, color: theme.subtext, align: Align::Right, mono: true, ..TextStyle::default() };
+        p.text(&badge, RectF { x: auto_r.x - 42.0, y: PAD, w: 36.0, h: 22.0 }, &st_b);
+    }
+
+    // Countdown hero card with phase label and smooth bottom progress bar.
+    let card = RectF { x: PAD, y, w, h: 68.0 };
     p.round_rect(card, CARD_R, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x0C));
+    p.round_rect_stroke(card, CARD_R, 0.75, Rgba(0xFF, 0xFF, 0xFF, 0x12));
     let st_p = TextStyle { size: 11.0, weight: 600, color: phase.color(), align: Align::Center, ..TextStyle::default() };
     p.text(tr(phase.label()), RectF { x: card.x, y: card.y + 6.0, w: card.w, h: 16.0 }, &st_p);
     let st_t = TextStyle { size: 28.0, weight: 700, color: theme.text, align: Align::Center, mono: true, ..TextStyle::default() };
-    p.text(&fmt_mmss(data.prod.pomo_remaining_ms), RectF { x: card.x, y: card.y + 22.0, w: card.w, h: 38.0 }, &st_t);
+    p.text(&fmt_mmss(data.prod.pomo_remaining_ms), RectF { x: card.x, y: card.y + 20.0, w: card.w, h: 36.0 }, &st_t);
+    let total = data.prod.pomo_phase_duration_ms().max(1) as f32;
+    let frac = (1.0 - (data.prod.pomo_remaining_ms as f32 / total)).clamp(0.0, 1.0);
+    let track = RectF { x: card.x + 12.0, y: card.y + card.h - 7.0, w: card.w - 24.0, h: 3.0 };
+    p.round_rect(track, 1.5, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x1A));
+    if frac > 0.005 {
+        p.round_rect(RectF { w: (track.w * frac).max(3.0), ..track }, 1.5, phase.color());
+    }
     y += 76.0;
 
+    // Primary playback controls (Start/Pause, Skip phase, Reset).
     let gap = 8.0;
-    let main_w = w * 0.46;
+    let main_w = w * 0.48;
     let small_w = (w - main_w - 2.0 * gap) / 2.0;
     let b1 = RectF { x: PAD, y, w: main_w, h: 34.0 };
     let b2 = RectF { x: b1.x + main_w + gap, y, w: small_w, h: 34.0 };
@@ -787,6 +813,58 @@ fn paint_pomodoro_pop(p: &mut Painter, full: RectF, data: &WidgetData, theme: &T
     hits.push((b1, PopoverAction::PomodoroToggle));
     hits.push((b2, PopoverAction::PomodoroSkip));
     hits.push((b3, PopoverAction::PomodoroReset));
+    y += 44.0;
+
+    // Quick presets row: 15/3, 25/5, 45/15, 50/10.
+    const PRESETS: &[(u32, u32, u32)] = &[(15, 3, 10), (25, 5, 15), (45, 15, 25), (50, 10, 20)];
+    let pgap = 6.0;
+    let pw = (w - 3.0 * pgap) / 4.0;
+    for (i, &(f, s, l)) in PRESETS.iter().enumerate() {
+        let r = RectF { x: PAD + i as f32 * (pw + pgap), y, w: pw, h: 28.0 };
+        let active = cfg.focus_min == f && cfg.short_break_min == s && cfg.long_break_min == l;
+        draw_button(p, r, None, &format!("{f}/{s}"), active, theme);
+        hits.push((r, PopoverAction::PomodoroPreset { focus: f, short_break: s, long_break: l }));
+    }
+    y += 38.0;
+
+    // Fine-grained custom duration steppers (-5, -1, current, +1, +5) for all 3 phases.
+    let rows = [
+        (PomodoroPhase::Focus, cfg.focus_min),
+        (PomodoroPhase::ShortBreak, cfg.short_break_min),
+        (PomodoroPhase::LongBreak, cfg.long_break_min),
+    ];
+    let st_lbl = TextStyle { size: 11.5, weight: 600, color: theme.subtext, align: Align::Left, ellipsis: true, ..TextStyle::default() };
+    let st_val = TextStyle { size: 12.0, weight: 700, color: theme.text, align: Align::Center, mono: true, ..TextStyle::default() };
+    let st_step = TextStyle { size: 11.0, weight: 600, color: theme.text, align: Align::Center, mono: true, ..TextStyle::default() };
+
+    for (ph, mins) in rows {
+        let is_cur = ph == phase;
+        let dot_col = if is_cur { ph.color() } else { Rgba(ph.color().0, ph.color().1, ph.color().2, 0x66) };
+        p.circle(PAD + 4.0, y + 14.0, 3.0, dot_col);
+        let lbl_st = TextStyle { color: if is_cur { theme.text } else { theme.subtext }, ..st_lbl.clone() };
+        p.text(tr(ph.label()), RectF { x: PAD + 12.0, y, w: (w - 196.0).max(80.0), h: 28.0 }, &lbl_st);
+
+        let mut sx = PAD + w - 180.0;
+        for (txt, delta, bw) in [("-5", -5, 32.0), ("-1", -1, 30.0)] {
+            let r = RectF { x: sx, y: y + 2.0, w: bw, h: 24.0 };
+            p.round_rect(r, 6.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x12));
+            p.round_rect_stroke(r, 6.0, 0.75, Rgba(0xFF, 0xFF, 0xFF, 0x16));
+            p.text(txt, r, &st_step);
+            hits.push((r, PopoverAction::PomodoroAdjust { phase: ph, delta_min: delta }));
+            sx += bw + 4.0;
+        }
+        p.text(&format!("{mins}m"), RectF { x: sx, y, w: 40.0, h: 28.0 }, &st_val);
+        sx += 44.0;
+        for (txt, delta, bw) in [("+1", 1, 30.0), ("+5", 5, 32.0)] {
+            let r = RectF { x: sx, y: y + 2.0, w: bw, h: 24.0 };
+            p.round_rect(r, 6.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x12));
+            p.round_rect_stroke(r, 6.0, 0.75, Rgba(0xFF, 0xFF, 0xFF, 0x16));
+            p.text(txt, r, &st_step);
+            hits.push((r, PopoverAction::PomodoroAdjust { phase: ph, delta_min: delta }));
+            sx += bw + 4.0;
+        }
+        y += 34.0;
+    }
 }
 
 fn paint_timer_pop(p: &mut Painter, full: RectF, data: &WidgetData, theme: &Theme, hits: &mut Vec<(RectF, PopoverAction)>) {
