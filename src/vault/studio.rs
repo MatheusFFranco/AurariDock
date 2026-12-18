@@ -1,0 +1,1531 @@
+//! Standalone resizable Windows 11 Mica + Direct2D `Aurari Studio` window:
+//! - Notes mode: Read (`Ctrl+E` to toggle), Edit, and live Split View (`◫`) with
+//!   inline design-study images, PDF links, clickable `[[wikilinks]]`, `#tags`, and Backlinks.
+//! - Canvas mode: Obsidian JSON Canvas 1.0 viewer/editor with infinite dot grid,
+//!   pan/zoom, dragging cards, Bezier curves, inline text card editor, and Fit-to-View.
+//! - Graph mode: Local & Global Force-Directed Graph View with tag filter and auto-sleep.
+//!
+//! Frees all GPU bitmaps and trims working set immediately on close (`WM_NCDESTROY`).
+
+use std::cell::Cell;
+use std::path::PathBuf;
+
+use windows::Foundation::Numerics::Vector2;
+use windows::UI::Composition::Desktop::DesktopWindowTarget;
+use windows::UI::Composition::{CompositionDrawingSurface, CompositionStretch, SpriteVisual};
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
+use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::System::WinRT::Composition::ICompositorDesktopInterop;
+use windows::Win32::UI::HiDpi::GetDpiForWindow;
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    GetKeyState, ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VIRTUAL_KEY, VK_CONTROL, VK_ESCAPE,
+};
+use windows::Win32::UI::Shell::ShellExecuteW;
+use windows::Win32::UI::WindowsAndMessaging::{
+    CS_DBLCLKS, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DestroyWindow, GWLP_USERDATA,
+    GetClientRect, GetSystemMetrics, GetWindowLongPtrW, HICON, IDC_ARROW, IMAGE_ICON, IsIconic, KillTimer, LR_DEFAULTCOLOR,
+    LoadCursorW, LoadIconW, LoadImageW, MINMAXINFO, RegisterClassExW, SM_CXSMICON, SM_CYSMICON, SW_RESTORE, SW_SHOWNORMAL,
+    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOZORDER, SetTimer, SetWindowLongPtrW, SetWindowPos, ShowWindow,
+    WM_ACTIVATE, WM_CAPTURECHANGED, WM_CHAR, WM_CLOSE, WM_DPICHANGED, WM_GETMINMAXINFO, WM_KEYDOWN, WM_LBUTTONDBLCLK,
+    WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCDESTROY, WM_SIZE,
+    WM_TIMER, WNDCLASSEXW, WS_EX_NOREDIRECTIONBITMAP, WS_OVERLAPPEDWINDOW,
+};
+use windows::core::{HSTRING, Interface, PCWSTR, Result, w};
+
+use crate::config::{Config, Rgba, Theme};
+use crate::events::{AppEvent, EventSender};
+use crate::i18n::tr;
+use crate::layout::RectF;
+use crate::log;
+use crate::render::device::RenderDevice;
+use crate::settings::window::{glass, raise};
+use crate::ui::camera::Camera2D;
+use crate::ui::painter::{Align, Painter, TextCache, TextStyle, draw_on};
+use crate::ui::textbox::TextBox;
+use crate::vault::canvas::{CanvasDoc, hit_test_node, load_canvas, new_text_node, save_canvas};
+use crate::vault::graph::ForceGraph;
+use crate::vault::markdown::{ParsedMd, parse_markdown};
+use crate::vault::render_canvas::{
+    canvas_bounds, draw_canvas_board, draw_force_graph, graph_bounds, hit_test_graph_node,
+};
+use crate::vault::render_md::{BitmapCache, MdPreviewHit, draw_markdown_preview};
+use crate::vault::{
+    self, FileKind, VaultConfig, VaultIndex, append_quick_capture, ensure_default_vault, safe_join, unique_canvas_name,
+    unique_note_name, vault_display_name, write_note,
+};
+
+const CLASS: PCWSTR = w!("AurariDockStudio");
+const START_W: f32 = 1180.0;
+const START_H: f32 = 760.0;
+const MIN_W: f32 = 820.0;
+const MIN_H: f32 = 540.0;
+const TOP_H: f32 = 52.0;
+const SIDEBAR_W: f32 = 248.0;
+const PAD: f32 = 14.0;
+const ROW_H: f32 = 30.0;
+const WHEEL_STEP: f32 = 54.0;
+const WM_MOUSELEAVE: u32 = 0x02A3;
+const MK_LBUTTON: usize = 0x0001;
+const MK_MBUTTON: usize = 0x0010;
+const SOLID: Rgba = Rgba(0x14, 0x16, 0x20, 0xFF);
+
+const TIMER_PHYSICS: usize = 1;
+const PHYSICS_MS: u32 = 16;
+const TIMER_SAVE: usize = 2;
+const SAVE_DEBOUNCE_MS: u32 = 900;
+
+thread_local! {
+    static OPEN: Cell<isize> = const { Cell::new(0) };
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum StudioTab {
+    Notes,
+    Canvas,
+    Graph,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum NoteViewMode {
+    Read,
+    Edit,
+    Split,
+}
+
+#[derive(Clone, Debug)]
+enum Hit {
+    PickVault,
+    Tab(StudioTab),
+    NoteMode(NoteViewMode),
+    NewNote,
+    NewCanvas,
+    RefreshVault,
+    OpenExplorer,
+    SelectEntry(String),
+    FilterTag(Option<String>),
+    ToggleGraphScope(bool),
+    CanvasAddCard,
+    FitCamera,
+    SaveCardEdit,
+    CancelCardEdit,
+    Preview(MdPreviewHit),
+}
+
+enum DragOp {
+    Pan { start: (f32, f32), orig_x: f32, orig_y: f32 },
+    CanvasNode { idx: usize, start_w: (f32, f32), orig_x: f32, orig_y: f32, moved: bool },
+    GraphNode { idx: usize, moved: bool },
+}
+
+struct StudioWin {
+    hwnd: HWND,
+    dev: RenderDevice,
+    tx: EventSender,
+    _target: DesktopWindowTarget,
+    content: SpriteVisual,
+    surface: CompositionDrawingSurface,
+    text: TextCache,
+    bitmaps: BitmapCache,
+    scale: f32,
+    size: (f32, f32),
+    tracking: bool,
+    pointer: (f32, f32),
+    cfg: Config,
+
+    root: PathBuf,
+    index: VaultIndex,
+    tab: StudioTab,
+    note_mode: NoteViewMode,
+    active_note: Option<String>,
+    parsed_note: ParsedMd,
+    note_editor: TextBox,
+    note_dirty: bool,
+    md_scroll: f32,
+    md_total_h: f32,
+    sidebar_scroll: f32,
+
+    active_canvas: Option<String>,
+    canvas_doc: CanvasDoc,
+    canvas_cam: Camera2D,
+    canvas_selected: Option<usize>,
+    canvas_dirty: bool,
+    editing_card: Option<(usize, TextBox)>,
+
+    graph_local: bool,
+    graph_tag: Option<String>,
+    graph: ForceGraph,
+    graph_cam: Camera2D,
+    graph_hovered: Option<usize>,
+    graph_selected: Option<usize>,
+
+    drag: Option<DragOp>,
+    hits: Vec<(RectF, Hit)>,
+}
+
+/// Opens the `Aurari Studio` window (or brings it forward and navigates to `initial_rel`).
+pub fn open(dev: &RenderDevice, tx: EventSender, initial_rel: Option<String>) {
+    let existing = OPEN.with(Cell::get);
+    if existing != 0 {
+        let h = HWND(existing as *mut _);
+        unsafe {
+            if IsIconic(h).as_bool() {
+                let _ = ShowWindow(h, SW_RESTORE);
+            }
+            raise(h);
+        }
+        if let (Some(w), Some(rel)) = (state(h), initial_rel) {
+            w.open_vault_path(&rel);
+            w.redraw();
+        }
+        return;
+    }
+    if let Err(e) = create(dev, tx, initial_rel) {
+        log::debug(&format!("studio window failed: {e}"));
+    }
+}
+
+/// Reloads Vault contents if `Aurari Studio` is open and has no unsaved edits.
+pub fn refresh() {
+    if let Some(w) = state(HWND(OPEN.with(Cell::get) as *mut _)) {
+        let latest = VaultConfig::load().active_root();
+        if latest != w.root {
+            w.flush_all_saves();
+            w.load_vault_root(latest);
+            w.redraw();
+        } else if !w.note_dirty && !w.canvas_dirty {
+            w.rescan();
+            w.redraw();
+        }
+    }
+}
+
+fn read_config() -> Config {
+    crate::app::load_startup_config().0
+}
+
+fn ctrl_held() -> bool {
+    unsafe { GetKeyState(VK_CONTROL.0.into()) < 0 }
+}
+
+fn create(dev: &RenderDevice, tx: EventSender, initial_rel: Option<String>) -> Result<()> {
+    unsafe {
+        let instance = GetModuleHandleW(None)?;
+        let wc = WNDCLASSEXW {
+            cbSize: size_of::<WNDCLASSEXW>() as u32,
+            style: CS_HREDRAW | CS_VREDRAW | CS_DBLCLKS,
+            lpfnWndProc: Some(wndproc),
+            hInstance: instance.into(),
+            hCursor: LoadCursorW(None, IDC_ARROW)?,
+            hIcon: LoadIconW(Some(instance.into()), PCWSTR(1 as _)).unwrap_or_default(),
+            hIconSm: LoadImageW(
+                Some(instance.into()),
+                PCWSTR(1 as _),
+                IMAGE_ICON,
+                GetSystemMetrics(SM_CXSMICON),
+                GetSystemMetrics(SM_CYSMICON),
+                LR_DEFAULTCOLOR,
+            )
+            .map(|h| HICON(h.0))
+            .unwrap_or_default(),
+            lpszClassName: CLASS,
+            ..Default::default()
+        };
+        RegisterClassExW(&wc);
+        let hwnd = CreateWindowExW(
+            WS_EX_NOREDIRECTIONBITMAP,
+            CLASS,
+            &HSTRING::from(tr("Aurari Studio")),
+            WS_OVERLAPPEDWINDOW,
+            CW_USEDEFAULT,
+            CW_USEDEFAULT,
+            START_W as i32,
+            START_H as i32,
+            None,
+            None,
+            Some(instance.into()),
+            None,
+        )?;
+        let scale = (GetDpiForWindow(hwnd) as f32 / 96.0).max(1.0);
+        let _ = SetWindowPos(
+            hwnd,
+            None,
+            0,
+            0,
+            (START_W * scale) as i32,
+            (START_H * scale) as i32,
+            SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOMOVE,
+        );
+        glass(hwnd);
+        let mut win = StudioWin::new(hwnd, dev.clone(), tx, scale)?;
+        if let Some(rel) = initial_rel {
+            win.open_vault_path(&rel);
+        } else {
+            win.open_first_available();
+        }
+        SetWindowLongPtrW(hwnd, GWLP_USERDATA, Box::into_raw(Box::new(win)) as isize);
+        OPEN.with(|o| o.set(hwnd.0 as isize));
+        let _ = ShowWindow(hwnd, SW_SHOWNORMAL);
+        raise(hwnd);
+        if let Some(w) = state(hwnd) {
+            w.layout();
+        }
+    }
+    Ok(())
+}
+
+fn state(hwnd: HWND) -> Option<&'static mut StudioWin> {
+    let p = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } as *mut StudioWin;
+    unsafe { p.as_mut() }
+}
+
+extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    if msg == WM_NCDESTROY {
+        unsafe {
+            let _ = KillTimer(Some(hwnd), TIMER_PHYSICS);
+            let _ = KillTimer(Some(hwnd), TIMER_SAVE);
+        }
+        let p = unsafe { SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0) } as *mut StudioWin;
+        if !p.is_null() {
+            let mut win = unsafe { Box::from_raw(p) };
+            win.flush_all_saves();
+            win.bitmaps.clear();
+            let dev = win.dev.clone();
+            drop(win);
+            dev.trim_memory(true);
+        }
+        OPEN.with(|o| o.set(0));
+        return unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) };
+    }
+    if msg == WM_GETMINMAXINFO {
+        let scale = (unsafe { GetDpiForWindow(hwnd) } as f32 / 96.0).max(1.0);
+        let info = unsafe { &mut *(lparam.0 as *mut MINMAXINFO) };
+        info.ptMinTrackSize.x = (MIN_W * scale) as i32;
+        info.ptMinTrackSize.y = (MIN_H * scale) as i32;
+        return LRESULT(0);
+    }
+    match state(hwnd) {
+        Some(w) => w.handle(msg, wparam, lparam).unwrap_or_else(|| unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }),
+        None => unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) },
+    }
+}
+
+impl StudioWin {
+    fn new(hwnd: HWND, dev: RenderDevice, tx: EventSender, scale: f32) -> Result<Self> {
+        let c = &dev.compositor;
+        let interop: ICompositorDesktopInterop = c.cast()?;
+        let target = unsafe { interop.CreateDesktopWindowTarget(hwnd, false)? };
+        let root_v = c.CreateContainerVisual()?;
+        root_v.SetRelativeSizeAdjustment(Vector2 { x: 1.0, y: 1.0 })?;
+        target.SetRoot(&root_v)?;
+        let content = c.CreateSpriteVisual()?;
+        root_v.Children()?.InsertAtTop(&content)?;
+        let surface = dev.create_surface(1.0, 1.0)?;
+
+        let root = VaultConfig::load().active_root();
+        ensure_default_vault(&root);
+        let index = VaultIndex::scan(&root);
+
+        Ok(Self {
+            hwnd,
+            dev,
+            tx,
+            _target: target,
+            content,
+            surface,
+            text: TextCache::default(),
+            bitmaps: BitmapCache::default(),
+            scale,
+            size: (START_W, START_H),
+            tracking: false,
+            pointer: (0.0, 0.0),
+            cfg: read_config(),
+            root,
+            index,
+            tab: StudioTab::Notes,
+            note_mode: NoteViewMode::Read,
+            active_note: None,
+            parsed_note: ParsedMd::default(),
+            note_editor: TextBox::default(),
+            note_dirty: false,
+            md_scroll: 0.0,
+            md_total_h: 0.0,
+            sidebar_scroll: 0.0,
+            active_canvas: None,
+            canvas_doc: CanvasDoc::default(),
+            canvas_cam: Camera2D::default(),
+            canvas_selected: None,
+            canvas_dirty: false,
+            editing_card: None,
+            graph_local: false,
+            graph_tag: None,
+            graph: ForceGraph::default(),
+            graph_cam: Camera2D::default(),
+            graph_hovered: None,
+            graph_selected: None,
+            drag: None,
+            hits: Vec::new(),
+        })
+    }
+
+    fn load_vault_root(&mut self, root: PathBuf) {
+        self.bitmaps.clear();
+        self.root = root;
+        ensure_default_vault(&self.root);
+        self.active_note = None;
+        self.active_canvas = None;
+        self.editing_card = None;
+        self.rescan();
+        self.open_first_available();
+    }
+
+    fn rescan(&mut self) {
+        self.index = VaultIndex::scan(&self.root);
+        if self.tab == StudioTab::Graph {
+            self.rebuild_graph(false);
+        }
+    }
+
+    fn open_first_available(&mut self) {
+        if let Some(md) = self.index.entries.iter().find(|e| e.kind == FileKind::Markdown).map(|e| e.rel_path.clone()) {
+            self.open_note_rel(&md);
+        }
+        if let Some(cv) = self.index.entries.iter().find(|e| e.kind == FileKind::Canvas).map(|e| e.rel_path.clone()) {
+            self.open_canvas_rel(&cv);
+        }
+    }
+
+    fn open_vault_path(&mut self, rel: &str) {
+        let kind = self.index.resolve_wikilink(rel).map(|e| (e.rel_path.clone(), e.kind));
+        match kind {
+            Some((resolved, FileKind::Canvas)) => self.open_canvas_rel(&resolved),
+            Some((resolved, FileKind::Markdown)) => self.open_note_rel(&resolved),
+            Some((resolved, _)) => self.shell_open_rel(&resolved),
+            None => {
+                if FileKind::from_path(std::path::Path::new(rel)) == FileKind::Canvas {
+                    self.open_canvas_rel(rel);
+                } else {
+                    self.open_note_rel(rel);
+                }
+            }
+        }
+    }
+
+    fn open_note_rel(&mut self, rel: &str) {
+        self.flush_note_save();
+        self.tab = StudioTab::Notes;
+        self.editing_card = None;
+        self.active_note = Some(rel.to_string());
+        self.md_scroll = 0.0;
+        let text = safe_join(&self.root, rel)
+            .and_then(|p| std::fs::read_to_string(p).ok())
+            .unwrap_or_else(|| format!("# {}\n\n", rel.trim_end_matches(".md")));
+        self.parsed_note = parse_markdown(&text);
+        self.note_editor.set(&text);
+        self.note_editor.keys.release();
+        self.note_dirty = false;
+    }
+
+    fn open_canvas_rel(&mut self, rel: &str) {
+        self.flush_canvas_save();
+        self.tab = StudioTab::Canvas;
+        self.editing_card = None;
+        self.canvas_selected = None;
+        self.active_canvas = Some(rel.to_string());
+        self.canvas_doc = safe_join(&self.root, rel)
+            .and_then(|p| load_canvas(&p).ok())
+            .unwrap_or_default();
+        self.canvas_dirty = false;
+        let vp = self.main_rect();
+        self.canvas_cam.fit_bounds(canvas_bounds(&self.canvas_doc), vp, 48.0);
+    }
+
+    fn create_new_note(&mut self) {
+        self.flush_note_save();
+        let name = unique_note_name(&self.root, "Untitled");
+        let title = name.trim_end_matches(".md");
+        let body = format!("# {title}\n\n");
+        if write_note(&self.root, &name, &body).is_ok() {
+            self.rescan();
+            self.open_note_rel(&name);
+            self.note_mode = NoteViewMode::Edit;
+            self.note_editor.keys.focus(self.hwnd);
+            self.tx.send(AppEvent::VaultChanged);
+        }
+    }
+
+    fn create_new_canvas(&mut self) {
+        self.flush_canvas_save();
+        let rel = unique_canvas_name(&self.root, "Design Board");
+        let mut doc = CanvasDoc::default();
+        doc.nodes.push(new_text_node(-130.0, -75.0, 260.0, 150.0, "# Design Board\n\nDouble-click to edit, or drag cards freely."));
+        if let Some(full) = safe_join(&self.root, &rel)
+            && save_canvas(&full, &doc).is_ok()
+        {
+            self.rescan();
+            self.open_canvas_rel(&rel);
+            self.tx.send(AppEvent::VaultChanged);
+        }
+    }
+
+    fn flush_note_save(&mut self) {
+        if !self.note_dirty {
+            return;
+        }
+        let Some(rel) = self.active_note.clone() else { return };
+        let body = self.note_editor.text().to_string();
+        if write_note(&self.root, &rel, &body).is_ok() {
+            self.note_dirty = false;
+            self.parsed_note = parse_markdown(&body);
+            self.rescan();
+            self.tx.send(AppEvent::VaultChanged);
+        }
+    }
+
+    fn flush_canvas_save(&mut self) {
+        if !self.canvas_dirty {
+            return;
+        }
+        let Some(rel) = self.active_canvas.clone() else { return };
+        if let Some(full) = safe_join(&self.root, &rel)
+            && save_canvas(&full, &self.canvas_doc).is_ok()
+        {
+            self.canvas_dirty = false;
+            self.tx.send(AppEvent::VaultChanged);
+        }
+    }
+
+    fn flush_all_saves(&mut self) {
+        self.apply_card_editor(false);
+        self.flush_note_save();
+        self.flush_canvas_save();
+    }
+
+    fn schedule_save(&self) {
+        unsafe {
+            SetTimer(Some(self.hwnd), TIMER_SAVE, SAVE_DEBOUNCE_MS, None);
+        }
+    }
+
+    fn rebuild_graph(&mut self, fit: bool) {
+        self.graph_hovered = None;
+        self.graph_selected = None;
+        self.graph = if self.graph_local {
+            let center = self
+                .active_note
+                .as_deref()
+                .or_else(|| self.active_canvas.as_deref())
+                .unwrap_or("");
+            let g = self.index.graph_local(center, 2);
+            if g.nodes.is_empty() {
+                self.index.graph_global(self.graph_tag.as_deref(), None)
+            } else {
+                g
+            }
+        } else {
+            self.index.graph_global(self.graph_tag.as_deref(), None)
+        };
+        if fit {
+            let vp = self.main_rect();
+            self.graph_cam.fit_bounds(graph_bounds(&self.graph), vp, 64.0);
+        }
+        if self.graph.active {
+            self.start_physics();
+        } else {
+            self.stop_physics();
+        }
+    }
+
+    fn start_physics(&self) {
+        unsafe {
+            SetTimer(Some(self.hwnd), TIMER_PHYSICS, PHYSICS_MS, None);
+        }
+    }
+
+    fn stop_physics(&self) {
+        unsafe {
+            let _ = KillTimer(Some(self.hwnd), TIMER_PHYSICS);
+        }
+    }
+
+    fn shell_open_rel(&self, rel: &str) {
+        if let Some(full) = safe_join(&self.root, rel) {
+            unsafe {
+                ShellExecuteW(None, w!("open"), &HSTRING::from(full.as_os_str()), None, None, SW_SHOWNORMAL);
+            }
+        }
+    }
+
+    fn apply_card_editor(&mut self, rescan_after: bool) {
+        let Some((idx, tb)) = self.editing_card.take() else { return };
+        if let Some(node) = self.canvas_doc.nodes.get_mut(idx) {
+            let txt = tb.text().to_string();
+            if node.text.as_deref() != Some(txt.as_str()) {
+                node.text = Some(txt);
+                self.canvas_dirty = true;
+                self.flush_canvas_save();
+                if rescan_after {
+                    self.rescan();
+                }
+            }
+        }
+    }
+
+    fn main_rect(&self) -> RectF {
+        RectF {
+            x: SIDEBAR_W,
+            y: TOP_H,
+            w: (self.size.0 - SIDEBAR_W).max(200.0),
+            h: (self.size.1 - TOP_H).max(160.0),
+        }
+    }
+
+    fn card_drawer_rect(&self) -> RectF {
+        let main = self.main_rect();
+        RectF {
+            x: main.x + 16.0,
+            y: main.y + main.h - 154.0,
+            w: (main.w - 32.0).max(200.0),
+            h: 138.0,
+        }
+    }
+
+    fn dip(&self, lparam: LPARAM) -> (f32, f32) {
+        let x = (lparam.0 & 0xFFFF) as i16 as f32;
+        let y = ((lparam.0 >> 16) & 0xFFFF) as i16 as f32;
+        (x / self.scale, y / self.scale)
+    }
+
+    fn handle(&mut self, msg: u32, wparam: WPARAM, lparam: LPARAM) -> Option<LRESULT> {
+        match msg {
+            WM_SIZE => self.layout(),
+            WM_DPICHANGED => {
+                self.scale = ((wparam.0 & 0xFFFF) as f32 / 96.0).max(1.0);
+                let r = unsafe { &*(lparam.0 as *const RECT) };
+                unsafe {
+                    let _ = SetWindowPos(self.hwnd, None, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOZORDER | SWP_NOACTIVATE);
+                }
+                self.layout();
+            }
+            WM_ACTIVATE => {
+                self.cfg = read_config();
+                self.redraw();
+                return None;
+            }
+            WM_TIMER if wparam.0 == TIMER_PHYSICS => {
+                if self.tab == StudioTab::Graph && self.graph.step(0.016) {
+                    self.redraw();
+                } else {
+                    self.stop_physics();
+                    self.redraw();
+                }
+            }
+            WM_TIMER if wparam.0 == TIMER_SAVE => {
+                unsafe {
+                    let _ = KillTimer(Some(self.hwnd), TIMER_SAVE);
+                }
+                self.flush_all_saves();
+                self.redraw();
+            }
+            WM_LBUTTONDOWN => {
+                let at = self.dip(lparam);
+                self.on_left_down(at);
+            }
+            WM_LBUTTONDBLCLK => {
+                let at = self.dip(lparam);
+                self.on_double_click(at);
+            }
+            WM_MBUTTONDOWN => {
+                let at = self.dip(lparam);
+                self.start_pan(at);
+            }
+            WM_MOUSEMOVE => {
+                let at = self.dip(lparam);
+                let btn_down = (wparam.0 & (MK_LBUTTON | MK_MBUTTON)) != 0;
+                self.on_move(at, btn_down);
+            }
+            WM_LBUTTONUP | WM_MBUTTONUP => self.end_drag(),
+            WM_CAPTURECHANGED => {
+                self.drag = None;
+            }
+            WM_MOUSELEAVE => {
+                self.tracking = false;
+                if self.graph_hovered.take().is_some() {
+                    self.redraw();
+                }
+            }
+            WM_MOUSEWHEEL => {
+                let delta = ((wparam.0 >> 16) & 0xFFFF) as i16 as f32;
+                self.on_wheel(delta);
+            }
+            WM_KEYDOWN => {
+                let key = VIRTUAL_KEY(wparam.0 as u16);
+                if self.on_keydown(key) {
+                    self.redraw();
+                } else {
+                    return None;
+                }
+            }
+            WM_CHAR => {
+                if let Some(c) = char::from_u32(wparam.0 as u32)
+                    && self.on_char(c)
+                {
+                    self.redraw();
+                }
+            }
+            WM_CLOSE => {
+                self.flush_all_saves();
+                unsafe {
+                    let _ = DestroyWindow(self.hwnd);
+                }
+            }
+            _ => return None,
+        }
+        Some(LRESULT(0))
+    }
+
+    fn start_pan(&mut self, at: (f32, f32)) {
+        let main = self.main_rect();
+        if !main.contains(at.0, at.1) {
+            return;
+        }
+        let cam = match self.tab {
+            StudioTab::Canvas => self.canvas_cam,
+            StudioTab::Graph => self.graph_cam,
+            StudioTab::Notes => return,
+        };
+        unsafe {
+            SetCapture(self.hwnd);
+        }
+        self.drag = Some(DragOp::Pan { start: at, orig_x: cam.offset_x, orig_y: cam.offset_y });
+    }
+
+    fn on_left_down(&mut self, at: (f32, f32)) {
+        self.pointer = at;
+        // 1. UI buttons / links / sidebar items take priority
+        if let Some((_, hit)) = self.hits.iter().rev().find(|(r, _)| r.contains(at.0, at.1)).cloned() {
+            self.activate_hit(hit);
+            self.redraw();
+            return;
+        }
+
+        let main = self.main_rect();
+        if !main.contains(at.0, at.1) {
+            return;
+        }
+
+        match self.tab {
+            StudioTab::Notes => {
+                if self.note_mode != NoteViewMode::Read && self.note_editor.press(at.0, at.1) {
+                    self.note_editor.keys.focus(self.hwnd);
+                    unsafe {
+                        SetCapture(self.hwnd);
+                    }
+                    self.redraw();
+                }
+            }
+            StudioTab::Canvas => {
+                let dr = self.card_drawer_rect();
+                if let Some((_, tb)) = &mut self.editing_card {
+                    if dr.contains(at.0, at.1) && tb.press(at.0, at.1) {
+                        tb.keys.focus(self.hwnd);
+                        self.redraw();
+                        return;
+                    }
+                    self.apply_card_editor(true);
+                }
+                if self.active_canvas.is_none() {
+                    return;
+                }
+                let (wx, wy) = self.canvas_cam.screen_to_world(at.0, at.1);
+                if let Some(idx) = hit_test_node(&self.canvas_doc.nodes, wx, wy) {
+                    self.canvas_selected = Some(idx);
+                    let n = &self.canvas_doc.nodes[idx];
+                    unsafe {
+                        SetCapture(self.hwnd);
+                    }
+                    self.drag = Some(DragOp::CanvasNode {
+                        idx,
+                        start_w: (wx, wy),
+                        orig_x: n.x,
+                        orig_y: n.y,
+                        moved: false,
+                    });
+                } else {
+                    self.canvas_selected = None;
+                    self.start_pan(at);
+                }
+                self.redraw();
+            }
+            StudioTab::Graph => {
+                let (wx, wy) = self.graph_cam.screen_to_world(at.0, at.1);
+                if let Some(idx) = hit_test_graph_node(&self.graph, wx, wy, self.graph_cam.zoom) {
+                    self.graph_selected = Some(idx);
+                    self.graph.nodes[idx].pinned = true;
+                    self.graph.wake();
+                    self.start_physics();
+                    unsafe {
+                        SetCapture(self.hwnd);
+                    }
+                    self.drag = Some(DragOp::GraphNode { idx, moved: false });
+                } else {
+                    self.graph_selected = None;
+                    self.start_pan(at);
+                }
+                self.redraw();
+            }
+        }
+    }
+
+    fn on_double_click(&mut self, at: (f32, f32)) {
+        let main = self.main_rect();
+        if !main.contains(at.0, at.1) {
+            return;
+        }
+        match self.tab {
+            StudioTab::Notes => {
+                if self.note_mode == NoteViewMode::Read && self.active_note.is_some() {
+                    self.note_mode = NoteViewMode::Edit;
+                    self.note_editor.keys.focus(self.hwnd);
+                    self.redraw();
+                }
+            }
+            StudioTab::Canvas => {
+                let (wx, wy) = self.canvas_cam.screen_to_world(at.0, at.1);
+                if let Some(idx) = hit_test_node(&self.canvas_doc.nodes, wx, wy)
+                    && let Some(node) = self.canvas_doc.nodes.get(idx).cloned()
+                {
+                    match node.node_type.as_str() {
+                        "text" => {
+                            let mut tb = TextBox::default();
+                            tb.set(node.text.as_deref().unwrap_or(""));
+                            tb.keys.focus(self.hwnd);
+                            self.editing_card = Some((idx, tb));
+                            self.redraw();
+                        }
+                        "file" => {
+                            if let Some(file) = node.file {
+                                self.open_vault_path(&file);
+                                self.redraw();
+                            }
+                        }
+                        "link" => {
+                            if let Some(url) = node.url {
+                                unsafe {
+                                    ShellExecuteW(None, w!("open"), &HSTRING::from(url), None, None, SW_SHOWNORMAL);
+                                }
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            StudioTab::Graph => {
+                let (wx, wy) = self.graph_cam.screen_to_world(at.0, at.1);
+                if let Some(idx) = hit_test_graph_node(&self.graph, wx, wy, self.graph_cam.zoom)
+                    && let Some(id) = self.graph.nodes.get(idx).map(|n| n.id.clone())
+                {
+                    self.open_vault_path(&id);
+                    self.redraw();
+                }
+            }
+        }
+    }
+
+    fn on_move(&mut self, at: (f32, f32), btn_down: bool) {
+        self.pointer = at;
+        if !self.tracking {
+            let mut t = TRACKMOUSEEVENT { cbSize: size_of::<TRACKMOUSEEVENT>() as u32, dwFlags: TME_LEAVE, hwndTrack: self.hwnd, dwHoverTime: 0 };
+            self.tracking = unsafe { TrackMouseEvent(&mut t).is_ok() };
+        }
+
+        if let Some(op) = &mut self.drag {
+            match op {
+                DragOp::Pan { start, orig_x, orig_y } => {
+                    let dx = at.0 - start.0;
+                    let dy = at.1 - start.1;
+                    match self.tab {
+                        StudioTab::Canvas => {
+                            self.canvas_cam.offset_x = *orig_x + dx;
+                            self.canvas_cam.offset_y = *orig_y + dy;
+                        }
+                        StudioTab::Graph => {
+                            self.graph_cam.offset_x = *orig_x + dx;
+                            self.graph_cam.offset_y = *orig_y + dy;
+                        }
+                        StudioTab::Notes => {}
+                    }
+                    self.redraw();
+                }
+                DragOp::CanvasNode { idx, start_w, orig_x, orig_y, moved } => {
+                    let (wx, wy) = self.canvas_cam.screen_to_world(at.0, at.1);
+                    let dx = wx - start_w.0;
+                    let dy = wy - start_w.1;
+                    if let Some(n) = self.canvas_doc.nodes.get_mut(*idx) {
+                        n.x = *orig_x + dx;
+                        n.y = *orig_y + dy;
+                        *moved = true;
+                        self.canvas_dirty = true;
+                    }
+                    self.redraw();
+                }
+                DragOp::GraphNode { idx, moved } => {
+                    let (wx, wy) = self.graph_cam.screen_to_world(at.0, at.1);
+                    if let Some(n) = self.graph.nodes.get_mut(*idx) {
+                        n.x = wx;
+                        n.y = wy;
+                        n.vx = 0.0;
+                        n.vy = 0.0;
+                        *moved = true;
+                    }
+                    self.graph.wake();
+                    self.start_physics();
+                    self.redraw();
+                }
+            }
+            return;
+        }
+
+        if btn_down && self.tab == StudioTab::Notes && self.note_mode != NoteViewMode::Read && self.note_editor.keys.active() {
+            self.note_editor.drag(at.0, at.1);
+            self.redraw();
+            return;
+        }
+
+        if self.tab == StudioTab::Graph {
+            let main = self.main_rect();
+            let hov = if main.contains(at.0, at.1) {
+                let (wx, wy) = self.graph_cam.screen_to_world(at.0, at.1);
+                hit_test_graph_node(&self.graph, wx, wy, self.graph_cam.zoom)
+            } else {
+                None
+            };
+            if hov != self.graph_hovered {
+                self.graph_hovered = hov;
+                self.redraw();
+            }
+        }
+    }
+
+    fn end_drag(&mut self) {
+        let drag = self.drag.take();
+        unsafe {
+            let _ = ReleaseCapture();
+        }
+        match drag {
+            Some(DragOp::CanvasNode { moved: true, .. }) => self.schedule_save(),
+            Some(DragOp::GraphNode { idx, .. }) => {
+                if let Some(n) = self.graph.nodes.get_mut(idx) {
+                    n.pinned = false;
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn on_wheel(&mut self, delta: f32) {
+        let at = self.pointer;
+        let sidebar = RectF { x: 0.0, y: TOP_H, w: SIDEBAR_W, h: (self.size.1 - TOP_H).max(1.0) };
+        if sidebar.contains(at.0, at.1) {
+            self.sidebar_scroll = (self.sidebar_scroll - delta / 120.0 * WHEEL_STEP).max(0.0);
+            self.redraw();
+            return;
+        }
+        let main = self.main_rect();
+        if !main.contains(at.0, at.1) {
+            return;
+        }
+        let factor = if delta > 0.0 { 1.12 } else { 1.0 / 1.12 };
+        match self.tab {
+            StudioTab::Notes => {
+                if self.note_mode == NoteViewMode::Edit || (self.note_mode == NoteViewMode::Split && at.0 < main.x + main.w * 0.5) {
+                    self.note_editor.on_wheel(delta as i32);
+                } else {
+                    self.md_scroll = (self.md_scroll - delta / 120.0 * WHEEL_STEP)
+                        .clamp(0.0, (self.md_total_h - main.h).max(0.0));
+                }
+                self.redraw();
+            }
+            StudioTab::Canvas => {
+                self.canvas_cam.zoom_at(at.0, at.1, factor);
+                self.redraw();
+            }
+            StudioTab::Graph => {
+                self.graph_cam.zoom_at(at.0, at.1, factor);
+                self.redraw();
+            }
+        }
+    }
+
+    fn on_keydown(&mut self, key: VIRTUAL_KEY) -> bool {
+        let ctrl = ctrl_held();
+        // Global Studio shortcuts
+        if ctrl && key.0 == b'E' as u16 && self.tab == StudioTab::Notes {
+            self.note_mode = match self.note_mode {
+                NoteViewMode::Read => {
+                    self.note_editor.keys.focus(self.hwnd);
+                    NoteViewMode::Edit
+                }
+                NoteViewMode::Edit | NoteViewMode::Split => {
+                    self.note_editor.keys.release();
+                    NoteViewMode::Read
+                }
+            };
+            return true;
+        }
+        if ctrl && key.0 == b'S' as u16 {
+            self.flush_all_saves();
+            return true;
+        }
+        if ctrl && key.0 == b'N' as u16 {
+            if self.tab == StudioTab::Canvas {
+                self.create_new_canvas();
+            } else {
+                self.create_new_note();
+            }
+            return true;
+        }
+        if key == VK_ESCAPE {
+            if self.editing_card.is_some() {
+                self.apply_card_editor(true);
+                return true;
+            }
+            self.note_editor.keys.release();
+            return true;
+        }
+        if let Some((_, tb)) = &mut self.editing_card
+            && tb.keys.active()
+        {
+            return tb.on_key(key);
+        }
+        if self.tab == StudioTab::Notes && self.note_mode != NoteViewMode::Read && self.note_editor.keys.active() {
+            let handled = self.note_editor.on_key(key);
+            if handled {
+                self.parsed_note = parse_markdown(self.note_editor.text());
+                self.note_dirty = true;
+                self.schedule_save();
+            }
+            return handled;
+        }
+        false
+    }
+
+    fn on_char(&mut self, c: char) -> bool {
+        // Ignore Ctrl+E (0x05), Ctrl+N (0x0E), Ctrl+S (0x13) control echoes from WM_CHAR
+        if matches!(c, '\u{5}' | '\u{E}' | '\u{13}') {
+            return false;
+        }
+        if let Some((_, tb)) = &mut self.editing_card
+            && tb.keys.active()
+        {
+            tb.on_char(c, self.hwnd);
+            return true;
+        }
+        if self.tab == StudioTab::Notes && self.note_mode != NoteViewMode::Read && self.note_editor.keys.active() {
+            self.note_editor.on_char(c, self.hwnd);
+            self.parsed_note = parse_markdown(self.note_editor.text());
+            self.note_dirty = true;
+            self.schedule_save();
+            return true;
+        }
+        false
+    }
+
+    fn activate_hit(&mut self, hit: Hit) {
+        match hit {
+            Hit::PickVault => {
+                if let Some(dir) = vault::pick_vault_folder(self.hwnd) {
+                    self.flush_all_saves();
+                    let mut vc = VaultConfig::load();
+                    vc.set_root(dir.clone());
+                    self.load_vault_root(dir);
+                    self.tx.send(AppEvent::VaultChanged);
+                }
+            }
+            Hit::Tab(t) => {
+                self.flush_all_saves();
+                self.tab = t;
+                if t == StudioTab::Graph {
+                    self.rebuild_graph(true);
+                } else {
+                    self.stop_physics();
+                }
+                if t == StudioTab::Canvas && self.active_canvas.is_none()
+                    && let Some(cv) = self.index.entries.iter().find(|e| e.kind == FileKind::Canvas).map(|e| e.rel_path.clone())
+                {
+                    self.open_canvas_rel(&cv);
+                }
+            }
+            Hit::NoteMode(m) => {
+                self.note_mode = m;
+                if m == NoteViewMode::Read {
+                    self.note_editor.keys.release();
+                } else {
+                    self.note_editor.keys.focus(self.hwnd);
+                }
+            }
+            Hit::NewNote => self.create_new_note(),
+            Hit::NewCanvas => self.create_new_canvas(),
+            Hit::RefreshVault => {
+                self.flush_all_saves();
+                self.rescan();
+            }
+            Hit::OpenExplorer => {
+                let target = self
+                    .active_note
+                    .as_deref()
+                    .filter(|_| self.tab == StudioTab::Notes)
+                    .or(self.active_canvas.as_deref().filter(|_| self.tab == StudioTab::Canvas))
+                    .and_then(|rel| safe_join(&self.root, rel))
+                    .unwrap_or_else(|| self.root.clone());
+                unsafe {
+                    ShellExecuteW(None, w!("open"), &HSTRING::from(target.as_os_str()), None, None, SW_SHOWNORMAL);
+                }
+            }
+            Hit::SelectEntry(rel) => self.open_vault_path(&rel),
+            Hit::FilterTag(tag) => {
+                self.graph_tag = tag;
+                self.graph_local = false;
+                self.rebuild_graph(true);
+            }
+            Hit::ToggleGraphScope(local) => {
+                self.graph_local = local;
+                self.rebuild_graph(true);
+            }
+            Hit::CanvasAddCard => {
+                if self.active_canvas.is_none() {
+                    self.create_new_canvas();
+                }
+                let vp = self.main_rect();
+                let (cx, cy) = self.canvas_cam.screen_to_world(vp.x + vp.w / 2.0, vp.y + vp.h / 2.0);
+                let node = new_text_node(cx - 130.0, cy - 75.0, 260.0, 150.0, "# New Card\n\nDouble-click to edit.");
+                self.canvas_doc.nodes.push(node);
+                self.canvas_selected = Some(self.canvas_doc.nodes.len() - 1);
+                self.canvas_dirty = true;
+                self.flush_canvas_save();
+            }
+            Hit::FitCamera => {
+                let vp = self.main_rect();
+                match self.tab {
+                    StudioTab::Canvas => self.canvas_cam.fit_bounds(canvas_bounds(&self.canvas_doc), vp, 48.0),
+                    StudioTab::Graph => self.graph_cam.fit_bounds(graph_bounds(&self.graph), vp, 64.0),
+                    StudioTab::Notes => {}
+                }
+            }
+            Hit::SaveCardEdit => self.apply_card_editor(true),
+            Hit::CancelCardEdit => {
+                self.editing_card = None;
+            }
+            Hit::Preview(ph) => match ph {
+                MdPreviewHit::WikiLink(target) => {
+                    if let Some(entry) = self.index.resolve_wikilink(&target).cloned() {
+                        self.open_vault_path(&entry.rel_path);
+                    } else {
+                        let name = unique_note_name(&self.root, &target);
+                        let _ = write_note(&self.root, &name, &format!("# {target}\n\n"));
+                        let _ = append_quick_capture(&self.root, &format!("Created [[{target}]]"));
+                        self.rescan();
+                        self.open_note_rel(&name);
+                        self.tx.send(AppEvent::VaultChanged);
+                    }
+                }
+                MdPreviewHit::WebLink(url) => unsafe {
+                    ShellExecuteW(None, w!("open"), &HSTRING::from(url), None, None, SW_SHOWNORMAL);
+                },
+                MdPreviewHit::Tag(tag) => {
+                    self.tab = StudioTab::Graph;
+                    self.graph_local = false;
+                    self.graph_tag = Some(tag);
+                    self.rebuild_graph(true);
+                }
+                MdPreviewHit::OpenAttachment(target) => {
+                    let resolved = self
+                        .index
+                        .resolve_wikilink(&target)
+                        .map(|e| e.rel_path.clone())
+                        .unwrap_or(target);
+                    self.shell_open_rel(&resolved);
+                }
+            },
+        }
+    }
+
+    fn layout(&mut self) {
+        let mut r = RECT::default();
+        unsafe {
+            let _ = GetClientRect(self.hwnd, &mut r);
+        }
+        let pw = (r.right - r.left).max(1) as f32;
+        let ph = (r.bottom - r.top).max(1) as f32;
+        if (pw, ph) != (self.size.0 * self.scale, self.size.1 * self.scale) || self.size.0 == 0.0 {
+            if let Ok(surf) = self.dev.create_surface(pw, ph) {
+                self.surface = surf;
+                if let Ok(brush) = self.dev.compositor.CreateSurfaceBrushWithSurface(&self.surface) {
+                    let _ = brush.SetStretch(CompositionStretch::None);
+                    let _ = brush.SetHorizontalAlignmentRatio(0.0);
+                    let _ = brush.SetVerticalAlignmentRatio(0.0);
+                    let _ = self.content.SetBrush(&brush);
+                    let _ = self.content.SetSize(Vector2 { x: pw, y: ph });
+                }
+                self.size = (pw / self.scale, ph / self.scale);
+            }
+        }
+        self.redraw();
+    }
+
+    fn redraw(&mut self) {
+        let accent = self.cfg.active_theme().accent;
+        let theme = Theme {
+            text: Rgba(0xF7, 0xE7, 0xCE, 0xFF),
+            subtext: Rgba(0xE8, 0xD5, 0xBC, 0x9E),
+            accent: Rgba(accent.0, accent.1, accent.2, 0xFF),
+            ..Theme::default()
+        };
+        let blur = crate::render::transparency_enabled();
+        let surface = self.surface.clone();
+        let dwrite = self.dev.dwrite.clone();
+        let mut hits = Vec::new();
+        let mut md_total_h = self.md_total_h;
+
+        let text_cache = std::mem::take(&mut self.text);
+        let res = draw_on(&surface, &dwrite, &text_cache, &theme, self.scale, |p| {
+            md_total_h = self.draw(p, !blur, &mut hits);
+        });
+        self.text = text_cache;
+        self.hits = hits;
+        self.md_total_h = md_total_h;
+        if let Err(e) = res {
+            log::debug(&format!("studio redraw failed: {e}"));
+        }
+    }
+
+    fn draw(&mut self, p: &mut Painter, solid_bg: bool, hits: &mut Vec<(RectF, Hit)>) -> f32 {
+        let theme = p.theme.clone();
+        let (w, h) = self.size;
+        if solid_bg {
+            p.round_rect(RectF { x: 0.0, y: 0.0, w, h }, 0.0, SOLID);
+        } else {
+            p.round_rect(RectF { x: 0.0, y: 0.0, w, h }, 0.0, Rgba(0x0E, 0x10, 0x17, 0x55));
+        }
+
+        self.draw_toolbar(p, w, &theme, hits);
+        self.draw_sidebar(p, h, &theme, hits);
+
+        let main = self.main_rect();
+        p.round_rect(RectF { x: main.x, y: main.y, w: 1.0, h: main.h }, 0.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x16));
+        p.round_rect(RectF { x: 0.0, y: TOP_H, w, h: 1.0 }, 0.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x16));
+
+        let mut total_h = self.md_total_h;
+        match self.tab {
+            StudioTab::Notes => {
+                total_h = self.draw_notes_area(p, main, &theme, hits);
+            }
+            StudioTab::Canvas => self.draw_canvas_area(p, main, &theme, hits),
+            StudioTab::Graph => self.draw_graph_area(p, main, &theme, hits),
+        }
+        total_h
+    }
+
+    fn draw_toolbar(&self, p: &mut Painter, w: f32, theme: &Theme, hits: &mut Vec<(RectF, Hit)>) {
+        // Left: Aurari brand mark + active Vault picker pill
+        crate::ui::brand::draw_aurari_mark(p, RectF { x: 14.0, y: 12.0, w: 28.0, h: 28.0 });
+        let vault_r = RectF { x: 50.0, y: 11.0, w: 184.0, h: 30.0 };
+        p.round_rect(vault_r, 15.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x14));
+        p.icon('\u{E8B7}', RectF { x: vault_r.x + 10.0, w: 16.0, ..vault_r }, 12.5, theme.accent);
+        p.text(
+            &vault_display_name(&self.root),
+            RectF { x: vault_r.x + 30.0, w: vault_r.w - 40.0, ..vault_r },
+            &TextStyle { size: 12.5, weight: 600, color: theme.text, ..TextStyle::default() },
+        );
+        hits.push((vault_r, Hit::PickVault));
+
+        // Center: Segmented Studio tabs
+        let tabs = [
+            (StudioTab::Notes, tr("Notes"), '\u{E70B}'),
+            (StudioTab::Canvas, tr("Canvas"), '\u{E8A9}'),
+            (StudioTab::Graph, tr("Graph"), '\u{E9D2}'),
+        ];
+        let seg_w = 294.0;
+        let seg_x = ((w - seg_w) / 2.0).max(SIDEBAR_W + 10.0);
+        let seg_r = RectF { x: seg_x, y: 10.0, w: seg_w, h: 32.0 };
+        p.round_rect(seg_r, 16.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x10));
+        let item_w = seg_w / 3.0;
+        for (i, (tab, lbl, glyph)) in tabs.into_iter().enumerate() {
+            let r = RectF { x: seg_x + i as f32 * item_w + 2.0, y: 12.0, w: item_w - 4.0, h: 28.0 };
+            let on = self.tab == tab;
+            if on {
+                p.round_rect(r, 14.0, Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x3A));
+            }
+            p.icon(glyph, RectF { x: r.x + 10.0, w: 14.0, ..r }, 12.0, if on { theme.accent } else { theme.subtext });
+            p.text(
+                lbl,
+                RectF { x: r.x + 26.0, w: r.w - 32.0, ..r },
+                &TextStyle { size: 12.2, weight: if on { 700 } else { 500 }, color: if on { theme.text } else { theme.subtext }, ..TextStyle::default() },
+            );
+            hits.push((r, Hit::Tab(tab)));
+        }
+
+        // Right contextual controls
+        let mut rx = w - 14.0;
+        let mut pill = |label: &str, glyph: Option<char>, active: bool, hit: Hit| {
+            let st = TextStyle { size: 11.8, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() };
+            let tw = if label.is_empty() { 0.0 } else { p.text_width(label, &st).ceil() + 14.0 };
+            let gw = if glyph.is_some() { 20.0 } else { 0.0 };
+            let bw = (tw + gw + 8.0).max(32.0);
+            rx -= bw;
+            let r = RectF { x: rx, y: 11.0, w: bw, h: 30.0 };
+            let bg = if active { Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x38) } else { Rgba(theme.text.0, theme.text.1, theme.text.2, 0x14) };
+            p.round_rect(r, 15.0, bg);
+            if let Some(g) = glyph {
+                p.icon(g, if label.is_empty() { r } else { RectF { x: r.x + 8.0, w: 16.0, ..r } }, 12.5, if active { theme.accent } else { theme.text });
+            }
+            if !label.is_empty() {
+                p.text(label, RectF { x: r.x + gw, w: r.w - gw, ..r }, &st);
+            }
+            hits.push((r, hit));
+            rx -= 6.0;
+        };
+
+        pill("", Some('\u{E8A7}'), false, Hit::OpenExplorer);
+        match self.tab {
+            StudioTab::Notes => {
+                for (mode, lbl) in [
+                    (NoteViewMode::Split, tr("Split")),
+                    (NoteViewMode::Edit, tr("Edit")),
+                    (NoteViewMode::Read, tr("Read")),
+                ] {
+                    pill(lbl, None, self.note_mode == mode, Hit::NoteMode(mode));
+                }
+            }
+            StudioTab::Canvas => {
+                pill(tr("Fit"), None, false, Hit::FitCamera);
+                pill(tr("Add card"), Some('\u{E710}'), false, Hit::CanvasAddCard);
+            }
+            StudioTab::Graph => {
+                pill(tr("Fit"), None, false, Hit::FitCamera);
+                pill(tr("Global"), None, !self.graph_local, Hit::ToggleGraphScope(false));
+                pill(tr("Local"), None, self.graph_local, Hit::ToggleGraphScope(true));
+            }
+        }
+    }
+
+    fn draw_sidebar(&mut self, p: &mut Painter, h: f32, theme: &Theme, hits: &mut Vec<(RectF, Hit)>) {
+        // Top action row in sidebar
+        let y0 = TOP_H + PAD;
+        let btn_w = (SIDEBAR_W - 2.0 * PAD - 38.0) / 2.0;
+        let b_note = RectF { x: PAD, y: y0, w: btn_w, h: 30.0 };
+        let b_cv = RectF { x: b_note.x + btn_w + 6.0, y: y0, w: btn_w, h: 30.0 };
+        let b_ref = RectF { x: b_cv.x + btn_w + 6.0, y: y0, w: 26.0, h: 30.0 };
+
+        for (r, glyph, lbl, hit) in [
+            (b_note, '\u{E70B}', tr("New note"), Hit::NewNote),
+            (b_cv, '\u{E8A9}', tr("Canvas"), Hit::NewCanvas),
+        ] {
+            p.round_rect(r, 9.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x16));
+            p.icon(glyph, RectF { x: r.x + 7.0, w: 13.0, ..r }, 11.0, theme.accent);
+            p.text(lbl, RectF { x: r.x + 22.0, w: r.w - 26.0, ..r }, &TextStyle { size: 11.5, weight: 600, color: theme.text, ..TextStyle::default() });
+            hits.push((r, hit));
+        }
+        p.round_rect(b_ref, 9.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x16));
+        p.icon('\u{E72C}', b_ref, 11.5, theme.subtext);
+        hits.push((b_ref, Hit::RefreshVault));
+
+        let list = RectF { x: PAD, y: y0 + 38.0, w: SIDEBAR_W - 2.0 * PAD, h: (h - y0 - 46.0).max(40.0) };
+        p.push_clip(list);
+
+        if self.tab == StudioTab::Graph {
+            let tags = self.index.all_tags();
+            let total = (tags.len() + 1) as f32 * (ROW_H + 3.0);
+            self.sidebar_scroll = self.sidebar_scroll.min((total - list.h).max(0.0)).max(0.0);
+            let mut ry = list.y - self.sidebar_scroll;
+
+            let all_on = self.graph_tag.is_none();
+            let all_r = RectF { x: list.x, y: ry, w: list.w, h: ROW_H };
+            if all_on {
+                p.round_rect(all_r, 8.0, Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x2C));
+            }
+            p.text(tr("All tags"), RectF { x: all_r.x + 10.0, w: all_r.w - 20.0, ..all_r }, &TextStyle { size: 12.2, weight: 600, color: theme.text, ..TextStyle::default() });
+            hits.push((all_r, Hit::FilterTag(None)));
+            ry += ROW_H + 3.0;
+
+            for t in tags {
+                let row = RectF { x: list.x, y: ry, w: list.w, h: ROW_H };
+                if row.y + row.h > list.y && row.y < list.y + list.h {
+                    let on = self.graph_tag.as_deref() == Some(t.as_str());
+                    if on {
+                        p.round_rect(row, 8.0, Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x2C));
+                    }
+                    p.text(&format!("#{t}"), RectF { x: row.x + 10.0, w: row.w - 20.0, ..row }, &TextStyle { size: 12.0, color: if on { theme.text } else { theme.subtext }, ..TextStyle::default() });
+                    hits.push((row, Hit::FilterTag(Some(t))));
+                }
+                ry += ROW_H + 3.0;
+            }
+        } else {
+            let entries: Vec<_> = self
+                .index
+                .entries
+                .iter()
+                .filter(|e| matches!(e.kind, FileKind::Markdown | FileKind::Canvas))
+                .collect();
+            let total = entries.len() as f32 * (ROW_H + 3.0);
+            self.sidebar_scroll = self.sidebar_scroll.min((total - list.h).max(0.0)).max(0.0);
+            let mut ry = list.y - self.sidebar_scroll;
+
+            for e in entries {
+                let row = RectF { x: list.x, y: ry, w: list.w, h: ROW_H };
+                if row.y + row.h > list.y && row.y < list.y + list.h {
+                    let on = match self.tab {
+                        StudioTab::Notes => self.active_note.as_deref() == Some(e.rel_path.as_str()),
+                        StudioTab::Canvas => self.active_canvas.as_deref() == Some(e.rel_path.as_str()),
+                        StudioTab::Graph => false,
+                    };
+                    if on {
+                        p.round_rect(row, 8.0, Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x2C));
+                    }
+                    let glyph = if e.kind == FileKind::Canvas { '\u{E8A9}' } else { '\u{E70B}' };
+                    let icon_col = if e.kind == FileKind::Canvas { theme.accent } else if on { theme.text } else { theme.subtext };
+                    p.icon(glyph, RectF { x: row.x + 8.0, w: 14.0, ..row }, 11.5, icon_col);
+                    p.text(
+                        &e.title,
+                        RectF { x: row.x + 28.0, w: row.w - 36.0, ..row },
+                        &TextStyle { size: 12.2, weight: if on { 600 } else { 400 }, color: if on { theme.text } else { theme.subtext }, ..TextStyle::default() },
+                    );
+                    let top = row.y.max(list.y);
+                    let clipped = RectF { y: top, h: (row.y + row.h).min(list.y + list.h) - top, ..row };
+                    hits.push((clipped, Hit::SelectEntry(e.rel_path.clone())));
+                }
+                ry += ROW_H + 3.0;
+            }
+        }
+        p.pop_clip();
+    }
+
+    fn draw_notes_area(&mut self, p: &mut Painter, main: RectF, theme: &Theme, hits: &mut Vec<(RectF, Hit)>) -> f32 {
+        let Some(rel) = self.active_note.clone() else {
+            p.text(
+                tr("Select or create a Markdown note"),
+                main,
+                &TextStyle { size: 14.0, color: theme.subtext, align: Align::Center, ..TextStyle::default() },
+            );
+            return 0.0;
+        };
+
+        let backlinks = self.index.backlinks(&rel);
+        match self.note_mode {
+            NoteViewMode::Read => {
+                let (h, phits) = draw_markdown_preview(
+                    p,
+                    main.inset(6.0),
+                    self.md_scroll,
+                    &self.parsed_note,
+                    &backlinks,
+                    &self.root,
+                    &self.index,
+                    &mut self.bitmaps,
+                );
+                for (r, act) in phits {
+                    hits.push((r, Hit::Preview(act)));
+                }
+                h
+            }
+            NoteViewMode::Edit => {
+                let edit_r = main.inset(16.0);
+                p.round_rect(edit_r, 12.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x0A));
+                self.note_editor.draw(p, edit_r.inset(14.0), tr("Write Markdown here…"), 13.5);
+                0.0
+            }
+            NoteViewMode::Split => {
+                let half_w = (main.w - 1.0) / 2.0;
+                let left = RectF { w: half_w, ..main };
+                let right = RectF { x: main.x + half_w + 1.0, w: half_w, ..main };
+                p.round_rect(RectF { x: main.x + half_w, y: main.y, w: 1.0, h: main.h }, 0.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x16));
+                let edit_r = left.inset(12.0);
+                p.round_rect(edit_r, 12.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x0A));
+                self.note_editor.draw(p, edit_r.inset(12.0), tr("Write Markdown here…"), 13.0);
+
+                let (h, phits) = draw_markdown_preview(
+                    p,
+                    right.inset(6.0),
+                    self.md_scroll,
+                    &self.parsed_note,
+                    &backlinks,
+                    &self.root,
+                    &self.index,
+                    &mut self.bitmaps,
+                );
+                for (r, act) in phits {
+                    hits.push((r, Hit::Preview(act)));
+                }
+                h
+            }
+        }
+    }
+
+    fn draw_canvas_area(&mut self, p: &mut Painter, main: RectF, theme: &Theme, hits: &mut Vec<(RectF, Hit)>) {
+        if self.active_canvas.is_none() {
+            let cy = main.y + main.h * 0.4;
+            p.icon('\u{E8A9}', RectF { x: main.x, y: cy - 30.0, w: main.w, h: 32.0 }, 28.0, theme.accent);
+            p.text(
+                tr("No Canvas open in this Vault"),
+                RectF { x: main.x, y: cy + 8.0, w: main.w, h: 24.0 },
+                &TextStyle { size: 14.0, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() },
+            );
+            let btn = RectF { x: main.x + (main.w - 140.0) / 2.0, y: cy + 44.0, w: 140.0, h: 32.0 };
+            p.round_rect(btn, 16.0, Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x38));
+            p.text(tr("New canvas"), btn, &TextStyle { size: 12.5, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() });
+            hits.push((btn, Hit::NewCanvas));
+            return;
+        }
+
+        draw_canvas_board(
+            p,
+            main,
+            &self.canvas_cam,
+            &self.canvas_doc,
+            self.canvas_selected,
+            &self.root,
+            &self.index,
+            &mut self.bitmaps,
+            theme,
+        );
+
+        let zoom_pct = format!("{}%", (self.canvas_cam.zoom * 100.0).round() as i32);
+        let badge = RectF { x: main.x + main.w - 70.0, y: main.y + 12.0, w: 56.0, h: 24.0 };
+        p.round_rect(badge, 12.0, Rgba(0x10, 0x12, 0x1A, 0xCC));
+        p.text(&zoom_pct, badge, &TextStyle { size: 11.0, weight: 600, mono: true, color: theme.subtext, align: Align::Center, ..TextStyle::default() });
+
+        let dr = self.card_drawer_rect();
+        if let Some((_, tb)) = &mut self.editing_card {
+            p.round_rect(dr, 14.0, Rgba(0x10, 0x12, 0x1A, 0xF2));
+            p.round_rect_stroke(dr, 14.0, 1.0, Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x66));
+            let text_r = RectF { x: dr.x + 14.0, y: dr.y + 10.0, w: (dr.w - 134.0).max(80.0), h: dr.h - 20.0 };
+            tb.draw(p, text_r, tr("Edit card text…"), 13.0);
+
+            let save_r = RectF { x: dr.x + dr.w - 108.0, y: dr.y + 14.0, w: 94.0, h: 30.0 };
+            let cancel_r = RectF { x: save_r.x, y: save_r.y + 38.0, w: 94.0, h: 30.0 };
+            p.round_rect(save_r, 8.0, Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x42));
+            p.text(tr("Save"), save_r, &TextStyle { size: 12.0, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() });
+            p.round_rect(cancel_r, 8.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x14));
+            p.text(tr("Cancel"), cancel_r, &TextStyle { size: 12.0, color: theme.subtext, align: Align::Center, ..TextStyle::default() });
+            hits.push((save_r, Hit::SaveCardEdit));
+            hits.push((cancel_r, Hit::CancelCardEdit));
+        }
+    }
+
+    fn draw_graph_area(&self, p: &mut Painter, main: RectF, theme: &Theme, _hits: &mut Vec<(RectF, Hit)>) {
+        if self.graph.nodes.is_empty() {
+            p.text(
+                tr("No linked notes or cards found yet"),
+                main,
+                &TextStyle { size: 14.0, color: theme.subtext, align: Align::Center, ..TextStyle::default() },
+            );
+            return;
+        }
+        let active_id = self.active_note.as_deref().or(self.active_canvas.as_deref());
+        draw_force_graph(p, main, &self.graph_cam, &self.graph, active_id, self.graph_hovered, self.graph_selected, theme);
+
+        let info = format!("{} nodes · {} links", self.graph.nodes.len(), self.graph.edges.len());
+        let badge = RectF { x: main.x + 14.0, y: main.y + main.h - 34.0, w: 170.0, h: 24.0 };
+        p.round_rect(badge, 12.0, Rgba(0x10, 0x12, 0x1A, 0xC8));
+        p.text(&info, badge, &TextStyle { size: 11.0, weight: 600, mono: true, color: theme.subtext, align: Align::Center, ..TextStyle::default() });
+    }
+}

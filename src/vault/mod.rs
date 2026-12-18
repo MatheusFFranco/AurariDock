@@ -7,6 +7,9 @@
 pub mod canvas;
 pub mod graph;
 pub mod markdown;
+pub mod render_canvas;
+pub mod render_md;
+pub mod studio;
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Component, Path, PathBuf};
@@ -544,6 +547,23 @@ pub fn unique_note_name(root: &Path, desired_title: &str) -> String {
         }
     }
     format!("{base} {}.md", Local::now().format("%H%M%S"))
+}
+
+/// Derives a collision-free `.canvas` filename inside `root`.
+pub fn unique_canvas_name(root: &Path, desired: &str) -> String {
+    let base = desired.trim().trim_end_matches(".canvas").trim();
+    let base = if base.is_empty() { "Design Board" } else { base };
+    let first = format!("{base}.canvas");
+    if !root.join(&first).exists() {
+        return first;
+    }
+    for n in 2..1000u32 {
+        let cand = format!("{base} {n}.canvas");
+        if !root.join(&cand).exists() {
+            return cand;
+        }
+    }
+    format!("{base} {}.canvas", Local::now().format("%H%M%S"))
 }
 
 /// One-time migration of legacy `data\notes.json` into the built-in `data\vault\` folder.

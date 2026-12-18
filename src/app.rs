@@ -1511,18 +1511,13 @@ impl App {
             }
             AppEvent::DockTelemetry(_) | AppEvent::Currency(_) => {}
             AppEvent::Gmail(_) => crate::settings::window::refresh(),
-            AppEvent::TodosChanged | AppEvent::VaultChanged => self.route_to_panels(&e),
+            AppEvent::VaultChanged => {
+                self.route_to_panels(&e);
+                crate::vault::studio::refresh();
+            }
+            AppEvent::TodosChanged => self.route_to_panels(&e),
             AppEvent::OpenVaultStudio { rel_path } => {
-                let root = crate::vault::VaultConfig::load().active_root();
-                crate::vault::ensure_default_vault(&root);
-                let target = rel_path
-                    .as_deref()
-                    .and_then(|rel| crate::vault::safe_join(&root, rel))
-                    .filter(|p| p.exists())
-                    .unwrap_or(root);
-                unsafe {
-                    ShellExecuteW(None, w!("open"), &HSTRING::from(target.as_os_str()), None, None, SW_SHOWNORMAL);
-                }
+                crate::vault::studio::open(&self.dev, self.tx.clone(), rel_path);
                 self.collapse();
             }
             AppEvent::Note { glyph, title, detail } => self.note(glyph, &title, &detail),

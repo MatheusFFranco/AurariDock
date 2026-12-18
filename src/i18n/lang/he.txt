@@ -922,3 +922,18 @@ Expand	Expand
 Save to Vault	Save to Vault
 Drag out again anywhere	Drag out again anywhere
 {} saved to Vault	{} saved to Vault
+Backlinks ({})	Backlinks ({})
+Aurari Studio	Aurari Studio
+Canvas	Canvas
+Graph	Graph
+Split	Split
+Edit	Edit
+Read	Read
+Add card	Add card
+Global	Global
+All tags	All tags
+Select or create a Markdown note	Select or create a Markdown note
+No Canvas open in this Vault	No Canvas open in this Vault
+New canvas	New canvas
+Edit card text…	Edit card text…
+No linked notes or cards found yet	No linked notes or cards found yet

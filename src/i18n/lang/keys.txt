@@ -14,11 +14,13 @@ Active profile
 Active session
 Add a task, e.g. Pay rent friday
 Add a time, like 6pm or tomorrow
+Add card
 Add reminder
 Airplane mode
 All
 All apps
 All day
+All tags
 All-day event on selected date
 Allow it in Windows Settings › Privacy & security › Notifications
 Alt+Space
@@ -49,11 +51,13 @@ Aurari Dock isn't in that folder any more
 Aurari Dock needs Windows 11.
 Aurari Dock's controls on the island, or Windows' quick settings
 Aurari Dock's own dock
+Aurari Studio
 Auto
 Auto-hide
 Auto-switch profiles
 Automatic
 Background
+Backlinks ({})
 Battery
 Battery core
 Battery dots
@@ -82,6 +86,7 @@ Calm
 Camera
 Can't be read
 Cancel
+Canvas
 Caps Lock
 Capture a region or full screen from the dock
 Cast
@@ -194,6 +199,8 @@ Drop files here
 Drop pictures, videos or documents here
 Duplicate
 Dynamic Island and dock
+Edit
+Edit card text…
 Empty
 Empty pill
 End
@@ -252,12 +259,14 @@ General
 Get LibreOffice
 GitHub couldn't be asked
 Glass
+Global
 Gmail
 Gmail (IMAP)
 Google Calendar
 Google Calendar (OAuth)
 Google Calendar, Outlook or Todoist, by their secret link
 Google Cloud
+Graph
 Graphite
 Hang from the edge like the notch, or float above it
 Hanging
@@ -408,6 +417,7 @@ Network on the dock
 Network speed
 Network speed always shown
 Never
+New canvas
 New event
 New note
 New notifications drop down from the island
@@ -418,11 +428,13 @@ Next to the original, which is unchanged
 Next: {}
 Night light
 Night light can't be changed on this Windows build
+No Canvas open in this Vault
 No Google OAuth JSON found. Use Import JSON or copy the client_secret JSON file.
 No Wi-Fi adapter
 No app is playing sound
 No app matches
 No audio devices
+No linked notes or cards found yet
 No lyrics for this track
 No matches
 No networks found
@@ -570,6 +582,7 @@ Quick toggles
 Quit
 RAM
 Rain
+Read
 Reading drives…
 Ready to paste; each one is saved in your Screenshots folder too
 Recent
@@ -617,6 +630,7 @@ Search the web for “{}”
 Second screen only
 Secured
 Segment clock
+Select or create a Markdown note
 Semicircular arc battery gauge
 Sep
 Set a city in the Widgets tab
@@ -659,6 +673,7 @@ Sound on the dock
 Sound output
 Space between an island dock and the screen edge
 Speakers
+Split
 Start
 Start button
 Start on the dock
