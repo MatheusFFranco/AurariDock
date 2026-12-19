@@ -260,6 +260,7 @@ pub fn draw_canvas_board(
     cam: &Camera2D,
     doc: &CanvasDoc,
     selected: Option<usize>,
+    hovered: Option<usize>,
     root: &Path,
     index: &VaultIndex,
     bitmaps: &mut BitmapCache,
@@ -355,17 +356,32 @@ pub fn draw_canvas_board(
         let screen_h = r.h * cam.zoom;
         let card_col = n.color.as_deref().and_then(canvas_color_rgba);
         let is_sel = selected == Some(idx);
+        let is_hov = hovered == Some(idx) && !is_sel;
         let fill = card_col.map_or(card_bg, |c| blend_opaque(card_bg, c, if light { 0.16 } else { 0.24 }));
         let border = if is_sel {
             theme.accent
+        } else if is_hov {
+            faint(theme.accent, 0xA8)
         } else {
             card_col.map_or_else(|| faint(theme.text, if light { 0x38 } else { 0x42 }), |c| faint(c, 0xCC))
         };
         let border_w = if is_sel {
             (2.4 / cam.zoom).clamp(2.0, 8.0)
+        } else if is_hov {
+            (1.8 / cam.zoom).clamp(1.4, 7.0)
         } else {
             (1.3 / cam.zoom).clamp(1.1, 6.0)
         };
+
+        // 2-layer soft dark offset elevation shadow behind cards
+        if screen_w >= 14.0 && screen_h >= 12.0 {
+            let s1 = (2.5 / cam.zoom).clamp(2.0, 10.0);
+            let s2 = (6.0 / cam.zoom).clamp(4.0, 22.0);
+            let a1 = if light { 0x12 } else { 0x2A };
+            let a2 = if light { 0x0C } else { 0x1A };
+            p.round_rect(RectF { x: r.x + s2 * 0.35, y: r.y + s2, w: r.w, h: r.h }, 12.0, Rgba(0, 0, 0, a2));
+            p.round_rect(RectF { x: r.x + s1 * 0.25, y: r.y + s1, w: r.w, h: r.h }, 12.0, Rgba(0, 0, 0, a1));
+        }
 
         p.round_rect(r, 12.0, fill);
         if let Some(c) = card_col {
@@ -640,7 +656,7 @@ mod tests {
         let mut cache = BitmapCache::default();
 
         let px1 = shot::drawn(&dev, (640, 420), 1.0, (0, 0), Rgba(0x12, 0x14, 0x1C, 0xFF), |p| {
-            draw_canvas_board(p, vp, &cam, &doc, Some(0), &root, &index, &mut cache, &theme);
+            draw_canvas_board(p, vp, &cam, &doc, Some(0), None, &root, &index, &mut cache, &theme);
         });
         assert!(px1.iter().any(|&v| v != 0));
 

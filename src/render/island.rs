@@ -19,7 +19,7 @@ use windows::Foundation::{IReference, TimeSpan, TypedEventHandler};
 use windows::UI::Color;
 use windows::UI::Composition::Desktop::DesktopWindowTarget;
 use windows::UI::Composition::{
-    AnimationIterationBehavior, CompositionBatchTypes, CompositionBrush, CompositionDrawingSurface, CompositionPropertySet, CompositionRoundedRectangleGeometry,
+    AnimationIterationBehavior, CompositionBatchTypes, CompositionBrush, CompositionColorBrush, CompositionDrawingSurface, CompositionPropertySet, CompositionRoundedRectangleGeometry,
     CompositionStretch, Compositor, ContainerVisual, SpriteVisual, Vector2KeyFrameAnimation, Vector3KeyFrameAnimation,
 };
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
@@ -43,6 +43,8 @@ pub struct IslandVisual {
     geometry: CompositionRoundedRectangleGeometry,
     backdrop: SpriteVisual,
     tint: SpriteVisual,
+    tint_brush: Option<CompositionColorBrush>,
+    last_backdrop: Option<(Backdrop, bool)>,
     content: SpriteVisual,
     /// The glass highlight under the hovered taskbar icon.
     hl: SpriteVisual,
@@ -223,7 +225,8 @@ impl IslandVisual {
         let shoulders = Shoulders::new(c, &dev.d2d_factory, &root, &island)?;
         let anchor = c.CreatePropertySet()?;
         anchor.InsertVector3(&HSTRING::from("at"), Vector3::default())?;
-        let pin = c.CreateExpressionAnimationWithExpression(&HSTRING::from("anchor.at - island.Offset"))?;
+        anchor.InsertVector3(&HSTRING::from("shift"), Vector3::default())?;
+        let pin = c.CreateExpressionAnimationWithExpression(&HSTRING::from("anchor.at + anchor.shift - island.Offset"))?;
         pin.SetReferenceParameter(&HSTRING::from("island"), &island)?;
         pin.SetReferenceParameter(&HSTRING::from("anchor"), &anchor)?;
         content.StartAnimation(&HSTRING::from("Offset"), &pin)?;
@@ -237,6 +240,8 @@ impl IslandVisual {
             geometry,
             backdrop,
             tint,
+            tint_brush: None,
+            last_backdrop: None,
             content,
             hl,
             hl_geo,
@@ -289,29 +294,72 @@ impl IslandVisual {
 
     pub fn set_theme(&mut self, t: &Theme) -> Result<()> {
         let c = &self.dev_compositor;
+        let transp = super::transparency_enabled();
+        let mode = (t.backdrop, transp);
+        let target_col = match t.backdrop {
+            Backdrop::Glass if !transp => color(super::glass_tint(t.tint, t.chosen)),
+            Backdrop::Glass | Backdrop::Solid => color(t.tint),
+        };
+        if self.last_backdrop == Some(mode)
+            && let Some(brush) = &self.tint_brush
+        {
+            let anim = c.CreateColorKeyFrameAnimation()?;
+            let ease = c.CreateCubicBezierEasingFunction(Vector2 { x: 0.22, y: 1.0 }, Vector2 { x: 0.36, y: 1.0 })?;
+            anim.InsertKeyFrameWithEasingFunction(1.0, target_col, &ease)?;
+            anim.SetDuration(TimeSpan { duration: ((320.0 * self.pace) as i64).max(1) * 10_000 })?;
+            brush.StartAnimation(&HSTRING::from("Color"), &anim)?;
+            return Ok(());
+        }
         match t.backdrop {
             // Transparency effects off: Windows would paint the blur as a flat
             // colour, so show the desktop through a denser tint instead.
-            Backdrop::Glass if !super::transparency_enabled() => {
-                let tint: CompositionBrush = c.CreateColorBrushWithColor(color(super::glass_tint(t.tint, t.chosen)))?.cast()?;
+            Backdrop::Glass if !transp => {
+                let cb = c.CreateColorBrushWithColor(target_col)?;
+                let tint: CompositionBrush = cb.cast()?;
                 self.backdrop.SetBrush(None::<&CompositionBrush>)?;
                 self.tint.SetBrush(&tint)?;
                 self.shoulders.set_brushes(&tint, None)?;
+                self.tint_brush = Some(cb);
             }
             Backdrop::Glass => {
                 let back: CompositionBrush = c.CreateHostBackdropBrush()?.cast()?;
-                let tint: CompositionBrush = c.CreateColorBrushWithColor(color(t.tint))?.cast()?;
+                let cb = c.CreateColorBrushWithColor(target_col)?;
+                let tint: CompositionBrush = cb.cast()?;
                 self.backdrop.SetBrush(&back)?;
                 self.tint.SetBrush(&tint)?;
                 self.shoulders.set_brushes(&back, Some(&tint))?;
+                self.tint_brush = Some(cb);
             }
             Backdrop::Solid => {
-                let back: CompositionBrush = c.CreateColorBrushWithColor(color(t.tint))?.cast()?;
+                let cb = c.CreateColorBrushWithColor(target_col)?;
+                let back: CompositionBrush = cb.cast()?;
                 self.backdrop.SetBrush(&back)?;
                 self.tint.SetBrush(None::<&CompositionBrush>)?;
                 self.shoulders.set_brushes(&back, None)?;
+                self.tint_brush = Some(cb);
             }
         }
+        self.last_backdrop = Some(mode);
+        Ok(())
+    }
+
+    /// Gentle compositor-only directional slide + crossfade when switching tabs (0% CPU idle).
+    pub fn nudge_content(&self, dx_px: f32) -> Result<()> {
+        let c = &self.dev_compositor;
+        let ease = c.CreateCubicBezierEasingFunction(Vector2 { x: 0.22, y: 1.0 }, Vector2 { x: 0.36, y: 1.0 })?;
+        let dur = TimeSpan { duration: ((140.0 * self.pace) as i64).max(1) * 10_000 };
+
+        let shift = c.CreateVector3KeyFrameAnimation()?;
+        shift.InsertKeyFrame(0.0, Vector3 { x: dx_px, y: 0.0, z: 0.0 })?;
+        shift.InsertKeyFrameWithEasingFunction(1.0, Vector3::default(), &ease)?;
+        shift.SetDuration(dur)?;
+        self.anchor.StartAnimation(&HSTRING::from("shift"), &shift)?;
+
+        let op = c.CreateScalarKeyFrameAnimation()?;
+        op.InsertKeyFrame(0.0, 0.45)?;
+        op.InsertKeyFrameWithEasingFunction(1.0, 1.0, &ease)?;
+        op.SetDuration(dur)?;
+        self.content.StartAnimation(&HSTRING::from("Opacity"), &op)?;
         Ok(())
     }
 

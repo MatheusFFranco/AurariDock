@@ -25,10 +25,10 @@ use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
     CS_HREDRAW, CS_VREDRAW, CreateWindowExW, DefWindowProcW, DestroyWindow, GWLP_USERDATA, GetClientRect,
     GetSystemMetrics, GetWindowLongPtrW, HICON, IDC_ARROW, IMAGE_ICON, IsIconic, LR_DEFAULTCOLOR, LoadCursorW,
-    LoadIconW, LoadImageW, PostMessageW, RegisterClassExW, SM_CXSMICON, SM_CYSMICON, SPI_GETWORKAREA, SW_RESTORE,
+    LoadIconW, LoadImageW, PostMessageW, RegisterClassExW, SM_CXSMICON, SM_CYSMICON, SW_RESTORE,
     SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOZORDER, SetWindowLongPtrW, SetWindowPos, SetWindowTextW, ShowWindow,
-    SystemParametersInfoW, WINDOW_EX_STYLE, WINDOW_STYLE, WM_ACTIVATE, WM_CHAR, WM_CLOSE, WM_DPICHANGED, WM_KEYDOWN,
-    WM_LBUTTONDOWN, WM_MOUSEMOVE, WM_NCDESTROY, WM_SIZE, WNDCLASSEXW, WS_CAPTION, WS_EX_NOREDIRECTIONBITMAP,
+    WINDOW_EX_STYLE, WINDOW_STYLE, WM_ACTIVATE, WM_CHAR, WM_CLOSE, WM_DPICHANGED, WM_KEYDOWN,
+    WM_LBUTTONDOWN, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCDESTROY, WM_SIZE, WNDCLASSEXW, WS_CAPTION, WS_EX_NOREDIRECTIONBITMAP,
     WS_MINIMIZEBOX, WS_SYSMENU,
 };
 use windows::core::{BOOL, HSTRING, Interface, PCWSTR, Result, w};
@@ -40,7 +40,7 @@ use crate::layout::RectF;
 use crate::log;
 use crate::render::device::RenderDevice;
 use crate::settings::edit::{save_key, toml_string};
-use crate::settings::window::{glass, raise};
+use crate::settings::window::{cursor_work_area, glass, raise};
 use crate::ui::painter::{Align, Painter, TextCache, TextStyle, draw_on};
 use crate::ui::textbox::TextBox;
 use crate::vault::render_canvas::{is_light_color, opaque_board_bg, opaque_card_bg};
@@ -158,6 +158,8 @@ struct ModalWin {
     text: TextCache,
     scale: f32,
     size: (f32, f32),
+    surface_px: (f32, f32),
+    scroll: f32,
     tracking: bool,
     pointer: (f32, f32),
     cfg: Config,
@@ -221,16 +223,15 @@ fn target_dims(mode: StartupModal) -> (f32, f32) {
     }
 }
 
-fn centered_pos(w_px: i32, h_px: i32) -> (i32, i32) {
-    let mut wa = RECT::default();
-    let ok = unsafe { SystemParametersInfoW(SPI_GETWORKAREA, 0, Some(&mut wa as *mut _ as *mut _), Default::default()) };
-    if ok.is_ok() {
-        let x = wa.left + ((wa.right - wa.left) - w_px) / 2;
-        let y = wa.top + ((wa.bottom - wa.top) - h_px) / 2;
-        (x.max(wa.left), y.max(wa.top))
-    } else {
-        (160, 100)
-    }
+fn fitted_outer_and_pos(client_w: f32, client_h: f32, dpi: u32) -> (i32, i32, i32, i32) {
+    let wa = cursor_work_area();
+    let (ww, wh) = ((wa.right - wa.left).max(400), (wa.bottom - wa.top).max(300));
+    let (raw_w, raw_h) = outer_size(client_w, client_h, dpi);
+    let pw = raw_w.min((ww - 32).max(320));
+    let ph = raw_h.min((wh - 32).max(260));
+    let x = wa.left + (ww - pw) / 2;
+    let y = wa.top + (wh - ph) / 2;
+    (x.max(wa.left), y.max(wa.top), pw, ph)
 }
 
 fn outer_size(client_w: f32, client_h: f32, dpi: u32) -> (i32, i32) {
@@ -285,8 +286,7 @@ fn create(dev: &RenderDevice, tx: EventSender, mode: StartupModal) -> Result<()>
         )?;
         let dpi = GetDpiForWindow(hwnd).max(96);
         let scale = (dpi as f32 / 96.0).max(1.0);
-        let (pw, ph) = outer_size(lw, lh, dpi);
-        let (cx, cy) = centered_pos(pw, ph);
+        let (cx, cy, pw, ph) = fitted_outer_and_pos(lw, lh, dpi);
         let _ = SetWindowPos(hwnd, None, cx, cy, pw, ph, SWP_NOZORDER | SWP_NOACTIVATE);
         glass(hwnd);
         let win = ModalWin::new(hwnd, dev.clone(), tx, scale, mode)?;
@@ -352,6 +352,8 @@ impl ModalWin {
             text: TextCache::default(),
             scale,
             size: (lw, lh),
+            surface_px: (1.0, 1.0),
+            scroll: 0.0,
             tracking: false,
             pointer: (0.0, 0.0),
             cfg,
@@ -383,11 +385,11 @@ impl ModalWin {
     fn resize_window_for_mode(&mut self) {
         let (lw, lh) = target_dims(self.mode);
         let dpi = unsafe { GetDpiForWindow(self.hwnd) }.max(96);
-        let (pw, ph) = outer_size(lw, lh, dpi);
-        let (cx, cy) = centered_pos(pw, ph);
+        let (cx, cy, pw, ph) = fitted_outer_and_pos(lw, lh, dpi);
         unsafe {
             let _ = SetWindowPos(self.hwnd, None, cx, cy, pw, ph, SWP_NOZORDER | SWP_NOACTIVATE);
         }
+        self.scroll = 0.0;
         self.layout();
     }
 
@@ -461,6 +463,12 @@ impl ModalWin {
             WM_MOUSELEAVE => {
                 self.tracking = false;
                 self.pointer = (-1.0, -1.0);
+                self.redraw();
+            }
+            WM_MOUSEWHEEL => {
+                let delta = ((wparam.0 >> 16) & 0xFFFF) as i16 as f32;
+                let max_s = (self.content_height() - (self.size.1 - 70.0)).max(0.0);
+                self.scroll = (self.scroll - delta / 120.0 * 48.0).clamp(0.0, max_s);
                 self.redraw();
             }
             WM_KEYDOWN => {
@@ -590,17 +598,20 @@ impl ModalWin {
         }
         let pw = (r.right - r.left).max(1) as f32;
         let ph = (r.bottom - r.top).max(1) as f32;
-        if let Ok(surf) = self.dev.create_surface(pw, ph) {
-            self.surface = surf;
-            if let Ok(brush) = self.dev.compositor.CreateSurfaceBrushWithSurface(&self.surface) {
-                let _ = brush.SetStretch(CompositionStretch::None);
-                let _ = brush.SetHorizontalAlignmentRatio(0.0);
-                let _ = brush.SetVerticalAlignmentRatio(0.0);
-                let _ = self.content.SetBrush(&brush);
-                let _ = self.content.SetSize(Vector2 { x: pw, y: ph });
+        if (pw, ph) != self.surface_px {
+            if let Ok(surf) = self.dev.create_surface(pw, ph) {
+                self.surface = surf;
+                if let Ok(brush) = self.dev.compositor.CreateSurfaceBrushWithSurface(&self.surface) {
+                    let _ = brush.SetStretch(CompositionStretch::None);
+                    let _ = brush.SetHorizontalAlignmentRatio(0.0);
+                    let _ = brush.SetVerticalAlignmentRatio(0.0);
+                    let _ = self.content.SetBrush(&brush);
+                    let _ = self.content.SetSize(Vector2 { x: pw, y: ph });
+                }
+                self.surface_px = (pw, ph);
             }
-            self.size = (pw / self.scale, ph / self.scale);
         }
+        self.size = (pw / self.scale, ph / self.scale);
         self.redraw();
     }
 
@@ -635,10 +646,29 @@ impl ModalWin {
         }
     }
 
+    fn content_height(&self) -> f32 {
+        match self.mode {
+            StartupModal::Welcome => 416.0,
+            StartupModal::WhatsNew => 436.0,
+        }
+    }
+
+    fn btn_width(p: &Painter, label: &str) -> f32 {
+        let st = TextStyle { size: 12.2, weight: 600, ..TextStyle::default() };
+        (p.text_width(label, &st).ceil() + 28.0).max(86.0)
+    }
+
     fn draw_welcome(&mut self, p: &mut Painter, w: f32, h: f32, theme: &Theme, hits: &mut Vec<(RectF, Hit)>) {
         let cw = w - 2.0 * PAD;
         let light = is_light_color(theme.tint);
-        crate::ui::brand::draw_aurari_full(p, RectF { x: PAD, y: 20.0, w: 126.0, h: 32.0 }, !light);
+        let fy = h - 56.0;
+        let body_clip = RectF { x: 0.0, y: 0.0, w, h: (fy - 14.0).max(80.0) };
+        let max_s = (self.content_height() - body_clip.h).max(0.0);
+        self.scroll = self.scroll.clamp(0.0, max_s);
+        let sy = -self.scroll;
+
+        p.push_clip(body_clip);
+        crate::ui::brand::draw_aurari_full(p, RectF { x: PAD, y: 20.0 + sy, w: 126.0, h: 32.0 }, !light);
 
         // Step dots at top right
         let dot_x0 = w - PAD - (TOTAL_STEPS as f32 * 16.0 - 8.0);
@@ -652,7 +682,7 @@ impl ModalWin {
             } else {
                 Rgba(theme.text.0, theme.text.1, theme.text.2, 0x2A)
             };
-            p.circle(cx, 36.0, if active { 4.5 } else { 3.2 }, col);
+            p.circle(cx, 36.0 + sy, if active { 4.5 } else { 3.2 }, col);
         }
 
         let card_bg = opaque_card_bg(theme);
@@ -662,25 +692,25 @@ impl ModalWin {
             0 => {
                 p.text(
                     tr("Welcome to Aurari Dock"),
-                    RectF { x: PAD, y: 68.0, w: cw, h: 32.0 },
+                    RectF { x: PAD, y: 68.0 + sy, w: cw, h: 32.0 },
                     &TextStyle { size: 22.0, weight: 700, color: theme.text, ..TextStyle::default() },
                 );
                 p.text(
                     tr("Your Island, Dock, and Aurari Studio in one lightweight native app."),
-                    RectF { x: PAD, y: 102.0, w: cw, h: 22.0 },
+                    RectF { x: PAD, y: 102.0 + sy, w: cw, h: 22.0 },
                     &TextStyle { size: 13.0, color: theme.subtext, ..TextStyle::default() },
                 );
 
                 p.text(
                     tr("Choose your theme"),
-                    RectF { x: PAD, y: 142.0, w: cw, h: 20.0 },
+                    RectF { x: PAD, y: 142.0 + sy, w: cw, h: 20.0 },
                     &TextStyle { size: 12.5, weight: 600, color: theme.text, ..TextStyle::default() },
                 );
                 let gap = 10.0;
                 let sw = (cw - gap * 5.0) / 6.0;
                 for (i, name) in THEME_SWATCHES.into_iter().enumerate() {
                     let t = self.cfg.themes.get(name).cloned().unwrap_or_default();
-                    let r = RectF { x: PAD + i as f32 * (sw + gap), y: 168.0, w: sw, h: 72.0 };
+                    let r = RectF { x: PAD + i as f32 * (sw + gap), y: 168.0 + sy, w: sw, h: 72.0 };
                     let sel = self.cfg.theme == name;
                     p.round_rect(r, 12.0, Rgba(t.tint.0, t.tint.1, t.tint.2, 0xFF));
                     p.round_rect_stroke(r, 12.0, if sel { 2.2 } else { 1.0 }, if sel { theme.accent } else { stroke });
@@ -702,7 +732,7 @@ impl ModalWin {
                     hits.push((r, Hit::PickTheme(name)));
                 }
 
-                let tr_card = RectF { x: PAD, y: 264.0, w: cw, h: 76.0 };
+                let tr_card = RectF { x: PAD, y: 264.0 + sy, w: cw, h: 76.0 };
                 self.draw_toggle_card(
                     p,
                     tr_card,
@@ -717,12 +747,12 @@ impl ModalWin {
             1 => {
                 p.text(
                     tr("Meet your new workspace"),
-                    RectF { x: PAD, y: 68.0, w: cw, h: 32.0 },
+                    RectF { x: PAD, y: 68.0 + sy, w: cw, h: 32.0 },
                     &TextStyle { size: 22.0, weight: 700, color: theme.text, ..TextStyle::default() },
                 );
                 p.text(
                     tr("Three integrated tools designed to stay fast and out of your way."),
-                    RectF { x: PAD, y: 102.0, w: cw, h: 22.0 },
+                    RectF { x: PAD, y: 102.0 + sy, w: cw, h: 22.0 },
                     &TextStyle { size: 13.0, color: theme.subtext, ..TextStyle::default() },
                 );
                 let items = [
@@ -730,83 +760,85 @@ impl ModalWin {
                     ('\u{E75C}', tr("The Dock (bottom)"), tr("Pin your favorite apps and add live widgets. Drag widgets directly on the Dock to reorder them.")),
                     ('\u{E8A9}', tr("Aurari Studio (Ctrl+Alt+N)"), tr("Write Markdown notes, build visual Canvas boards, and explore your Graph — Obsidian-compatible.")),
                 ];
-                let mut y = 144.0;
+                let mut y = 144.0 + sy;
                 for (glyph, title, desc) in items {
                     let r = RectF { x: PAD, y, w: cw, h: 76.0 };
                     p.round_rect(r, 12.0, card_bg);
                     p.round_rect_stroke(r, 12.0, 1.0, stroke);
                     p.round_rect(RectF { x: r.x + 16.0, y: r.y + 18.0, w: 40.0, h: 40.0 }, 10.0, Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x28));
                     p.icon(glyph, RectF { x: r.x + 16.0, y: r.y + 18.0, w: 40.0, h: 40.0 }, 18.0, theme.accent);
-                    p.text(title, RectF { x: r.x + 70.0, y: r.y + 14.0, w: r.w - 86.0, h: 22.0 }, &TextStyle { size: 14.0, weight: 700, color: theme.text, ..TextStyle::default() });
-                    p.text(desc, RectF { x: r.x + 70.0, y: r.y + 38.0, w: r.w - 86.0, h: 30.0 }, &TextStyle { size: 12.0, color: theme.subtext, ellipsis: false, ..TextStyle::default() });
+                    p.text(title, RectF { x: r.x + 70.0, y: r.y + 14.0, w: r.w - 86.0, h: 22.0 }, &TextStyle { size: 14.0, weight: 700, color: theme.text, ellipsis: true, ..TextStyle::default() });
+                    p.text(desc, RectF { x: r.x + 70.0, y: r.y + 38.0, w: r.w - 86.0, h: 32.0 }, &TextStyle { size: 11.8, color: theme.subtext, ellipsis: true, ..TextStyle::default() });
                     y += 88.0;
                 }
             }
             2 => {
                 p.text(
                     tr("Live weather (optional)"),
-                    RectF { x: PAD, y: 68.0, w: cw, h: 32.0 },
+                    RectF { x: PAD, y: 68.0 + sy, w: cw, h: 32.0 },
                     &TextStyle { size: 22.0, weight: 700, color: theme.text, ..TextStyle::default() },
                 );
                 p.text(
                     tr("Type your city to show the forecast in the Island and Dock, or skip for now."),
-                    RectF { x: PAD, y: 102.0, w: cw, h: 22.0 },
+                    RectF { x: PAD, y: 102.0 + sy, w: cw, h: 22.0 },
                     &TextStyle { size: 13.0, color: theme.subtext, ..TextStyle::default() },
                 );
-                let box_r = RectF { x: PAD, y: 162.0, w: cw, h: 48.0 };
+                let box_r = RectF { x: PAD, y: 162.0 + sy, w: cw, h: 48.0 };
                 p.round_rect(box_r, 12.0, card_bg);
                 p.round_rect_stroke(box_r, 12.0, 1.4, theme.accent);
                 self.city.draw(p, box_r.inset(12.0), tr("e.g. São Paulo, Lisbon, London"), 14.0);
                 p.text(
                     tr("You can change your city anytime in the Island's Widgets tab."),
-                    RectF { x: PAD, y: 224.0, w: cw, h: 20.0 },
+                    RectF { x: PAD, y: 224.0 + sy, w: cw, h: 20.0 },
                     &TextStyle { size: 12.0, color: theme.subtext, ..TextStyle::default() },
                 );
             }
             3 => {
                 p.text(
                     tr("Your notes folder (optional)"),
-                    RectF { x: PAD, y: 68.0, w: cw, h: 32.0 },
+                    RectF { x: PAD, y: 68.0 + sy, w: cw, h: 32.0 },
                     &TextStyle { size: 22.0, weight: 700, color: theme.text, ..TextStyle::default() },
                 );
                 p.text(
                     tr("Notes are saved as standard Markdown files on your PC. Connect an Obsidian folder anytime."),
-                    RectF { x: PAD, y: 102.0, w: cw, h: 22.0 },
+                    RectF { x: PAD, y: 102.0 + sy, w: cw, h: 22.0 },
                     &TextStyle { size: 13.0, color: theme.subtext, ..TextStyle::default() },
                 );
-                let card = RectF { x: PAD, y: 158.0, w: cw, h: 86.0 };
+                let card = RectF { x: PAD, y: 158.0 + sy, w: cw, h: 86.0 };
                 p.round_rect(card, 12.0, card_bg);
                 p.round_rect_stroke(card, 12.0, 1.0, stroke);
                 p.icon('\u{E8B7}', RectF { x: card.x + 18.0, y: card.y + 20.0, w: 32.0, h: 32.0 }, 22.0, theme.accent);
                 p.text(
                     &vault_display_name(&self.vault_root),
                     RectF { x: card.x + 58.0, y: card.y + 18.0, w: card.w - 76.0, h: 22.0 },
-                    &TextStyle { size: 14.5, weight: 700, color: theme.text, ..TextStyle::default() },
+                    &TextStyle { size: 14.5, weight: 700, color: theme.text, ellipsis: true, ..TextStyle::default() },
                 );
                 p.text(
                     &self.vault_root.to_string_lossy(),
                     RectF { x: card.x + 58.0, y: card.y + 44.0, w: card.w - 76.0, h: 20.0 },
-                    &TextStyle { size: 11.5, mono: true, color: theme.subtext, ..TextStyle::default() },
+                    &TextStyle { size: 11.5, mono: true, color: theme.subtext, ellipsis: true, ..TextStyle::default() },
                 );
-                let b1 = RectF { x: PAD, y: 262.0, w: 224.0, h: 38.0 };
-                let b2 = RectF { x: PAD + 236.0, y: 262.0, w: 184.0, h: 38.0 };
+                let w1 = Self::btn_width(p, tr("Choose Obsidian folder"));
+                let w2 = Self::btn_width(p, tr("Use default folder"));
+                let b1 = RectF { x: PAD, y: 262.0 + sy, w: w1, h: 38.0 };
+                let b2 = RectF { x: PAD + w1 + 12.0, y: 262.0 + sy, w: w2, h: 38.0 };
                 self.draw_btn(p, b1, tr("Choose Obsidian folder"), true, theme, Hit::PickVault, hits);
                 self.draw_btn(p, b2, tr("Use default folder"), false, theme, Hit::UseDefaultVault, hits);
             }
             _ => {
                 p.text(
                     tr("You're all set!"),
-                    RectF { x: PAD, y: 68.0, w: cw, h: 32.0 },
+                    RectF { x: PAD, y: 68.0 + sy, w: cw, h: 32.0 },
                     &TextStyle { size: 22.0, weight: 700, color: theme.text, ..TextStyle::default() },
                 );
                 p.text(
                     tr("Choose how Aurari Dock starts and stays up to date."),
-                    RectF { x: PAD, y: 102.0, w: cw, h: 22.0 },
+                    RectF { x: PAD, y: 102.0 + sy, w: cw, h: 22.0 },
                     &TextStyle { size: 13.0, color: theme.subtext, ..TextStyle::default() },
                 );
                 self.draw_toggle_card(
                     p,
-                    RectF { x: PAD, y: 152.0, w: cw, h: 72.0 },
+                    RectF { x: PAD, y: 152.0 + sy, w: cw, h: 72.0 },
                     tr("Start with Windows"),
                     tr("Open Aurari Dock when you sign in"),
                     self.cfg.general.start_with_windows,
@@ -816,7 +848,7 @@ impl ModalWin {
                 );
                 self.draw_toggle_card(
                     p,
-                    RectF { x: PAD, y: 236.0, w: cw, h: 72.0 },
+                    RectF { x: PAD, y: 236.0 + sy, w: cw, h: 72.0 },
                     tr("Check for updates automatically"),
                     tr("Stay up to date with new features and fixes from GitHub"),
                     self.cfg.general.updates,
@@ -826,63 +858,79 @@ impl ModalWin {
                 );
                 p.text(
                     tr("Tip: Press Ctrl+Alt+N anytime to open Aurari Studio, or Alt+Space for quick search."),
-                    RectF { x: PAD, y: 332.0, w: cw, h: 22.0 },
+                    RectF { x: PAD, y: 332.0 + sy, w: cw, h: 22.0 },
                     &TextStyle { size: 12.0, color: theme.subtext, ..TextStyle::default() },
                 );
             }
         }
+        p.pop_clip();
+        hits.retain(|(r, _)| r.y + r.h > body_clip.y && r.y < body_clip.y + body_clip.h);
 
-        // Bottom navigation bar
-        let fy = h - 56.0;
+        // Bottom navigation bar (always visible & measured to fit every locale)
         p.round_rect(RectF { x: 0.0, y: fy - 14.0, w, h: 1.0 }, 0.0, stroke);
         if self.step > 0 {
-            self.draw_btn(p, RectF { x: PAD, y: fy, w: 96.0, h: 36.0 }, tr("Back"), false, theme, Hit::Back, hits);
+            let bw = Self::btn_width(p, tr("Back"));
+            self.draw_btn(p, RectF { x: PAD, y: fy, w: bw, h: 36.0 }, tr("Back"), false, theme, Hit::Back, hits);
         }
         if self.step + 1 < TOTAL_STEPS {
+            let next_w = Self::btn_width(p, tr("Next"));
+            self.draw_btn(p, RectF { x: w - PAD - next_w, y: fy, w: next_w, h: 36.0 }, tr("Next"), true, theme, Hit::Next, hits);
             if self.step == 2 || self.step == 3 {
-                self.draw_btn(p, RectF { x: w - PAD - 232.0, y: fy, w: 100.0, h: 36.0 }, tr("Skip"), false, theme, Hit::Skip, hits);
+                let skip_w = Self::btn_width(p, tr("Skip"));
+                self.draw_btn(p, RectF { x: w - PAD - next_w - 12.0 - skip_w, y: fy, w: skip_w, h: 36.0 }, tr("Skip"), false, theme, Hit::Skip, hits);
             }
-            self.draw_btn(p, RectF { x: w - PAD - 120.0, y: fy, w: 120.0, h: 36.0 }, tr("Next"), true, theme, Hit::Next, hits);
         } else {
-            self.draw_btn(p, RectF { x: w - PAD - 294.0, y: fy, w: 158.0, h: 36.0 }, tr("Open Aurari Studio"), false, theme, Hit::OpenStudio, hits);
-            self.draw_btn(p, RectF { x: w - PAD - 124.0, y: fy, w: 124.0, h: 36.0 }, tr("Get started"), true, theme, Hit::Finish, hits);
+            let fin_w = Self::btn_width(p, tr("Get started"));
+            let st_w = Self::btn_width(p, tr("Open Aurari Studio"));
+            self.draw_btn(p, RectF { x: w - PAD - fin_w, y: fy, w: fin_w, h: 36.0 }, tr("Get started"), true, theme, Hit::Finish, hits);
+            self.draw_btn(p, RectF { x: w - PAD - fin_w - 12.0 - st_w, y: fy, w: st_w, h: 36.0 }, tr("Open Aurari Studio"), false, theme, Hit::OpenStudio, hits);
         }
     }
 
-    fn draw_whats_new(&self, p: &mut Painter, w: f32, h: f32, theme: &Theme, hits: &mut Vec<(RectF, Hit)>) {
+    fn draw_whats_new(&mut self, p: &mut Painter, w: f32, h: f32, theme: &Theme, hits: &mut Vec<(RectF, Hit)>) {
         let cw = w - 2.0 * PAD;
         let light = is_light_color(theme.tint);
-        crate::ui::brand::draw_aurari_full(p, RectF { x: PAD, y: 18.0, w: 118.0, h: 30.0 }, !light);
+        let fy = h - 52.0;
+        let body_clip = RectF { x: 0.0, y: 0.0, w, h: (h - 68.0).max(80.0) };
+        let max_s = (self.content_height() - body_clip.h).max(0.0);
+        self.scroll = self.scroll.clamp(0.0, max_s);
+        let sy = -self.scroll;
+
+        p.push_clip(body_clip);
+        crate::ui::brand::draw_aurari_full(p, RectF { x: PAD, y: 18.0 + sy, w: 118.0, h: 30.0 }, !light);
         p.text(
             &trf("What's new in v{}", &[&env!("CARGO_PKG_VERSION")]),
-            RectF { x: PAD, y: 58.0, w: cw, h: 32.0 },
+            RectF { x: PAD, y: 58.0 + sy, w: cw, h: 32.0 },
             &TextStyle { size: 22.0, weight: 700, color: theme.text, ..TextStyle::default() },
         );
 
         let card_bg = opaque_card_bg(theme);
         let stroke = Rgba(theme.text.0, theme.text.1, theme.text.2, 0x22);
         let items = [
-            ('\u{E8A9}', tr("Aurari Studio: Notes, Canvas & Graph"), tr("Full Markdown editor, visual Canvas boards, and graph view compatible with Obsidian. Press Ctrl+Alt+N.")),
-            ('\u{E91B}', tr("Inline images & drop to notes folder"), tr("Drop images, PDFs, or notes onto the Island to save them straight to your notes folder with inline previews.")),
-            ('\u{E70F}', tr("Canvas right-click menu & Ctrl+Z"), tr("Format cards, connect arrows, change colors, undo/redo, and collapse the sidebar in one click.")),
-            ('\u{E790}', tr("Guided welcome & simpler text"), tr("New first-time setup guide, clearer everyday language in Settings, and the Aurari theme as default.")),
+            ('\u{E8A9}', tr("Widget Gallery 2.0 & Presets"), tr("Instant search, Active tab, grouped style cards, and one-click presets (Minimalist, Work, Designer, Gamer).")),
+            ('\u{E721}', tr("Instant Search Palette (Alt+Space)"), tr("Floating search for apps, files, notes, snippets, calculator, and quick commands from any screen.")),
+            ('\u{EF3C}', tr("10 new native widgets & tools"), tr("Color Picker (Ctrl+Alt+C), Pixel Ruler, Keep Awake, Power Plan, Bluetooth battery, Ping, and per-app audio mixer.")),
+            ('\u{E713}', tr("Settings 2.0 & Multi-DPI polish"), tr("Sidebar search, visible scrollbar, Esc to close, Weather city, Shortcuts guide, Backup/Reset, and smoother animations.")),
         ];
-        let mut y = 100.0;
+        let mut y = 100.0 + sy;
         for (glyph, title, desc) in items {
             let r = RectF { x: PAD, y, w: cw, h: 74.0 };
             p.round_rect(r, 11.0, card_bg);
             p.round_rect_stroke(r, 11.0, 1.0, stroke);
             p.icon(glyph, RectF { x: r.x + 14.0, y: r.y + 20.0, w: 32.0, h: 32.0 }, 18.0, theme.accent);
-            p.text(title, RectF { x: r.x + 56.0, y: r.y + 11.0, w: r.w - 70.0, h: 20.0 }, &TextStyle { size: 13.5, weight: 700, color: theme.text, ..TextStyle::default() });
-            p.text(desc, RectF { x: r.x + 56.0, y: r.y + 34.0, w: r.w - 70.0, h: 34.0 }, &TextStyle { size: 11.6, color: theme.subtext, ellipsis: false, ..TextStyle::default() });
+            p.text(title, RectF { x: r.x + 56.0, y: r.y + 11.0, w: r.w - 70.0, h: 20.0 }, &TextStyle { size: 13.5, weight: 700, color: theme.text, ellipsis: true, ..TextStyle::default() });
+            p.text(desc, RectF { x: r.x + 56.0, y: r.y + 34.0, w: r.w - 70.0, h: 34.0 }, &TextStyle { size: 11.6, color: theme.subtext, ellipsis: true, ..TextStyle::default() });
             y += 82.0;
         }
+        p.pop_clip();
 
-        let fy = h - 52.0;
         p.round_rect(RectF { x: 0.0, y: h - 68.0, w, h: 1.0 }, 0.0, stroke);
-        self.draw_btn(p, RectF { x: PAD, y: fy, w: 176.0, h: 34.0 }, tr("Release notes on GitHub"), false, theme, Hit::OpenReleases, hits);
-        self.draw_btn(p, RectF { x: w - PAD - 270.0, y: fy, w: 150.0, h: 34.0 }, tr("Open Aurari Studio"), false, theme, Hit::OpenStudio, hits);
-        self.draw_btn(p, RectF { x: w - PAD - 110.0, y: fy, w: 110.0, h: 34.0 }, tr("Continue"), true, theme, Hit::CloseWhatsNew, hits);
+        let rel_w = Self::btn_width(p, tr("Release notes on GitHub"));
+        let cont_w = Self::btn_width(p, tr("Continue"));
+        let st_w = Self::btn_width(p, tr("Open Aurari Studio"));
+        self.draw_btn(p, RectF { x: PAD, y: fy, w: rel_w, h: 34.0 }, tr("Release notes on GitHub"), false, theme, Hit::OpenReleases, hits);
+        self.draw_btn(p, RectF { x: w - PAD - cont_w, y: fy, w: cont_w, h: 34.0 }, tr("Continue"), true, theme, Hit::CloseWhatsNew, hits);
+        self.draw_btn(p, RectF { x: w - PAD - cont_w - 10.0 - st_w, y: fy, w: st_w, h: 34.0 }, tr("Open Aurari Studio"), false, theme, Hit::OpenStudio, hits);
     }
 
     #[allow(clippy::too_many_arguments)]

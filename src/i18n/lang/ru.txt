@@ -1,5 +1,7 @@
++Weather	+Погода
 +{} more	еще +{}
 1 event	1 событие
+10 new native widgets & tools	10 новых нативных виджетов и инструментов
 7 days	7 дней
 A note before events	Напоминание перед событиями
 A thin strip at the end of the dock	Тонкая полоса в конце дока
@@ -8,7 +10,10 @@ About & licenses	About & licenses
 About this PC	О системе
 Accent colour	Цвет акцента
 Accessibility	Специальные возможности
+Action	Действие
+Action available	Требуется действие
 Activation	Активация
+Active	Активные
 Active profile	Active profile
 Active session	Активная сессия
 Add a task, e.g. Pay rent friday	Добавьте задачу, например: Оплатить аренду 18:00
@@ -26,10 +31,12 @@ All-day event on selected date	All-day event on selected date
 Allow it in Windows Settings › Privacy & security › Notifications	Разрешите в разделе Параметры Windows › Конфиденциальность и защита › Уведомления
 Alt+Space	Alt+Пробел
 Always	Всегда
+Analog	Аналог.
 Analog minimal	Аналоговые
 Animation speed	Скорость анимации
 App	Приложение
 App Passwords	App Passwords
+App volume mixer	Микшер громкости приложений
 Appearance	Внешний вид
 Apps & files	Apps & files
 Apps listed in the Task Manager tab	Приложения на вкладке «Диспетчер задач»
@@ -54,7 +61,6 @@ Aurari Dock's controls on the island, or Windows' quick settings	Элемент�
 Aurari Dock's own dock	Собственный док Aurari Dock
 Aurari Studio	Aurari Studio
 Aurari Studio (Ctrl+Alt+N)	Aurari Studio (Ctrl+Alt+N)
-Aurari Studio: Notes, Canvas & Graph	Aurari Studio: Заметки, Canvas и Граф
 Auto	Авто
 Auto-hide	Автоскрытие
 Auto-switch profiles	Auto-switch profiles
@@ -64,21 +70,27 @@ Automatically pauses the dock and island during fullscreen games	Автомат�
 Back	Назад
 Background	Фон
 Backlinks ({})	Backlinks ({})
+Backup & reset	Бэкап и сброс
+Balanced	Сбалансированный
+Bar	Полоса
 Battery	Батарея
 Battery core	Ядро батареи
 Battery dots	Точки батареи
 Battery gauge	Шкала батареи
+Battery level of connected headphones, mice or controllers	Заряд подключённых наушников, мышей и контроллеров
 Battery opens	Щелчок по батарее открывает
+Battery percentage and charging status in 5 styles	Заряд и статус батареи в 5 стилях
 Battery percentage and charging status pill	Battery percentage and charging status pill
 Battery ring	Кольцо батареи
 Behaviour	Поведение
 Black	Черная
 Bluetooth	Bluetooth
 Bluetooth and devices	Bluetooth и устройства
+Bluetooth battery	Батарея Bluetooth
 Bluetooth devices	Устройства Bluetooth
 Bluetooth devices disconnecting	Отключение устройств Bluetooth
 Bluetooth is off	Bluetooth выключен
-Bold	Жирный
+Bluetooth settings	Параметры Bluetooth
 Bottom	Снизу
 Break finished — ready to focus	Break finished — ready to focus
 Brightness	Яркость
@@ -87,14 +99,15 @@ Built-in screen	Встроенный экран
 Busy	Занят
 CPU	ЦП
 CPU usage	Загрузка ЦП
+Calculator	Калькулятор
 Calendar	Календарь
+Calendar date pill, tear-off day, today or 7-day strip	Дата, листок дня, сегодня или 7 дней
 Calendar tear-off badge showing today's day number	Calendar tear-off badge showing today's day number
 Calm	Спокойная
 Camera	Камера
 Can't be read	Не удается прочитать
 Cancel	Отмена
 Canvas	Canvas
-Canvas right-click menu & Ctrl+Z	Меню Canvas и Ctrl+Z
 Caps Lock	Caps Lock
 Capture a region or full screen from the dock	Capture a region or full screen from the dock
 Card color	Цвет карточки
@@ -111,17 +124,22 @@ Choose files	Выбрать файлы
 Choose how Aurari Dock starts and stays up to date.	Выберите, как Aurari Dock запускается и обновляется.
 Choose your theme	Выберите тему
 Circular battery ring indicator	Circular battery ring indicator
+City name (blank = Auto)…	Город (пусто = Авто)…
 Clear	Очистить
 Clear all	Очистить все
 Clear all?	Очистить все?
 Clear sky	Ясно
 Clear unpinned?	Очистить незакрепленные?
+Click again to confirm	Нажмите ещё раз
 Click another card to connect · Esc to cancel	Нажмите на другую карточку для связи · Esc для отмены
+Click any shortcut to rebind it live · Space previews files · Win+1..9 opens Dock apps	Нажмите на сочетание для смены · Пробел просмотр · Win+1..9 приложения
 Click any visual widget card to add or remove it from the Smart Dock	Click any visual widget card to add or remove it from the Smart Dock
+Click: HEX · Shift: RGB · Esc	Клик: HEX · Shift: RGB · Esc
 Clicking an item also pastes it where you were typing	Щелчок по элементу также вставляет его туда, где вы печатали
 Client JSON updated (DPAPI).	Client JSON updated (DPAPI).
 Client credentials saved (DPAPI).	Client credentials saved (DPAPI).
 Clipboard	Буфер обмена
+Clipboard & snippets	Буфер и сниппеты
 Clipboard history	Журнал буфера обмена
 Clipboard history, screenshots and wallpapers	Журнал буфера обмена, снимки экрана и обои
 Clipboard settings	Параметры буфера обмена
@@ -139,10 +157,14 @@ Closed height	Высота в закрытом виде
 Closed width	Ширина в закрытом виде
 Closing…	Закрытие…
 Cloudy	Облачно
+Color Picker (Ctrl+Alt+C), Pixel Ruler, Keep Awake, Power Plan, Bluetooth battery, Ping, and per-app audio mixer.	Пипетка (Ctrl+Alt+C), линейка, не спать, питание, батарея Bluetooth, пинг и микшер приложений.
 Color filters	Цветовые фильтры
+Color picker	Пипетка цвета
 Colors	Цвета
 Colours of the island	Цвета острова
+Command	Команда
 Commands	Команды
+Compact	Компакт.
 Compact weekday and calendar date pill	Compact weekday and calendar date pill
 Connect	Подключиться
 Connect with Google	Connect with Google
@@ -162,6 +184,7 @@ Copy the ICS link, then press Paste link.	Скопируйте ссылку ICS 
 Copy the link, then press Paste link.	Скопируйте ссылку и нажмите «Вставить ссылку».
 Copy your email and Google App Password, then click Paste email & password.	Скопируйте почту и пароль приложения Google и нажмите Вставить.
 Copy “Secret address in iCal format”, then press Paste link.	Скопируйте «Закрытый адрес в формате iCal» и нажмите «Вставить ссылку».
+Core	Шкала
 Couldn't be opened	Не удалось открыть
 Couldn't check for updates	Не удалось проверить обновления
 Couldn't delete event — reconnect Google Calendar	Couldn't delete event — reconnect Google Calendar
@@ -188,12 +211,18 @@ Day number	Число дня
 Day progress	Прогресс дня
 Dec	Дек
 Default apps	Приложения по умолчанию
+Defaults restored (backup saved as config.toml.bak).	Настройки сброшены (бэкап в config.toml.bak).
 Delete	Удалить
 Delete it?	Удалить?
 Delete settings and history too	Также удалить параметры и журнал
+Designer	Дизайнер
 Desktop PCs only	Только настольные ПК
+Details	Детали
+Dials	Цифербл.
+Digital	Цифр.
 Digital UTC clock with world time zones panel	Цифровые часы UTC с панелью часовых поясов
 Digital clock	Цифровые часы
+Disabled	Выкл.
 Disconnect	Отключиться
 Disconnected	Отключено
 Disconnected from Google Calendar.	Disconnected from Google Calendar.
@@ -202,17 +231,18 @@ Display brightness level with interactive slider panel	Яркость экран
 Divider	Разделитель
 Do Not Disturb	Не беспокоить
 Dock widgets	Виджеты дока
+Dots	Точки
 Down and up beside the icon, every second	Загрузка и отдача рядом со значком, каждую секунду
 Download	Загрузка
 Drag all	Перетащить все
 Drag out again anywhere	Drag out again anywhere
 Drag over an area, or click a window  ·  Enter takes everything  ·  Esc	Выделите область или щелкните окно  ·  Enter — весь экран  ·  Esc
+Drag to measure pixels · Shift snaps axis · Esc	Тяните для измерения · Shift фиксирует ось · Esc
 Drag widget pills directly on the dock to reorder them	Drag widget pills directly on the dock to reorder them
 Drive {}	Диск {}
 Drives	Диски
 Drizzle	Морось
 Drop files here	Перетащите файлы сюда
-Drop images, PDFs, or notes onto the Island to save them straight to your notes folder with inline previews.	Перетаскивайте изображения, PDF и заметки на остров для сохранения в папку заметок.
 Drop pictures, videos or documents here	Перетащите сюда изображения, видео или документы
 Duplicate	Повторяющийся
 Dynamic Island and dock	Динамический остров и док
@@ -220,6 +250,7 @@ Edit	Edit
 Edit card text…	Edit card text…
 Edit text	Редактировать текст
 Empty	Очистить
+Empty Recycle Bin	Очистить корзину
 Empty pill	Пустая капсула
 End	Завершить
 End task	Снять задачу
@@ -228,10 +259,16 @@ Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes	Enter — откр�
 Event title…	Event title…
 Events from the calendars you use	События из ваших календарей
 Every screen	Все экраны
+Excellent connection	Отличное соединение
 Expand	Expand
+Export failed: {}	Ошибка экспорта: {}
+Export settings	Экспорт настроек
+Export your config.toml before switching PCs or trying new layouts.	Сохраните config.toml перед переносом или правками.
+Export, import or restore default settings	Экспорт, импорт или сброс настроек
 Extend	Расширить
 Feb	Фев
 Feels like	Ощущается
+File	Файл
 File shelf	Полка файлов
 Files	Файлы
 Filled vertical power core meter	Filled vertical power core meter
@@ -240,8 +277,10 @@ Find “Calendar Subscription URL” (or a project's “Project calendar feed”
 Fit	По размеру
 Fitted to its apps, or along the whole edge like Windows' taskbar	По размеру приложений или вдоль всего края, как панель задач Windows
 Five-dot segmented battery level	Five-dot segmented battery level
+Flip	Флип
 Flip clock	Перекидные часы
 Floating	Плавающий
+Floating search for apps, files, notes, snippets, calculator, and quick commands from any screen.	Плавающий поиск программ, файлов, заметок, сниппетов, калькулятора и команд.
 Floating shape only	Только для плавающей формы
 Focus	Focus
 Focus session complete — time for a break	Focus session complete — time for a break
@@ -256,14 +295,14 @@ Follow mouse	Следовать за мышью
 Fonts	Шрифты
 For the weather in the Widgets tab	Для погоды на вкладке «Виджеты»
 Force end	Завершить принудительно
+Forecast	Прогноз
 Forest	Лес
-Format cards, connect arrows, change colors, undo/redo, and collapse the sidebar in one click.	Форматируйте карточки, соединяйте стрелки, меняйте цвета, отменяйте действия и сворачивайте панель.
 Found 1 event in {} ✓	Найдено 1 событие в «{}» ✓
 Found {} events in {} ✓	Событий в «{1}»: {0} ✓
 Free	Free
 Frequent	Частые
 Fri	Пт
-Full Markdown editor, visual Canvas boards, and graph view compatible with Obsidian. Press Ctrl+Alt+N.	Редактор Markdown, доски Canvas и граф с поддержкой Obsidian. Нажмите Ctrl+Alt+N.
+Full	Полный
 Full now playing pill with playback controls panel	Текущий трек с панелью управления
 Full over maximised windows	Во всю ширину над развёрнутыми окнами
 Full screen	Весь экран
@@ -275,11 +314,14 @@ Gamer	Gamer
 Games and videos get the whole screen	Игры и видео занимают весь экран
 Gap from edge	Отступ от края
 Gap from top	Отступ сверху
+Gauge	Дуга
 General	Общие
 Get LibreOffice	Скачать LibreOffice
 Get started	Начать
 Glass	Стекло
 Global	Global
+Global keys available from any app	Глобальные клавиши из любого окна
+Global time zones as mini dials or digital UTC clock	Часовые пояса в виде мини-часов или UTC
 Gmail	Gmail
 Gmail connected · {}	Gmail подключен · {}
 Google Calendar	Google Calendar
@@ -287,11 +329,10 @@ Google Calendar, Outlook or Todoist, by their secret link	Google Календа�
 Google Cloud	Google Cloud
 Graph	Graph
 Graphite	Графит
-Guided welcome & simpler text	Приветственный мастер и понятные тексты
 Hang from the edge like the notch, or float above it	Свисать с края, как вырез, или парить над ним
 Hanging	Подвесной
 Hanging joins the top edge like a laptop notch	Подвесной примыкает к верхнему краю, как вырез ноутбука
-Heading	Заголовок
+Health & permissions	Состояние и права
 Heavy rain	Ливень
 Hidden	Скрыт
 Hidden (password). Click to copy it again.	Скрыто (пароль). Щелкните, чтобы скопировать снова.
@@ -299,8 +340,11 @@ Hidden on screen and encrypted for your Windows account	Скрыто на экр
 Hide in fullscreen	Скрывать в полноэкранном режиме
 Hide the dock	Скрывать док
 Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.	Скрывает панель задач Windows. Вернуть: правый щелчок по доку › «Показать панель задач Windows».
+High latency	Высокая задержка
+High performance	Высокая производительность
 Hold it down and drag	Зажмите и перетащите
 Hottest running app by CPU with quick End task panel	Самое нагруженное приложение по ЦП
+Hourly	По часам
 Hourly weather	Почасовая погода
 Hover the top edge to access music, weather, calendar, notifications, files, and quick notes.	Наведите курсор вверх для доступа к музыке, погоде, календарю, уведомлениям и заметкам.
 How fast the dock moves	Как быстро движется док
@@ -316,20 +360,24 @@ Icons grow under the pointer	Значки увеличиваются под ук
 Images	Изображения
 Import JSON	Import JSON
 Import JSON & connect	Import JSON & connect
+Import failed: {}	Ошибка импорта: {}
+Import settings	Импорт настроек
 Import your Google sign-in file to connect your calendar.	Импортируйте файл входа Google, чтобы подключить календарь.
 In Explorer and on the desktop; arrow keys go on, Space or Esc closes	В проводнике и на рабочем столе; стрелки — дальше, Пробел или Esc — закрыть
 In {} days	Через {} дн.
 Inbox zero	Inbox zero
 Independent fork of PixelPerch (MIT) © 2026 Rover1218 · Built with Rust & windows-rs	Independent fork of PixelPerch (MIT) © 2026 Rover1218 · Built with Rust & windows-rs
-Inline images & drop to notes folder	Встроенные изображения и сохранение в заметки
 Install	Установить
 Install and restart	Установить и перезапустить
 Install update	Установить обновление
 Installed apps	Установленные приложения
 Installing. Windows asks for your permission for notifications…	Установка. Windows запросит разрешение на уведомления…
 Installing…	Установка…
+Instant Search Palette (Alt+Space)	Быстрый поиск (Alt+Space)
+Instant search, Active tab, grouped style cards, and one-click presets (Minimalist, Work, Designer, Gamer).	Мгновенный поиск, вкладка Активные, группы стилей и готовые наборы в один клик.
 Into Word it needs Office or LibreOffice	Для Word нужен Office или LibreOffice
 Into another format	В другой формат
+Invalid backup file: {}	Неверный файл бэкапа: {}
 Island	Остров
 Island (top of screen)	Остров (сверху экрана)
 Island in the music's colour	Остров в цвет музыки
@@ -338,7 +386,6 @@ It couldn't be saved	Не удалось сохранить снимок экр�
 It couldn't be started: {}	Не удалось запустить: {}
 It is in {}	Расположение: {}
 It starts with Windows, for this account only.	Запускается вместе с Windows, только для этой учетной записи.
-Italic	Курсив
 Items to keep	Сколько элементов хранить
 Its level; a click opens the volume, the wheel over it turns it	Показывает громкость; щелчок открывает её, колёсико над значком меняет
 Its settings and history are gone too.	Его параметры и журнал тоже удалены.
@@ -348,6 +395,7 @@ JSON saved (DPAPI) — opening browser for Google sign-in…	JSON saved (DPAPI) 
 Jan	Янв
 Jul	Июл
 Jun	Июн
+Keep awake	Не спать
 Keep on the shelf	Оставить на полке
 Keep password copies	Сохранять скопированные пароли
 Keep pill	Оставить капсулу
@@ -369,12 +417,13 @@ LibreOffice took too long	LibreOffice слишком долго не отвеч�
 Line on Show desktop	Линия на «Показать рабочий стол»
 Link notes with [[Inbox]] or organize ideas with #aurari #design	Связывайте заметки через [[Inbox]] и теги #aurari #design
 Links	Ссылки
-List	Список
 Live RAM ring and gigabytes used	Live RAM ring and gigabytes used
 Live USD/EUR/GBP to BRL exchange rates	Курсы USD/EUR/GBP к BRL в реальном времени
 Live captions	Динамические субтитры
 Live download and upload throughput with sparkline	Live download and upload throughput with sparkline
+Live network latency pill with history graph	Задержка сети с графиком истории
 Live processor load ring with Task Manager panel	Кольцо загрузки ЦП с панелью диспетчера
+Live temperature, details, forecast, hourly or sun times	Температура, детали, прогноз, часы и солнце
 Live weather (optional)	Погода (необязательно)
 Loading controls…	Загрузка элементов управления…
 Local	Local
@@ -397,6 +446,7 @@ Make them… (one PDF for all)	Преобразовать в… (один PDF д
 Mar	Мар
 Maximised and snapped windows stop below it	Развёрнутые и прикреплённые окна начинаются под ним
 May	Май
+Measure distances and boxes in pixels across the screen	Измеряйте расстояния и области в пикселях на экране
 Measuring…	Измерение…
 Media	Медиа
 Media & audio	Media & audio
@@ -410,10 +460,13 @@ Microphone mute	Отключение микрофона
 Microphone on the dock	Микрофон в доке
 Microphone toggle	Микрофон
 Midnight	Полночь
+Mini	Мини
 Minimal vector watch face with live hands	Minimal vector watch face with live hands
+Minimalist	Минимал.
 Mirror Windows notifications in the island	Дублировать уведомления Windows на острове
 Mobile hotspot	Мобильный хот-спот
 Mobile hotspot isn't available on this connection	Мобильный хот-спот недоступен для этого подключения
+Moderate latency	Средняя задержка
 Mon	Пн
 Mono	Серый
 Mono audio	Монозвук
@@ -444,10 +497,11 @@ Network on the dock	Сеть в доке
 Network speed	Скорость сети
 Network speed always shown	Всегда показывать скорость сети
 Never	Никогда
+New Canvas board	Новая доска Canvas
 New canvas	New canvas
 New event	New event
-New first-time setup guide, clearer everyday language in Settings, and the Aurari theme as default.	Новый мастер настройки, понятные тексты и тема Aurari по умолчанию.
 New note	Новая заметка
+New note in Vault	Новая заметка
 New notifications drop down from the island	Новые уведомления выпадают из острова
 New notifications from your apps show up here	Здесь появляются новые уведомления от приложений
 Next	Далее
@@ -463,9 +517,12 @@ No Wi-Fi adapter	Нет адаптера Wi-Fi
 No app is playing sound	Ни одно приложение не воспроизводит звук
 No app matches	Нет подходящих приложений
 No audio devices	Нет аудиоустройств
+No connected Bluetooth devices	Нет подключённых Bluetooth-устройств
 No linked notes or cards found yet	No linked notes or cards found yet
 No lyrics for this track	Нет текста для этой песни
 No matches	Нет совпадений
+No matching settings found.	Подходящие настройки не найдены.
+No matching widgets	Нет подходящих виджетов
 No networks found	Сети не найдены
 No notes yet	No notes yet
 No output device	Нет устройства вывода
@@ -493,6 +550,7 @@ Not set up	Не настроено
 Not supported on this Windows build	Не поддерживается в этой сборке Windows
 Not there now	Больше нет на месте
 Notch	Вырез
+Note	Заметка
 Notes	Заметки
 Notes are saved as standard Markdown files on your PC. Connect an Obsidian folder anytime.	Заметки хранятся на ПК в формате Markdown. Папку Obsidian можно подключить в любой момент.
 Nothing came out of that file	При преобразовании не создано ни одного файла
@@ -501,6 +559,7 @@ Nothing on this day	В этот день ничего нет
 Nothing playing	Ничего не воспроизводится
 Nothing to do	Задач нет
 Notification access is off	Доступ к уведомлениям выключен
+Notification settings	Параметры уведомлений
 Notifications	Уведомления
 Notifications aren't set up: {}. You can do it later in the Notifications tab.	Уведомления не настроены: {}. Это можно сделать позже на вкладке «Уведомления».
 Notifications couldn't be set up: {}	Не удалось настроить уведомления: {}
@@ -515,6 +574,8 @@ Now playing	Сейчас играет
 Now playing bar	Плеер (шкала)
 Now playing compact	Плеер (компакт)
 Now playing mini	Плеер (мини)
+Num Lock	Num Lock
+ON	ВКЛ
 Ocean	Океан
 Oct	Окт
 Of the words in the island, the dock and Settings	Текста на острове, в доке и в параметрах
@@ -523,6 +584,7 @@ Off: the Windows key still opens Start	Выкл.: клавиша Windows по-п
 Office couldn't be started	Не удалось запустить Office
 Office couldn't convert that file	Office не удалось преобразовать этот файл
 Office took too long	Office слишком долго не отвечал
+Offline or unreachable	Нет сети или недоступно
 On	Вкл.
 On GitHub, every 10 minutes; they are installed when you say so	На GitHub, каждые 10 минут; устанавливаются по вашей команде
 On battery	От батареи
@@ -537,6 +599,7 @@ Only that screen's	Только этого экрана
 Opacity	Непрозрачность
 Open	Открыть
 Open Aurari Dock Search directly from the dock	Open Aurari Dock Search directly from the dock
+Open Aurari Dock Settings	Открыть настройки Aurari Dock
 Open Aurari Dock when you sign in	Открывать Aurari Dock при входе в систему
 Open Aurari Studio	Открыть Aurari Studio
 Open Calendar	Открыть календарь
@@ -550,6 +613,7 @@ Open Todoist's integration settings with the button below.	Откройте на
 Open Widgets	Открыть виджеты
 Open Windows on-screen touch keyboard in one click	Open Windows on-screen touch keyboard in one click
 Open after hovering	Открывать после наведения
+Open clipboard	Открыть буфер
 Open config file	Открыть файл конфигурации
 Open corners	Углы в открытом виде
 Open data folder	Открыть папку данных
@@ -564,6 +628,7 @@ Open-source attribution and MIT license	Open-source attribution and MIT license
 Opening browser for Google Calendar sign-in…	Opening browser for Google Calendar sign-in…
 Opens Windows' search	Открывает поиск Windows
 Opens the Search tab from any app	Открывает вкладку «Поиск» из любого приложения
+Optional	Необязательно
 Over maximised windows	Над развернутыми окнами
 PC screen only	Только экран компьютера
 Paired	Сопряжено
@@ -578,24 +643,45 @@ Pause island	Приостановить остров
 Paused	Пауза
 Permission wasn't given	разрешение не получено
 Pick an area or a window, from any app	Выберите область или окно в любом приложении
+Pick any screen pixel as HEX/RGB with magnifier loupe	Захват любого пикселя экрана в HEX/RGB с лупой
+Pick color from screen	Взять цвет с экрана
+Pill	Пилюля
 Pin to taskbar	Закрепить на панели задач
 Pin your favorite apps and add live widgets. Drag widgets directly on the Dock to reorder them.	Закрепляйте приложения и добавляйте виджеты. Перетаскивайте их прямо на панели.
+Ping latency	Пинг
 Pinned	Закреплённые
 Pinned items are always kept	Закрепленные элементы сохраняются всегда
+Pixel ruler	Пиксельная линейка
 Play/pause icon pill with full media panel	Кнопка воспроизведения с полной панелью
+Playback status and controls in 4 compact styles	Статус и управление плеером в 4 стилях
 Player to follow	Предпочитаемый плеер
 Pomodoro	Pomodoro
 Pop up when Windows' banners are off	Показывать уведомления и без баннеров Windows
 Popup time	Время показа окон
 Popups	Всплывающие окна
 Power and battery	Питание и батарея
+Power plan	Схема питания
+Power plan: Balanced	Питание: Сбалансированный
+Power plan: High performance	Питание: Высокая произв.
+Power plan: Power saver	Питание: Экономия энергии
+Power saver	Экономия энергии
 Precision stopwatch with lap history panel	Точный секундомер с историей кругов
+Presets:	Наборы:
+Press Ctrl/Alt/Win + key to save · Backspace disables · Esc cancels	Ctrl/Alt/Win + клавиша · Backspace отключает · Esc отмена
+Press Enter to copy	Enter — скопировать
 Press Enter to save	Нажмите Enter, чтобы сохранить
+Press keys…	Нажмите клавиши…
+Prevent sleep and display dimming in one click	Запретить сон и выключение экрана в один клик
 Preview files with Space	Просмотр файлов клавишей Пробел
+Preview mode	Предпросмотр
 Printers and scanners	Принтеры и сканеры
 Privacy and security	Конфиденциальность и защита
+Privacy: all data stays on this PC, credentials use Windows DPAPI, zero telemetry.	Приватность: всё локально, шифрование DPAPI, без телеметрии.
 Productivity	Productivity
 Profile	Profile
+Profile: Gamer	Профиль: Игры
+Profile: Normal	Профиль: Обычный
+Profile: Work	Профиль: Работа
 Profile: {}	Profile: {}
 Project	Проецирование
 Push the pointer against the edge to bring the dock back	Подведите указатель к краю, чтобы вернуть док
@@ -603,12 +689,14 @@ Quick	Быстрая
 Quick Controls	Quick controls
 Quick controls	Quick controls
 Quick countdown presets (5, 15, 25, 60 min) in one click	Quick countdown presets (5, 15, 25, 60 min) in one click
+Quick launcher for notes, Canvas boards and Graph view	Быстрый доступ к заметкам, Canvas и графу
 Quick microphone mute button with live in-use indicator	Quick microphone mute button with live in-use indicator
 Quick notes preview shared with the Island Notes tab	Quick notes preview shared with the Island Notes tab
 Quick panel listing recently opened files	Панель недавно открытых файлов
 Quick search	Быстрый поиск
 Quick settings	Быстрые настройки
 Quick settings button	Кнопка быстрых настроек
+Quick snippets	Быстрые сниппеты
 Quick system actions launcher (Lock, Sleep, Settings…)	Quick system actions launcher (Lock, Sleep, Settings…)
 Quick toggles	Быстрые кнопки
 Quit	Выход
@@ -618,6 +706,9 @@ Read	Read
 Reading drives…	Чтение дисков…
 Ready to paste; each one is saved in your Screenshots folder too	Готовы для вставки; каждый также сохраняется в папке «Снимки экрана»
 Recent	Недавние
+Recent clipboard	Недавнее в буфере
+Recent colors (click to copy)	Недавние цвета (клик — копировать)
+Recent copies and reusable text snippets on the dock	Недавние копии и текстовые сниппеты в доке
 Recently opened	Недавние
 Reconnect	Reconnect
 Recovery	Восстановление
@@ -633,17 +724,22 @@ Remove Aurari Dock from this PC?	Удалить Aurari Dock с этого ком
 Remove arrows	Удалить стрелки
 Removing. Windows may ask for your permission…	Удаление. Windows может запросить разрешение…
 Replace Windows taskbar with the Dock	Заменить панель задач Windows на Dock
+Replacing Windows taskbar	Заменяет панель Windows
 Reset	Reset
+Reset failed: {}	Ошибка сброса: {}
 Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.	Наведите указатель на остров вверху экрана, чтобы открыть его. Он запускается вместе с Windows; это и все остальное настраивается в его параметрах.
 Restart	Перезапустить
+Restore defaults	Сбросить всё
 Retro split-flap dark tiles for hours and minutes	Retro split-flap dark tiles for hours and minutes
 Reverted to Windows notifications mode.	Reverted to Windows notifications mode.
 Right	Справа
+Ring	Кольцо
 Rose	Роза
 Same as Windows	Как в Windows
 Sampling processes…	Sampling processes…
 Sat	Сб
 Save	Save
+Save snippet	Сохранить сниппет
 Save to Vault	Save to Vault
 Saved as {}	Сохранено как {}
 Saved just now	Сохранено только что
@@ -659,11 +755,16 @@ Screenshot key	Клавиши снимка экрана
 Screenshot taken	Снимок экрана сделан
 Scroll over the dock to turn the volume	Прокрутите над доком, чтобы изменить громкость
 Search	Поиск
+Search apps, notes, files, or type > for commands…	Поиск программ, заметок, файлов или > для команд…
 Search key	Клавиши поиска
 Search on the dock	Поиск в доке
+Search results	Результаты поиска
+Search settings…	Поиск настроек…
 Search the web for “{}”	Искать «{}» в Интернете
+Search widgets…	Поиск виджетов…
 Second screen only	Только второй экран
 Secured	Защищено
+Segment	Сегмент
 Segment clock	Сегментные часы
 Select or create a Markdown note	Select or create a Markdown note
 Semicircular arc battery gauge	Semicircular arc battery gauge
@@ -673,12 +774,17 @@ Set up	Настроить
 Set up IMAP App Password in Settings for live inbox sync	Set up IMAP App Password in Settings for live inbox sync
 Setting up	Настройка
 Settings	Параметры
+Settings 2.0 & Multi-DPI polish	Настройки 2.0 и улучшения Multi-DPI
 Settings and clipboard history live here	Здесь хранятся параметры и журнал буфера обмена
 Settings error	Ошибка параметров
+Settings exported successfully.	Настройки успешно экспортированы.
+Settings imported successfully.	Настройки успешно импортированы.
+Setup	Настр.
 Seven-day week strip highlighting today	Seven-day week strip highlighting today
 Seven-segment digital clock display	Seven-segment digital clock display
 Shape	Форма
 Short break	Short break
+Shortcuts guide	Горячие клавиши
 Shorter track pill for tighter docks	Shorter track pill for tighter docks
 Show Windows taskbar	Показать панель задач Windows
 Show Windows' taskbar	Показать панель задач Windows
@@ -695,6 +801,7 @@ Shows item count with quick open and empty actions	Показывает числ
 Shows when it's muted or in use; a click opens its settings	Виден, когда микрофон отключён или занят. Щелчок открывает параметры микрофона
 Shrink to a thin line so it never covers tabs	Сжимать в тонкую линию, чтобы не закрывать вкладки
 Side	Сторона
+Sidebar search, visible scrollbar, Esc to close, Weather city, Shortcuts guide, Backup/Reset, and smoother animations.	Поиск в меню, полоса прокрутки, Esc, город погоды, горячие клавиши, бэкап и плавные анимации.
 Sign in securely with Google to view, create, and edit events.	Безопасный вход через Google для просмотра и создания событий.
 Sign-in options	Варианты входа
 Silence Windows notification toasts in one click	Silence Windows notification toasts in one click
@@ -702,6 +809,7 @@ Size	Размер
 Skip	Пропустить
 Sky icon paired with current weather condition	Sky icon paired with current weather condition
 Sleep	Сон
+Sleep PC	Спящий режим
 Snow	Снег
 Solid when closed	Непрозрачный в закрытом виде
 Some files are still in use: {}	Некоторые файлы еще используются: {}
@@ -719,6 +827,8 @@ Start settings	Параметры меню «Пуск»
 Start with Windows	Запускать вместе с Windows
 Startup apps	Автозагрузка
 Startup, updates and where the island shows	Запуск, обновления и где показывается остров
+Status	Статус
+Status of Windows integration and local privacy	Статус интеграции с Windows и приватности
 Stay up to date with new features and fixes from GitHub	Получайте новые функции и исправления с GitHub
 Sticky keys	Залипание клавиш
 Sticky keys aren't available	Залипание клавиш недоступно
@@ -729,6 +839,7 @@ Sun	Вс
 Sunrise & sunset	Восход и закат
 Sunset	Закат
 Switch Windows between Dark and Light mode in one click	Switch Windows between Dark and Light mode in one click
+Switch between Power saver, Balanced and High performance	Переключение между экономией, балансом и макс. производительностью
 Switch to Work or Gamer automatically when matching apps are focused	Switch to Work or Gamer automatically when matching apps are focused
 Switch widget presets (also in the Dock right-click menu)	Переключение наборов виджетов (также в меню Dock)
 Sync now	Sync now
@@ -746,6 +857,7 @@ Taskbar settings	Параметры панели задач
 Tasks	Задачи
 Temperature	Температура
 Temperature alongside humidity and wind speed	Temperature alongside humidity and wind speed
+Test now	Проверить
 Text	Текст
 Text size	Размер текста
 That PDF can't be read	Не удается прочитать этот PDF
@@ -788,6 +900,8 @@ These never pop up	Уведомления этих приложений не в�
 Thin line	Тонкая линия
 Thin line thickness	Толщина тонкой линии
 Thin line while music plays	Тонкая линия во время музыки
+Thin visual separator line between dock widgets	Тонкая линия-разделитель между виджетами дока
+This backs up your current config.toml to config.toml.bak and resets all settings.	Сохранит config.toml в config.toml.bak и сбросит настройки.
 This file can't be made into that format	Этот файл нельзя преобразовать в этот формат
 This file can't be read: {}	Не удается прочитать этот файл: {}
 This file couldn't be converted	Не удалось преобразовать этот файл
@@ -799,6 +913,7 @@ Three integrated tools designed to stay fast and out of your way.	Три вст�
 Three mini analog dials for global time zones	Three mini analog dials for global time zones
 Thu	Чт
 Thunderstorm	Гроза
+Time display in Digital, Flip, Analog, Segment or +Weather	Часы: цифровые, флип, аналог, сегмент или +погода
 Time progress	Прогресс времени
 Time's up	Время вышло
 Timer	Таймер
@@ -811,6 +926,8 @@ Today {} to {}	Сегодня от {} до {}
 Today's high and low temperatures with 3-day outlook	Today's high and low temperatures with 3-day outlook
 Today's sunrise and sunset times	Today's sunrise and sunset times
 Todo	Задачи
+Toggle Dark / Light mode	Тёмная / светлая тема
+Toggle Do Not Disturb	Не беспокоить
 Tomorrow	Завтра
 Tools	Инструменты
 Top	Сверху
@@ -832,6 +949,7 @@ Turn on the color filter shortcut in Settings once	Один раз включи�
 Type your city to show the forecast in the Island and Dock, or skip for now.	Введите город для прогноза погоды или пропустите этот шаг.
 Type your town to see it here	Введите свой город, чтобы видеть погоду здесь
 Typing	Ввод
+UTC	UTC
 Unavailable	Недоступно
 Under the record: the apps' icons, without their names	Под пластинкой: значки приложений, без их названий
 Under “Publish a calendar”, pick a calendar and “Can view all details”, then Publish.	В разделе «Опубликовать календарь» выберите календарь и «Может просматривать все сведения», затем нажмите «Опубликовать».
@@ -843,6 +961,8 @@ Unread badges	Значки непрочитанного
 Unread count and inbox preview from notifications or Gmail	Счётчик непрочитанных и превью из уведомлений или Gmail
 Unread notification count; click opens Notifications	Unread notification count; click opens Notifications
 Until {}	До {}
+Untitled canvas	Новый Canvas
+Untitled note	Новая заметка
 Untitled window	Окно без названия
 Up to 8 calendars can be followed.	Можно подписаться не более чем на 8 календарей.
 Upcoming hours temperature strip	Upcoming hours temperature strip
@@ -854,11 +974,13 @@ Updates come from the Microsoft Store	Обновления приходят из
 Upload	Отдача
 Use Aurari Dock's taskbar	Использовать панель задач Aurari Dock
 Use default folder	Использовать стандартную папку
+Used by the Weather widgets on the Island and the Dock	Для виджетов погоды на Острове и в Доке
 Using Windows notifications (no sign-in needed). Optional: connect Gmail directly.	Используются уведомления Windows (без входа). Необязательно: подключить Gmail.
 VPN	VPN
 Vault	Vault
 Version {}	Версия {}
 Violet	Фиалка
+Visual dot progress for the day, month or year	Визуальный прогресс дня, месяца или года
 Visual dot progress of the current day	Visual dot progress of the current day
 Visual dot progress of the current month	Visual dot progress of the current month
 Visual dot progress of the current year	Visual dot progress of the current year
@@ -872,8 +994,10 @@ Volume, Wi-Fi and more in one click	Громкость, Wi-Fi и другое в
 Wait for this one first	Сначала дождитесь завершения этого
 Waiting for sign-in in your browser…	Waiting for sign-in in your browser…
 Weather	Погода
+Weather city	Город погоды
 Weather details	Детали погоды
 Weather status	Статус погоды
+Web	Веб
 Wed	Ср
 Welcome to Aurari Dock	Добро пожаловать в Aurari Dock
 Welcome to Aurari Studio	Добро пожаловать в Aurari Studio
@@ -899,10 +1023,13 @@ Wi-Fi is off	Wi-Fi выключен
 Wi-Fi or cable; a click shows how fast it is	Wi-Fi или кабель. Щёлкните, чтобы увидеть скорость сети
 Wider while music plays, with the title and artist beside the cover	Шире, пока играет музыка: название и исполнитель рядом с обложкой
 Widget	Виджет
+Widget Gallery 2.0 & Presets	Галерея виджетов 2.0 и наборы
 Widget gallery	Widget gallery
 Widgets	Виджеты
 Windows	Windows
+Windows Notifications	Уведомления Windows
 Windows Security	Безопасность Windows
+Windows Taskbar	Панель задач Windows
 Windows Update	Центр обновления Windows
 Windows accent colour	Акцентный цвет Windows
 Windows asks for your permission once	Windows запросит разрешение один раз
@@ -940,6 +1067,7 @@ World time	Мировое время
 Write Markdown here…	Write Markdown here…
 Write Markdown notes, build visual Canvas boards, and explore your Graph — Obsidian-compatible.	Пишите заметки Markdown, создавайте Canvas-доски и изучайте граф — совместимо с Obsidian.
 W{}	Нед. {}
+Year	Год
 Year progress	Прогресс года
 Yesterday	Вчера
 You can change your city anytime in the Island's Widgets tab.	Город можно изменить в любой момент во вкладке виджетов на острове.
@@ -961,6 +1089,7 @@ now	сейчас
 permission wasn't given	разрешение не получено
 there is no app to update	нет приложения для обновления
 {} PDFs	PDF: {}
+{} active	{} актив.
 {} bytes	{} Б
 {} days ago	{} дн. назад
 {} documents	Документов: {}
@@ -972,6 +1101,7 @@ there is no app to update	нет приложения для обновлени�
 {} is ready	Версия {} готова
 {} is taken by another app. Pick other keys in Settings, Tabs.	Сочетание {} занято другим приложением. Выберите другие клавиши в Параметрах, раздел «Вкладки».
 {} items · {}	{} элем. · {}
+{} matching settings	Найдено настроек: {}
 {} more, scroll here	Еще {}, прокрутите
 {} on the shelf	На полке: {}
 {} pictures	Изображений: {}
@@ -981,10 +1111,10 @@ there is no app to update	нет приложения для обновлени�
 {} spreadsheets	Таблиц: {}
 {} unread	{} unread
 {} videos	Видео: {}
-{} · {} active	{} · {} active
 {} — {} windows	{} — окон: {}
 {}, feels like {}	{}, ощущается как {}
 {}: open the island and click Update	{}: откройте остров и нажмите «Обновить»
 {}d	{} дн.
 {}h	{} ч
 {}m	{} мин
+↑↓ Navigate  ·  Enter Run  ·  > Commands  ·  Ctrl+Enter Folder  ·  Esc Close	↑↓ Выбор  ·  Enter Открыть  ·  > Команды  ·  Ctrl+Enter Папка  ·  Esc Закрыть

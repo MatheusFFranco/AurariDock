@@ -40,19 +40,32 @@ pub fn paint_weather(p: &mut Painter, pill: RectF, id: WidgetId, data: &WidgetDa
         WidgetId::Weather => {
             let icon_r = RectF { x: pill.x + 6.0, y: pill.y + (pill.h - 17.0) / 2.0, w: 17.0, h: 17.0 };
             sky::draw(p, icon_r, rep.sky, rep.is_day);
-            let st = TextStyle { size: 12.0, weight: 700, color: theme.text, align: Align::Center, ..TextStyle::default() };
+            let st = TextStyle { size: 12.0, weight: 700, color: theme.text, align: Align::Center, mono: true, ..TextStyle::default() };
             p.text(&weather::degrees(rep.now, f), RectF { x: pill.x + 24.0, y: pill.y, w: (pill.w - 28.0).max(16.0), h: pill.h }, &st);
         }
         WidgetId::WeatherDetails => {
             let icon_r = RectF { x: pill.x + 6.0, y: pill.y + (pill.h - 16.0) / 2.0, w: 16.0, h: 16.0 };
             sky::draw(p, icon_r, rep.sky, rep.is_day);
-            let st_t = TextStyle { size: 12.0, weight: 700, color: theme.text, align: Align::Left, ..TextStyle::default() };
+            let st_t = TextStyle { size: 12.0, weight: 700, color: theme.text, align: Align::Left, mono: true, ..TextStyle::default() };
             p.text(&weather::degrees(rep.now, f), RectF { x: pill.x + 25.0, y: pill.y, w: 30.0, h: pill.h }, &st_t);
-            let hum = rep.humidity.map_or_else(|| "--%".into(), |h| format!("💧{h}%"));
+            let hum = rep.humidity.map_or_else(|| "--%".into(), |h| format!("{h}%"));
             let wind = rep.wind_kmh.map_or_else(|| "--".into(), |w| format!("{} km/h", w.round() as u32));
-            let st_s = TextStyle { size: 9.0, weight: 500, color: theme.subtext, align: Align::Right, ..TextStyle::default() };
-            let rx = pill.x + 52.0;
+            let st_s = TextStyle { size: 9.0, weight: 500, color: theme.subtext, align: Align::Right, mono: true, ..TextStyle::default() };
+            let rx = pill.x + 54.0;
             let rw = (pill.x + pill.w - rx - 6.0).max(20.0);
+            // Crisp vector droplet icon (avoids monochrome emoji fallback).
+            let dx = rx + (rw - 24.0).max(0.0);
+            let dy = pill.y + pill.h * 0.24;
+            let drop_col = Rgba(0x5E, 0xB8, 0xFF, 0xFF);
+            p.circle(dx, dy + 1.6, 2.1, drop_col);
+            p.fill_polygon(
+                &[
+                    windows::Foundation::Numerics::Vector2 { x: dx, y: dy - 3.0 },
+                    windows::Foundation::Numerics::Vector2 { x: dx - 2.0, y: dy + 0.8 },
+                    windows::Foundation::Numerics::Vector2 { x: dx + 2.0, y: dy + 0.8 },
+                ],
+                drop_col,
+            );
             p.text(&hum, RectF { x: rx, y: pill.y + 2.0, w: rw, h: pill.h * 0.45 }, &st_s);
             p.text(&wind, RectF { x: rx, y: pill.y + pill.h * 0.48, w: rw, h: pill.h * 0.45 }, &st_s);
         }
@@ -63,7 +76,7 @@ pub fn paint_weather(p: &mut Painter, pill: RectF, id: WidgetId, data: &WidgetDa
                 Some(d) => format!("↑{} ↓{}", weather::degrees(d.high, f), weather::degrees(d.low, f)),
                 None => weather::degrees(rep.now, f),
             };
-            let st = TextStyle { size: 10.5, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() };
+            let st = TextStyle { size: 10.5, weight: 600, color: theme.text, align: Align::Center, mono: true, ..TextStyle::default() };
             p.text(&hi_lo, RectF { x: pill.x + 24.0, y: pill.y, w: (pill.w - 28.0).max(20.0), h: pill.h }, &st);
         }
         WidgetId::WeatherStatus => {
@@ -71,7 +84,7 @@ pub fn paint_weather(p: &mut Painter, pill: RectF, id: WidgetId, data: &WidgetDa
             sky::draw(p, icon_r, rep.sky, rep.is_day);
             let tx = pill.x + 25.0;
             let tw = (pill.x + pill.w - tx - 6.0).max(20.0);
-            let st_top = TextStyle { size: 10.5, weight: 600, color: theme.text, align: Align::Left, ..TextStyle::default() };
+            let st_top = TextStyle { size: 10.5, weight: 600, color: theme.text, align: Align::Left, mono: true, ..TextStyle::default() };
             let st_sub = TextStyle { size: 9.0, weight: 500, color: theme.subtext, align: Align::Left, ..TextStyle::default() };
             p.text(&weather::degrees(rep.now, f), RectF { x: tx, y: pill.y + 2.0, w: tw, h: pill.h * 0.45 }, &st_top);
             p.text(tr(rep.words), RectF { x: tx, y: pill.y + pill.h * 0.47, w: tw, h: pill.h * 0.45 }, &st_sub);

@@ -26,7 +26,7 @@ use crate::config::{self, Config, ConfigHolder, Dodge, FollowMode};
 use crate::events::{
     AppEvent, EventSender, WM_APP_ANIM_DONE, WM_APP_EVENT, WM_APP_FOREGROUND, WM_APP_FRAME, WM_APP_PICKER, WM_APP_PREVIEW, WM_APP_QUIT, WM_APP_SHOW, WM_APP_TRAY,
 };
-use crate::layout::{RectF, RectI, SizeClass, corner_radius, frame_rect, island_rect, island_size_dip};
+use crate::layout::{RectF, RectI, SizeClass, corner_radius, frame_rect, island_rect, island_size_for};
 use crate::log;
 use crate::monitors::{self, MonitorInfo};
 
@@ -374,7 +374,7 @@ fn idle_fit(w: f32, tw: f32, dw: f32, mark: f32) -> (f32, bool) {
     if k >= IDLE_MIN_SCALE {
         return (k, true);
     }
-    ((room / (tw + mark)).min(1.0), false)
+    ((room / (tw + mark)).clamp(0.65, 1.0), false)
 }
 
 fn make_panel(id: PanelId, tx: &EventSender) -> Box<dyn Panel> {
@@ -591,8 +591,9 @@ impl App {
         } else {
             self.audio = None;
         }
-        if p.caps_lock != self.caps_registered {
-            if p.caps_lock {
+        let want_locks = p.caps_lock || p.num_lock;
+        if want_locks != self.caps_registered {
+            if want_locks {
                 self.caps_registered = sources::register_caps_lock(hwnd).is_ok();
             } else {
                 sources::unregister_caps_lock();
@@ -645,12 +646,12 @@ impl App {
         let hwnd = self.hwnd();
         let mut refused = Vec::new();
         for job in JOBS {
-            let has = |id| self.panels.iter().any(|p| p.id() == id);
             let key = match job {
-                Job::Search if has(PanelId::Search) => self.cfg.current.search.key,
-                Job::Screenshot if has(PanelId::Tools) => self.cfg.current.screenshots.key,
-                Job::Studio => crate::window::hotkeys::Hotkey::parse("ctrl+alt+n").unwrap_or_default(),
-                _ => Default::default(),
+                Job::Search => self.cfg.current.search.key,
+                Job::Screenshot => self.cfg.current.screenshots.key,
+                Job::Studio => self.cfg.current.hotkeys.studio,
+                Job::ColorPicker => self.cfg.current.hotkeys.color_picker,
+                Job::PixelRuler => self.cfg.current.hotkeys.pixel_ruler,
             };
             if !self.hotkeys.set(hwnd, job, key) {
                 refused.push(key);
@@ -902,7 +903,7 @@ impl App {
 
     /// The content surface is always expanded-size; the island clip reveals part of it.
     fn resize_content(&mut self) -> Result<()> {
-        let (w, h) = island_size_dip(&self.cfg.current.island, SizeClass::Expanded);
+        let (w, h) = island_size_for(self.island_area(), self.monitor.scale, &self.cfg.current.island, SizeClass::Expanded);
         let s = self.monitor.scale;
         self.visual.resize_content(&self.dev, (w * s).ceil(), (h * s).ceil())
     }
@@ -1002,7 +1003,7 @@ impl App {
     /// Redraws the content surface for the current state.
     fn redraw(&mut self) {
         let theme = self.cfg.current.active_theme().clone();
-        let (cw, ch) = island_size_dip(&self.cfg.current.island, self.size);
+        let (cw, ch) = island_size_for(self.island_area(), self.monitor.scale, &self.cfg.current.island, self.size);
         // Draw inside the body: a hanging notch's shoulders take the outer columns.
         let sh = crate::layout::shoulder_dip(&self.cfg.current.island, self.size);
         let full = RectF { x: sh, y: 0.0, w: cw - 2.0 * sh, h: ch };
@@ -1188,7 +1189,7 @@ impl App {
         if self.size != SizeClass::Expanded {
             self.hover.set_pointer(None);
         }
-        let (cw, ch) = island_size_dip(&self.cfg.current.island, self.size);
+        let (cw, ch) = island_size_for(self.island_area(), self.monitor.scale, &self.cfg.current.island, self.size);
         self.hover.set_area(RectF { x: 0.0, y: 0.0, w: cw, h: ch });
         if !self.hover.sync(&self.hits) {
             return;
@@ -1240,7 +1241,7 @@ impl App {
         let show = matches!(self.size, SizeClass::Collapsed | SizeClass::Music) && !self.paused && self.presence != Presence::Hidden;
         let place = match (show, live) {
             (true, Some(l)) => {
-                let (w, h) = island_size_dip(&self.cfg.current.island, self.size);
+                let (w, h) = island_size_for(self.island_area(), self.monitor.scale, &self.cfg.current.island, self.size);
                 let sh = crate::layout::shoulder_dip(&self.cfg.current.island, self.size);
                 let s = self.monitor.scale;
                 Some(((w - sh - LIVE_PAD - 4.0 - LIVE_BARS_W) * s, (h - LIVE_BARS_H) / 2.0 * s, LIVE_BARS_H * s, s, l.color))
@@ -1378,7 +1379,11 @@ impl App {
         self.glide = Default::default();
         self.stop_glide();
         if !matches!(self.tab_drag, Some((_, _, true))) {
+            let dir = if idx > self.active { 1.0 } else { -1.0 };
             self.tab_slide.start(self.active, idx, Self::now_ms());
+            if let Err(e) = self.visual.nudge_content(dir * 14.0 * self.monitor.scale) {
+                log::debug(&format!("tab nudge failed: {e}"));
+            }
         }
         self.active = idx;
         self.with_active(|p, ctx| p.on_open(ctx));
@@ -1535,6 +1540,19 @@ impl App {
                 crate::vault::studio::open(&self.dev, self.tx.clone(), rel_path);
                 self.collapse();
             }
+            AppEvent::OpenColorPicker => {
+                self.collapse();
+                crate::tools::color_picker::open(&self.dev, self.tx.clone());
+            }
+            AppEvent::OpenPixelRuler => {
+                self.collapse();
+                crate::tools::ruler::open(&self.dev);
+            }
+            AppEvent::OpenPalette => {
+                self.collapse();
+                crate::search::palette::toggle(&self.dev, self.tx.clone(), &self.cfg.current);
+            }
+            AppEvent::ColorsChanged | AppEvent::SnippetsChanged => {}
             AppEvent::OpenWelcome => crate::settings::onboarding::open_welcome(&self.dev, self.tx.clone()),
             AppEvent::OpenWhatsNew => crate::settings::onboarding::open_whats_new(&self.dev, self.tx.clone()),
             AppEvent::Note { glyph, title, detail } => self.note(glyph, &title, &detail),
@@ -1583,6 +1601,7 @@ impl App {
             }
             AppEvent::MicMuted(m) if self.cfg.current.popups.mic => self.push_popup(PopupKind::Mic(m)),
             AppEvent::CapsLock(on) if self.cfg.current.popups.caps_lock => self.push_popup(PopupKind::Caps(on)),
+            AppEvent::NumLock(on) if self.cfg.current.popups.num_lock => self.push_popup(PopupKind::Num(on)),
             AppEvent::Brightness(b) if self.cfg.current.popups.brightness => {
                 self.push_popup(PopupKind::Brightness(b));
             }
@@ -1605,15 +1624,19 @@ impl App {
             | AppEvent::TimerEnded(_)
             | AppEvent::ReminderDue
             | AppEvent::EventSoon { .. }
-            | AppEvent::Search(_)
             | AppEvent::TaskSample(_)
             | AppEvent::ClipboardChanged
             | AppEvent::Notifications(_)
             | AppEvent::NotificationAccess(_)
             | AppEvent::Controls(_) => self.route_to_panels(&e),
+            AppEvent::Search(ref news) => {
+                crate::search::palette::on_search_news(news);
+                self.route_to_panels(&e);
+            }
             AppEvent::Volume { .. }
             | AppEvent::MicMuted(_)
             | AppEvent::CapsLock(_)
+            | AppEvent::NumLock(_)
             | AppEvent::Brightness(_)
             | AppEvent::BluetoothConnected { .. }
             | AppEvent::BluetoothDisconnected { .. }
@@ -1763,9 +1786,12 @@ impl App {
         if let Some(m) = choose_monitor(&self.cfg.current, self.edge_monitor.as_deref()) {
             self.monitor = m;
         }
+        self.bar_shown = None;
+        self.hover = Default::default();
         if let Err(e) = self.resize_content().and_then(|_| self.place(self.size, false)) {
             log::debug(&format!("place failed: {e}"));
         }
+        self.update_bars();
         self.redraw();
     }
 
@@ -2317,9 +2343,14 @@ impl App {
             }
             WM_HOTKEY => {
                 match Job::from_id(wparam.0) {
-                    Some(Job::Search) if self.picker.is_none() => self.toggle_search(),
+                    Some(Job::Search) if self.picker.is_none() => {
+                        self.collapse();
+                        crate::search::palette::toggle(&self.dev, self.tx.clone(), &self.cfg.current);
+                    }
                     Some(Job::Screenshot) => self.take_shot(false),
                     Some(Job::Studio) => crate::vault::studio::open(&self.dev, self.tx.clone(), None),
+                    Some(Job::ColorPicker) => crate::tools::color_picker::open(&self.dev, self.tx.clone()),
+                    Some(Job::PixelRuler) => crate::tools::ruler::open(&self.dev),
                     _ => {}
                 }
                 Some(LRESULT(0))
@@ -2469,8 +2500,10 @@ impl App {
                 Some(LRESULT(0))
             }
             WM_INPUT => {
-                if let Some(on) = sources::caps_lock_from_raw_input(lparam) {
-                    self.on_event(AppEvent::CapsLock(on));
+                match sources::lock_key_from_raw_input(lparam) {
+                    Some(sources::LockKey::Caps(on)) => self.on_event(AppEvent::CapsLock(on)),
+                    Some(sources::LockKey::Num(on)) => self.on_event(AppEvent::NumLock(on)),
+                    None => {}
                 }
                 // DefWindowProc must still run for WM_INPUT cleanup.
                 None

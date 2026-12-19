@@ -16,9 +16,11 @@ pub enum Job {
     Search = 1,
     Screenshot = 2,
     Studio = 3,
+    ColorPicker = 4,
+    PixelRuler = 5,
 }
 
-pub const JOBS: [Job; 3] = [Job::Search, Job::Screenshot, Job::Studio];
+pub const JOBS: [Job; 5] = [Job::Search, Job::Screenshot, Job::Studio, Job::ColorPicker, Job::PixelRuler];
 
 impl Job {
     pub fn from_id(id: usize) -> Option<Job> {
@@ -78,6 +80,39 @@ impl Hotkey {
     /// As written in the settings file.
     pub fn is(&self, s: &str) -> bool {
         Hotkey::parse(s) == Some(*self)
+    }
+
+    /// Constructs a valid `Hotkey` from Win32 modifier flags (`MOD_*`) and virtual key code.
+    /// Returns `None` if no non-Shift modifier is held or the key isn't supported.
+    pub fn from_vk_mods(mods: u32, vk: u16) -> Option<Hotkey> {
+        let supported = vk == VK_SPACE.0
+            || vk == VK_SNAPSHOT.0
+            || vk == VK_INSERT.0
+            || vk == VK_OEM_3.0
+            || (VK_F1.0..VK_F1.0 + 24).contains(&vk)
+            || (vk <= 0x7F && (vk as u8).is_ascii_alphanumeric());
+        (supported && (mods & !MOD_SHIFT.0 != 0)).then_some(Hotkey(Some((mods, vk))))
+    }
+
+    /// Lowercase TOML string representation (e.g. `"ctrl+alt+c"` or `"off"`).
+    pub fn to_config_str(self) -> String {
+        let Some((mods, vk)) = self.0 else { return "off".into() };
+        let mut parts: Vec<String> = Vec::new();
+        for (name, m) in MODS {
+            if mods & m.0 != 0 {
+                parts.push(name.into());
+            }
+        }
+        let k = match vk {
+            x if x == VK_SPACE.0 => "space".into(),
+            x if x == VK_SNAPSHOT.0 => "printscreen".into(),
+            x if x == VK_INSERT.0 => "insert".into(),
+            x if x == VK_OEM_3.0 => "`".into(),
+            x if (VK_F1.0..VK_F1.0 + 24).contains(&x) => format!("f{}", x - VK_F1.0 + 1),
+            x => char::from(x as u8).to_ascii_lowercase().to_string(),
+        };
+        parts.push(k);
+        parts.join("+")
     }
 }
 

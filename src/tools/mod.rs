@@ -2,6 +2,7 @@
 
 pub mod capture;
 pub mod choose;
+pub mod color_picker;
 pub mod convert;
 pub mod documents;
 pub mod libre;
@@ -11,6 +12,7 @@ pub mod pages;
 pub mod panel;
 pub mod pdf;
 pub mod picker;
+pub mod ruler;
 
 use capture::{Saved, Thumb};
 

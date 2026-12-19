@@ -9,6 +9,7 @@
 
 use std::cell::Cell;
 use std::path::PathBuf;
+use std::time::Instant;
 
 use windows::Foundation::Numerics::Vector2;
 use windows::UI::Composition::Desktop::DesktopWindowTarget;
@@ -26,8 +27,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     CS_DBLCLKS, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DestroyWindow, GWLP_USERDATA,
     GetClientRect, GetSystemMetrics, GetWindowLongPtrW, HICON, IDC_ARROW, IMAGE_ICON, IsIconic, KillTimer, LR_DEFAULTCOLOR,
     LoadCursorW, LoadIconW, LoadImageW, MINMAXINFO, RegisterClassExW, SM_CXSMICON, SM_CYSMICON, SW_RESTORE, SW_SHOWNORMAL,
-    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOZORDER, SetTimer, SetWindowLongPtrW, SetWindowPos, ShowWindow,
-    WM_ACTIVATE, WM_CAPTURECHANGED, WM_CHAR, WM_CLOSE, WM_CONTEXTMENU, WM_DPICHANGED, WM_GETMINMAXINFO, WM_KEYDOWN,
+    SWP_NOACTIVATE, SWP_NOZORDER, SetTimer, SetWindowLongPtrW, SetWindowPos, ShowWindow,
+    WM_ACTIVATE, WM_APP, WM_CAPTURECHANGED, WM_CHAR, WM_CLOSE, WM_CONTEXTMENU, WM_DPICHANGED, WM_GETMINMAXINFO, WM_KEYDOWN,
     WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL,
     WM_NCDESTROY, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SIZE, WM_TIMER, WNDCLASSEXW, WS_EX_NOREDIRECTIONBITMAP,
     WS_OVERLAPPEDWINDOW,
@@ -40,8 +41,9 @@ use crate::i18n::tr;
 use crate::layout::RectF;
 use crate::log;
 use crate::render::device::RenderDevice;
-use crate::settings::window::{glass, raise};
+use crate::settings::window::{cursor_work_area, glass, raise, window_work_area};
 use crate::ui::camera::Camera2D;
+use crate::ui::glide::{Frames, Glide};
 use crate::ui::painter::{Align, Painter, TextCache, TextStyle, draw_on};
 use crate::ui::textbox::TextBox;
 use crate::vault::canvas::{
@@ -63,8 +65,9 @@ use crate::vault::{
 const CLASS: PCWSTR = w!("AurariDockStudio");
 const START_W: f32 = 1180.0;
 const START_H: f32 = 760.0;
-const MIN_W: f32 = 820.0;
-const MIN_H: f32 = 540.0;
+const MIN_W: f32 = 700.0;
+const MIN_H: f32 = 440.0;
+const WM_APP_FRAME: u32 = WM_APP + 52;
 const TOP_H: f32 = 52.0;
 const SIDEBAR_W: f32 = 248.0;
 const PAD: f32 = 14.0;
@@ -165,9 +168,21 @@ struct StudioWin {
     bitmaps: BitmapCache,
     scale: f32,
     size: (f32, f32),
+    surface_px: (f32, f32),
     tracking: bool,
     pointer: (f32, f32),
     cfg: Config,
+    frames: Option<Frames>,
+    last_frame: Option<Instant>,
+    md_glide: Glide,
+    sb_glide: Glide,
+    sb_w_glide: Glide,
+    cam_zoom_glide: Glide,
+    cam_x_glide: Glide,
+    cam_y_glide: Glide,
+    cam_anim_tab: Option<StudioTab>,
+    toolbar_hover: Option<usize>,
+    canvas_hovered: Option<usize>,
 
     root: PathBuf,
     index: VaultIndex,
@@ -294,15 +309,13 @@ fn create(dev: &RenderDevice, tx: EventSender, initial_rel: Option<String>) -> R
             None,
         )?;
         let scale = (GetDpiForWindow(hwnd) as f32 / 96.0).max(1.0);
-        let _ = SetWindowPos(
-            hwnd,
-            None,
-            0,
-            0,
-            (START_W * scale) as i32,
-            (START_H * scale) as i32,
-            SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOMOVE,
-        );
+        let work = cursor_work_area();
+        let (ww, wh) = ((work.right - work.left).max(400), (work.bottom - work.top).max(300));
+        let pw = ((START_W * scale).round() as i32).min(ww - 32).max(320);
+        let ph = ((START_H * scale).round() as i32).min(wh - 32).max(240);
+        let x = work.left + (ww - pw) / 2;
+        let y = work.top + (wh - ph) / 2;
+        let _ = SetWindowPos(hwnd, None, x, y, pw, ph, SWP_NOZORDER | SWP_NOACTIVATE);
         glass(hwnd);
         let mut win = StudioWin::new(hwnd, dev.clone(), tx, scale)?;
         if let Some(rel) = initial_rel {
@@ -346,9 +359,12 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
     }
     if msg == WM_GETMINMAXINFO {
         let scale = (unsafe { GetDpiForWindow(hwnd) } as f32 / 96.0).max(1.0);
+        let work = window_work_area(hwnd);
+        let max_min_w = (work.right - work.left - 16).max(320);
+        let max_min_h = (work.bottom - work.top - 16).max(240);
         let info = unsafe { &mut *(lparam.0 as *mut MINMAXINFO) };
-        info.ptMinTrackSize.x = (MIN_W * scale) as i32;
-        info.ptMinTrackSize.y = (MIN_H * scale) as i32;
+        info.ptMinTrackSize.x = ((MIN_W * scale) as i32).min(max_min_w);
+        info.ptMinTrackSize.y = ((MIN_H * scale) as i32).min(max_min_h);
         return LRESULT(0);
     }
     match state(hwnd) {
@@ -384,9 +400,25 @@ impl StudioWin {
             bitmaps: BitmapCache::default(),
             scale,
             size: (START_W, START_H),
+            surface_px: (1.0, 1.0),
             tracking: false,
             pointer: (0.0, 0.0),
             cfg: read_config(),
+            frames: None,
+            last_frame: None,
+            md_glide: Glide::default(),
+            sb_glide: Glide::default(),
+            sb_w_glide: {
+                let mut g = Glide::default();
+                g.jump(SIDEBAR_W);
+                g
+            },
+            cam_zoom_glide: Glide::default(),
+            cam_x_glide: Glide::default(),
+            cam_y_glide: Glide::default(),
+            cam_anim_tab: None,
+            toolbar_hover: None,
+            canvas_hovered: None,
             root,
             index,
             tab: StudioTab::Notes,
@@ -723,9 +755,14 @@ impl StudioWin {
 
     fn toggle_sidebar(&mut self) {
         self.sidebar_collapsed = !self.sidebar_collapsed;
-        let shift = if self.sidebar_collapsed { -SIDEBAR_W / 2.0 } else { SIDEBAR_W / 2.0 };
+        let cur = self.sidebar_width();
+        let target = if self.sidebar_collapsed { 0.0 } else { SIDEBAR_W };
+        self.sb_w_glide.jump(cur);
+        self.sb_w_glide.shift(target - cur, SIDEBAR_W);
+        let shift = (target - cur) * 0.5;
         self.canvas_cam.pan_by(shift, 0.0);
         self.graph_cam.pan_by(shift, 0.0);
+        self.start_frames();
     }
 
     fn apply_card_editor(&mut self, rescan_after: bool) {
@@ -745,7 +782,7 @@ impl StudioWin {
     }
 
     fn sidebar_width(&self) -> f32 {
-        if self.sidebar_collapsed { 0.0 } else { SIDEBAR_W }
+        self.sb_w_glide.pos().clamp(0.0, SIDEBAR_W)
     }
 
     fn main_rect(&self) -> RectF {
@@ -753,18 +790,77 @@ impl StudioWin {
         RectF {
             x: sb,
             y: TOP_H,
-            w: (self.size.0 - sb).max(200.0),
-            h: (self.size.1 - TOP_H).max(160.0),
+            w: (self.size.0 - sb).max(1.0),
+            h: (self.size.1 - TOP_H).max(1.0),
         }
     }
 
     fn card_drawer_rect(&self) -> RectF {
         let main = self.main_rect();
+        let h = (main.h * 0.35).clamp(96.0, 138.0).min((main.h - 24.0).max(60.0));
         RectF {
             x: main.x + 16.0,
-            y: main.y + main.h - 154.0,
-            w: (main.w - 32.0).max(200.0),
-            h: 138.0,
+            y: main.y + main.h - h - 16.0,
+            w: (main.w - 32.0).max(120.0),
+            h,
+        }
+    }
+
+    fn start_frames(&mut self) {
+        if self.frames.is_none() {
+            self.last_frame = Some(Instant::now());
+            self.frames = Some(Frames::start(self.hwnd.0 as isize, WM_APP_FRAME));
+        }
+    }
+
+    fn on_frame(&mut self) {
+        let now = Instant::now();
+        let dt = self.last_frame.map_or(1.0 / 60.0, |t| now.duration_since(t).as_secs_f32());
+        self.last_frame = Some(now);
+        let mut any = false;
+
+        if self.sb_w_glide.moving() {
+            self.sb_w_glide.step(dt);
+            any = true;
+        }
+        if self.md_glide.moving() {
+            self.md_scroll = self.md_glide.step(dt);
+            any = true;
+        }
+        if self.sb_glide.moving() {
+            self.sidebar_scroll = self.sb_glide.step(dt);
+            any = true;
+        }
+        if let Some(tab) = self.cam_anim_tab {
+            let m = self.cam_zoom_glide.moving() || self.cam_x_glide.moving() || self.cam_y_glide.moving();
+            let z = self.cam_zoom_glide.step(dt);
+            let ox = self.cam_x_glide.step(dt);
+            let oy = self.cam_y_glide.step(dt);
+            let cam = match tab {
+                StudioTab::Canvas => Some(&mut self.canvas_cam),
+                StudioTab::Graph => Some(&mut self.graph_cam),
+                StudioTab::Notes => None,
+            };
+            if let Some(c) = cam {
+                c.zoom = z.clamp(0.05, 4.0);
+                c.offset_x = ox;
+                c.offset_y = oy;
+            }
+            if m {
+                any = true;
+            } else {
+                self.cam_anim_tab = None;
+            }
+        }
+
+        self.redraw();
+        if any {
+            if let Some(f) = &self.frames {
+                f.done();
+            }
+        } else {
+            self.frames = None;
+            self.last_frame = None;
         }
     }
 
@@ -790,6 +886,7 @@ impl StudioWin {
                 self.redraw();
                 return None;
             }
+            WM_APP_FRAME => self.on_frame(),
             WM_TIMER if wparam.0 == TIMER_PHYSICS => {
                 if self.tab == StudioTab::Graph && self.graph.step(0.016) {
                     self.redraw();
@@ -833,7 +930,10 @@ impl StudioWin {
             }
             WM_MOUSELEAVE => {
                 self.tracking = false;
-                let had_hover = self.graph_hovered.take().is_some() || std::mem::take(&mut self.sidebar_hovered);
+                let had_hover = self.graph_hovered.take().is_some()
+                    || self.canvas_hovered.take().is_some()
+                    || self.toolbar_hover.take().is_some()
+                    || std::mem::take(&mut self.sidebar_hovered);
                 if had_hover {
                     self.redraw();
                 }
@@ -878,6 +978,7 @@ impl StudioWin {
             StudioTab::Graph => self.graph_cam,
             StudioTab::Notes => return,
         };
+        self.cam_anim_tab = None;
         unsafe {
             SetCapture(self.hwnd);
         }
@@ -1137,15 +1238,40 @@ impl StudioWin {
             return;
         }
 
-        let in_sb = !self.sidebar_collapsed && at.0 < SIDEBAR_W && at.1 >= TOP_H;
+        let th = if at.1 < TOP_H {
+            self.hits.iter().enumerate().rev().find(|(_, (r, _))| r.y < TOP_H && r.contains(at.0, at.1)).map(|(i, _)| i)
+        } else {
+            None
+        };
+        if th != self.toolbar_hover {
+            self.toolbar_hover = th;
+            self.redraw();
+            return;
+        }
+
+        let in_sb = self.sidebar_width() > 4.0 && at.0 < self.sidebar_width() && at.1 >= TOP_H;
         if in_sb || self.sidebar_hovered {
             self.sidebar_hovered = in_sb;
             self.redraw();
             return;
         }
 
-        if self.tab == StudioTab::Canvas && (self.connecting_from.is_some() || self.context_menu.is_some()) {
-            self.redraw();
+        if self.tab == StudioTab::Canvas {
+            if self.connecting_from.is_some() || self.context_menu.is_some() {
+                self.redraw();
+                return;
+            }
+            let main = self.main_rect();
+            let hov = if main.contains(at.0, at.1) {
+                let (wx, wy) = self.canvas_cam.screen_to_world(at.0, at.1);
+                hit_test_node(&self.canvas_doc.nodes, wx, wy)
+            } else {
+                None
+            };
+            if hov != self.canvas_hovered {
+                self.canvas_hovered = hov;
+                self.redraw();
+            }
             return;
         }
 
@@ -1186,8 +1312,12 @@ impl StudioWin {
         if sb_w > 0.0 {
             let sidebar = RectF { x: 0.0, y: TOP_H, w: sb_w, h: (self.size.1 - TOP_H).max(1.0) };
             if sidebar.contains(at.0, at.1) {
-                self.sidebar_scroll = (self.sidebar_scroll - delta / 120.0 * WHEEL_STEP).max(0.0);
-                self.redraw();
+                let max_sb = ((self.index.entries.len() + 2) as f32 * (ROW_H + 3.0) - (sidebar.h - 46.0)).max(0.0);
+                if self.frames.is_none() || !self.sb_glide.moving() {
+                    self.sb_glide.jump(self.sidebar_scroll);
+                }
+                self.sb_glide.wheel(delta as i32, WHEEL_STEP, max_sb);
+                self.start_frames();
                 return;
             }
         }
@@ -1200,21 +1330,48 @@ impl StudioWin {
             StudioTab::Notes => {
                 if self.note_mode == NoteViewMode::Edit || (self.note_mode == NoteViewMode::Split && at.0 < main.x + main.w * 0.5) {
                     self.note_editor.on_wheel(delta as i32);
+                    self.redraw();
                 } else {
-                    self.md_scroll = (self.md_scroll - delta / 120.0 * WHEEL_STEP)
-                        .clamp(0.0, (self.md_total_h - main.h).max(0.0));
+                    let max_md = (self.md_total_h - main.h).max(0.0);
+                    if self.frames.is_none() || !self.md_glide.moving() {
+                        self.md_glide.jump(self.md_scroll);
+                    }
+                    self.md_glide.wheel(delta as i32, WHEEL_STEP, max_md);
+                    self.start_frames();
                 }
-                self.redraw();
             }
             StudioTab::Canvas => {
-                self.canvas_cam.zoom_at(at.0, at.1, factor);
-                self.redraw();
+                let cur = self.canvas_cam;
+                let mut target = if self.cam_anim_tab == Some(StudioTab::Canvas) {
+                    Camera2D { offset_x: self.cam_x_glide.pos(), offset_y: self.cam_y_glide.pos(), zoom: self.cam_zoom_glide.pos() }
+                } else {
+                    cur
+                };
+                target.zoom_at(at.0, at.1, factor);
+                self.animate_cam_to(StudioTab::Canvas, cur, target);
             }
             StudioTab::Graph => {
-                self.graph_cam.zoom_at(at.0, at.1, factor);
-                self.redraw();
+                let cur = self.graph_cam;
+                let mut target = if self.cam_anim_tab == Some(StudioTab::Graph) {
+                    Camera2D { offset_x: self.cam_x_glide.pos(), offset_y: self.cam_y_glide.pos(), zoom: self.cam_zoom_glide.pos() }
+                } else {
+                    cur
+                };
+                target.zoom_at(at.0, at.1, factor);
+                self.animate_cam_to(StudioTab::Graph, cur, target);
             }
         }
+    }
+
+    fn animate_cam_to(&mut self, tab: StudioTab, cur: Camera2D, target: Camera2D) {
+        self.cam_zoom_glide.jump(cur.zoom);
+        self.cam_zoom_glide.goto_unbounded(target.zoom.clamp(0.05, 4.0));
+        self.cam_x_glide.jump(cur.offset_x);
+        self.cam_x_glide.goto_unbounded(target.offset_x);
+        self.cam_y_glide.jump(cur.offset_y);
+        self.cam_y_glide.goto_unbounded(target.offset_y);
+        self.cam_anim_tab = Some(tab);
+        self.start_frames();
     }
 
     fn on_keydown(&mut self, key: VIRTUAL_KEY) -> bool {
@@ -1440,8 +1597,18 @@ impl StudioWin {
             Hit::FitCamera => {
                 let vp = self.main_rect();
                 match self.tab {
-                    StudioTab::Canvas => self.canvas_cam.fit_bounds(canvas_bounds(&self.canvas_doc), vp, 48.0),
-                    StudioTab::Graph => self.graph_cam.fit_bounds(graph_bounds(&self.graph), vp, 64.0),
+                    StudioTab::Canvas => {
+                        let cur = self.canvas_cam;
+                        let mut target = cur;
+                        target.fit_bounds(canvas_bounds(&self.canvas_doc), vp, 48.0);
+                        self.animate_cam_to(StudioTab::Canvas, cur, target);
+                    }
+                    StudioTab::Graph => {
+                        let cur = self.graph_cam;
+                        let mut target = cur;
+                        target.fit_bounds(graph_bounds(&self.graph), vp, 64.0);
+                        self.animate_cam_to(StudioTab::Graph, cur, target);
+                    }
                     StudioTab::Notes => {}
                 }
             }
@@ -1551,7 +1718,7 @@ impl StudioWin {
         }
         let pw = (r.right - r.left).max(1) as f32;
         let ph = (r.bottom - r.top).max(1) as f32;
-        if (pw, ph) != (self.size.0 * self.scale, self.size.1 * self.scale) || self.size.0 == 0.0 {
+        if (pw, ph) != self.surface_px {
             if let Ok(surf) = self.dev.create_surface(pw, ph) {
                 self.surface = surf;
                 if let Ok(brush) = self.dev.compositor.CreateSurfaceBrushWithSurface(&self.surface) {
@@ -1561,8 +1728,13 @@ impl StudioWin {
                     let _ = self.content.SetBrush(&brush);
                     let _ = self.content.SetSize(Vector2 { x: pw, y: ph });
                 }
-                self.size = (pw / self.scale, ph / self.scale);
+                self.surface_px = (pw, ph);
             }
+        }
+        self.size = (pw / self.scale, ph / self.scale);
+        if self.size.0 < 760.0 && !self.sidebar_collapsed {
+            self.sidebar_collapsed = true;
+            self.sb_w_glide.jump(0.0);
         }
         self.redraw();
     }
@@ -1599,13 +1771,16 @@ impl StudioWin {
 
         p.round_rect(RectF { x: 0.0, y: 0.0, w, h }, 0.0, surface_bg);
         self.draw_toolbar(p, w, &theme, hits);
-        if !self.sidebar_collapsed {
+        let sb_w = self.sidebar_width();
+        if sb_w > 1.0 {
+            p.push_clip(RectF { x: 0.0, y: TOP_H, w: sb_w, h: (h - TOP_H).max(0.0) });
             self.draw_sidebar(p, h, &theme, hits);
+            p.pop_clip();
         }
 
         let main = self.main_rect();
         p.round_rect(main, 0.0, board_bg);
-        if !self.sidebar_collapsed {
+        if sb_w > 1.0 {
             p.round_rect(RectF { x: main.x, y: main.y, w: 1.0, h: main.h }, 0.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x1A));
         }
         p.round_rect(RectF { x: 0.0, y: TOP_H, w, h: 1.0 }, 0.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x1A));
@@ -1626,10 +1801,11 @@ impl StudioWin {
         crate::ui::brand::draw_aurari_mark(p, RectF { x: 14.0, y: 12.0, w: 28.0, h: 28.0 });
 
         let sb_btn = RectF { x: 50.0, y: 11.0, w: 30.0, h: 30.0 };
+        let sb_hov = sb_btn.contains(self.pointer.0, self.pointer.1);
         let sb_bg = if self.sidebar_collapsed {
-            Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x30)
+            Rgba(theme.accent.0, theme.accent.1, theme.accent.2, if sb_hov { 0x42 } else { 0x30 })
         } else {
-            Rgba(theme.text.0, theme.text.1, theme.text.2, 0x14)
+            Rgba(theme.text.0, theme.text.1, theme.text.2, if sb_hov { 0x22 } else { 0x14 })
         };
         p.round_rect(sb_btn, 15.0, sb_bg);
         p.icon(
@@ -1640,64 +1816,24 @@ impl StudioWin {
         );
         hits.push((sb_btn, Hit::ToggleSidebar));
 
-        let vault_r = RectF { x: 86.0, y: 11.0, w: 152.0, h: 30.0 };
-        p.round_rect(vault_r, 15.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x14));
+        let compact_bar = w < 900.0;
+        let vault_w = if compact_bar { 108.0 } else { 152.0 };
+        let vault_r = RectF { x: 86.0, y: 11.0, w: vault_w, h: 30.0 };
+        let vault_hov = vault_r.contains(self.pointer.0, self.pointer.1);
+        p.round_rect(vault_r, 15.0, Rgba(theme.text.0, theme.text.1, theme.text.2, if vault_hov { 0x22 } else { 0x14 }));
         p.icon('\u{E8B7}', RectF { x: vault_r.x + 10.0, w: 16.0, ..vault_r }, 12.5, theme.accent);
         p.text(
             &vault_display_name(&self.root),
             RectF { x: vault_r.x + 30.0, w: vault_r.w - 38.0, ..vault_r },
-            &TextStyle { size: 12.5, weight: 600, color: theme.text, ..TextStyle::default() },
+            &TextStyle { size: 12.5, weight: 600, color: theme.text, ellipsis: true, ..TextStyle::default() },
         );
         hits.push((vault_r, Hit::PickVault));
+        let left_end = vault_r.x + vault_r.w + 10.0;
 
-        // Center: Segmented Studio tabs
-        let tabs = [
-            (StudioTab::Notes, tr("Notes"), '\u{E70B}'),
-            (StudioTab::Canvas, tr("Canvas"), '\u{E8A9}'),
-            (StudioTab::Graph, tr("Graph"), '\u{E9D2}'),
+        // Right contextual controls (measure first so center tabs never collide)
+        let mut right_specs: Vec<(&str, Option<char>, bool, Hit)> = vec![
+            ("", Some('\u{E8A7}'), false, Hit::OpenExplorer),
         ];
-        let seg_w = 294.0;
-        let seg_x = ((w - seg_w) / 2.0).max(SIDEBAR_W + 10.0);
-        let seg_r = RectF { x: seg_x, y: 10.0, w: seg_w, h: 32.0 };
-        p.round_rect(seg_r, 16.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x10));
-        let item_w = seg_w / 3.0;
-        for (i, (tab, lbl, glyph)) in tabs.into_iter().enumerate() {
-            let r = RectF { x: seg_x + i as f32 * item_w + 2.0, y: 12.0, w: item_w - 4.0, h: 28.0 };
-            let on = self.tab == tab;
-            if on {
-                p.round_rect(r, 14.0, Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x3A));
-            }
-            p.icon(glyph, RectF { x: r.x + 10.0, w: 14.0, ..r }, 12.0, if on { theme.accent } else { theme.subtext });
-            p.text(
-                lbl,
-                RectF { x: r.x + 26.0, w: r.w - 32.0, ..r },
-                &TextStyle { size: 12.2, weight: if on { 700 } else { 500 }, color: if on { theme.text } else { theme.subtext }, ..TextStyle::default() },
-            );
-            hits.push((r, Hit::Tab(tab)));
-        }
-
-        // Right contextual controls
-        let mut rx = w - 14.0;
-        let mut pill = |label: &str, glyph: Option<char>, active: bool, hit: Hit| {
-            let st = TextStyle { size: 11.8, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() };
-            let tw = if label.is_empty() { 0.0 } else { p.text_width(label, &st).ceil() + 14.0 };
-            let gw = if glyph.is_some() { 20.0 } else { 0.0 };
-            let bw = (tw + gw + 8.0).max(32.0);
-            rx -= bw;
-            let r = RectF { x: rx, y: 11.0, w: bw, h: 30.0 };
-            let bg = if active { Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x38) } else { Rgba(theme.text.0, theme.text.1, theme.text.2, 0x14) };
-            p.round_rect(r, 15.0, bg);
-            if let Some(g) = glyph {
-                p.icon(g, if label.is_empty() { r } else { RectF { x: r.x + 8.0, w: 16.0, ..r } }, 12.5, if active { theme.accent } else { theme.text });
-            }
-            if !label.is_empty() {
-                p.text(label, RectF { x: r.x + gw, w: r.w - gw, ..r }, &st);
-            }
-            hits.push((r, hit));
-            rx -= 6.0;
-        };
-
-        pill("", Some('\u{E8A7}'), false, Hit::OpenExplorer);
         match self.tab {
             StudioTab::Notes => {
                 for (mode, lbl) in [
@@ -1705,18 +1841,86 @@ impl StudioWin {
                     (NoteViewMode::Edit, tr("Edit")),
                     (NoteViewMode::Read, tr("Read")),
                 ] {
-                    pill(lbl, None, self.note_mode == mode, Hit::NoteMode(mode));
+                    right_specs.push((lbl, None, self.note_mode == mode, Hit::NoteMode(mode)));
                 }
             }
             StudioTab::Canvas => {
-                pill(tr("Fit"), None, false, Hit::FitCamera);
-                pill(tr("Add card"), Some('\u{E710}'), false, Hit::CanvasAddCard);
+                right_specs.push((tr("Fit"), None, false, Hit::FitCamera));
+                right_specs.push((if compact_bar { "" } else { tr("Add card") }, Some('\u{E710}'), false, Hit::CanvasAddCard));
             }
             StudioTab::Graph => {
-                pill(tr("Fit"), None, false, Hit::FitCamera);
-                pill(tr("Global"), None, !self.graph_local, Hit::ToggleGraphScope(false));
-                pill(tr("Local"), None, self.graph_local, Hit::ToggleGraphScope(true));
+                right_specs.push((tr("Fit"), None, false, Hit::FitCamera));
+                right_specs.push((tr("Global"), None, !self.graph_local, Hit::ToggleGraphScope(false)));
+                right_specs.push((tr("Local"), None, self.graph_local, Hit::ToggleGraphScope(true)));
             }
+        }
+        let pill_st = TextStyle { size: 11.8, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() };
+        let right_widths: Vec<f32> = right_specs
+            .iter()
+            .map(|(label, glyph, _, _)| {
+                let tw = if label.is_empty() { 0.0 } else { p.text_width(label, &pill_st).ceil() + 14.0 };
+                let gw = if glyph.is_some() { 20.0 } else { 0.0 };
+                (tw + gw + 8.0).max(32.0)
+            })
+            .collect();
+        let total_right_w: f32 = right_widths.iter().map(|bw| bw + 6.0).sum::<f32>() + 14.0;
+        let max_seg_w = (w - left_end - total_right_w - 8.0).max(120.0);
+
+        // Center: Segmented Studio tabs (uses live sidebar width and shrinks cleanly when tight)
+        let tabs = [
+            (StudioTab::Notes, tr("Notes"), '\u{E70B}'),
+            (StudioTab::Canvas, tr("Canvas"), '\u{E8A9}'),
+            (StudioTab::Graph, tr("Graph"), '\u{E9D2}'),
+        ];
+        let seg_w = 294.0_f32.min(max_seg_w);
+        let icon_only_tabs = seg_w < 210.0;
+        let min_seg_x = (self.sidebar_width() + 10.0).max(left_end).min((w - total_right_w - seg_w - 4.0).max(left_end));
+        let seg_x = ((w - seg_w) / 2.0).clamp(left_end, (w - total_right_w - seg_w - 4.0).max(left_end)).max(min_seg_x);
+        let seg_r = RectF { x: seg_x, y: 10.0, w: seg_w, h: 32.0 };
+        p.round_rect(seg_r, 16.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x10));
+        let item_w = seg_w / 3.0;
+        for (i, (tab, lbl, glyph)) in tabs.into_iter().enumerate() {
+            let r = RectF { x: seg_x + i as f32 * item_w + 2.0, y: 12.0, w: item_w - 4.0, h: 28.0 };
+            let on = self.tab == tab;
+            let hov = r.contains(self.pointer.0, self.pointer.1);
+            if on {
+                p.round_rect(r, 14.0, Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x3A));
+            } else if hov {
+                p.round_rect(r, 14.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x12));
+            }
+            if icon_only_tabs {
+                p.icon(glyph, r, 12.5, if on { theme.accent } else { theme.subtext });
+            } else {
+                p.icon(glyph, RectF { x: r.x + 10.0, w: 14.0, ..r }, 12.0, if on { theme.accent } else { theme.subtext });
+                p.text(
+                    lbl,
+                    RectF { x: r.x + 26.0, w: (r.w - 32.0).max(0.0), ..r },
+                    &TextStyle { size: 12.2, weight: if on { 700 } else { 500 }, color: if on { theme.text } else { theme.subtext }, ellipsis: true, ..TextStyle::default() },
+                );
+            }
+            hits.push((r, Hit::Tab(tab)));
+        }
+
+        let mut rx = w - 14.0;
+        for ((label, glyph, active, hit), bw) in right_specs.into_iter().zip(right_widths) {
+            let gw = if glyph.is_some() { 20.0 } else { 0.0 };
+            rx -= bw;
+            let r = RectF { x: rx, y: 11.0, w: bw, h: 30.0 };
+            let hov = r.contains(self.pointer.0, self.pointer.1);
+            let bg = if active {
+                Rgba(theme.accent.0, theme.accent.1, theme.accent.2, if hov { 0x48 } else { 0x38 })
+            } else {
+                Rgba(theme.text.0, theme.text.1, theme.text.2, if hov { 0x22 } else { 0x14 })
+            };
+            p.round_rect(r, 15.0, bg);
+            if let Some(g) = glyph {
+                p.icon(g, if label.is_empty() { r } else { RectF { x: r.x + 8.0, w: 16.0, ..r } }, 12.5, if active { theme.accent } else { theme.text });
+            }
+            if !label.is_empty() {
+                p.text(label, RectF { x: r.x + gw, w: r.w - gw, ..r }, &pill_st);
+            }
+            hits.push((r, hit));
+            rx -= 6.0;
         }
     }
 
@@ -1940,6 +2144,7 @@ impl StudioWin {
             &self.canvas_cam,
             &self.canvas_doc,
             self.canvas_selected,
+            self.canvas_hovered,
             &self.root,
             &self.index,
             &mut self.bitmaps,
@@ -1978,15 +2183,19 @@ impl StudioWin {
 
         let dr = self.card_drawer_rect();
         if let Some((_, tb)) = &mut self.editing_card {
+            p.round_rect(RectF { x: dr.x + 2.0, y: dr.y + 8.0, w: dr.w, h: dr.h }, 14.0, Rgba(0, 0, 0, 0x22));
+            p.round_rect(RectF { x: dr.x + 1.0, y: dr.y + 3.0, w: dr.w, h: dr.h }, 14.0, Rgba(0, 0, 0, 0x30));
             p.round_rect(dr, 14.0, opaque_card_bg(theme));
             p.round_rect_stroke(dr, 14.0, 1.2, Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x88));
-            let text_r = RectF { x: dr.x + 14.0, y: dr.y + 10.0, w: (dr.w - 134.0).max(80.0), h: dr.h - 20.0 };
+            let btn_st = TextStyle { size: 12.0, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() };
+            let btn_w = (p.text_width(tr("Save"), &btn_st).max(p.text_width(tr("Cancel"), &btn_st)).ceil() + 26.0).clamp(80.0, 128.0);
+            let text_r = RectF { x: dr.x + 14.0, y: dr.y + 10.0, w: (dr.w - btn_w - 40.0).max(80.0), h: dr.h - 20.0 };
             tb.draw(p, text_r, tr("Edit card text…"), 13.0);
 
-            let save_r = RectF { x: dr.x + dr.w - 108.0, y: dr.y + 14.0, w: 94.0, h: 30.0 };
-            let cancel_r = RectF { x: save_r.x, y: save_r.y + 38.0, w: 94.0, h: 30.0 };
+            let save_r = RectF { x: dr.x + dr.w - btn_w - 14.0, y: dr.y + 14.0, w: btn_w, h: 30.0 };
+            let cancel_r = RectF { x: save_r.x, y: save_r.y + 38.0, w: btn_w, h: 30.0 };
             p.round_rect(save_r, 8.0, Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x42));
-            p.text(tr("Save"), save_r, &TextStyle { size: 12.0, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() });
+            p.text(tr("Save"), save_r, &btn_st);
             p.round_rect(cancel_r, 8.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x14));
             p.text(tr("Cancel"), cancel_r, &TextStyle { size: 12.0, color: theme.subtext, align: Align::Center, ..TextStyle::default() });
             hits.push((save_r, Hit::SaveCardEdit));
@@ -2019,8 +2228,9 @@ impl StudioWin {
                 let Some(node) = self.canvas_doc.nodes.get(*idx) else { return };
                 let is_text = node.node_type == "text";
                 let has_edges = self.canvas_doc.edges.iter().any(|e| e.from_node == node.id || e.to_node == node.id);
+                let fmt_strip_h = 34.0;
                 let menu_h = PAD_M * 2.0
-                    + if is_text { ITEM_H * 5.0 + DIV_H } else { 0.0 }
+                    + if is_text { fmt_strip_h + ITEM_H + DIV_H } else { 0.0 }
                     + ITEM_H
                     + if has_edges { ITEM_H } else { 0.0 }
                     + DIV_H + 18.0 + 30.0
@@ -2029,6 +2239,8 @@ impl StudioWin {
                 let mx = menu.pos.0.clamp(main.x + 8.0, (main.x + main.w - MENU_W - 8.0).max(main.x + 8.0));
                 let my = menu.pos.1.clamp(main.y + 8.0, (main.y + main.h - menu_h - 8.0).max(main.y + 8.0));
                 let box_r = RectF { x: mx, y: my, w: MENU_W, h: menu_h };
+                p.round_rect(RectF { x: box_r.x + 2.0, y: box_r.y + 8.0, w: box_r.w, h: box_r.h }, 12.0, Rgba(0, 0, 0, 0x22));
+                p.round_rect(RectF { x: box_r.x + 1.0, y: box_r.y + 3.0, w: box_r.w, h: box_r.h }, 12.0, Rgba(0, 0, 0, 0x32));
                 p.round_rect(box_r, 12.0, menu_bg);
                 p.round_rect_stroke(box_r, 12.0, 1.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x36));
 
@@ -2049,10 +2261,35 @@ impl StudioWin {
                 };
 
                 if is_text {
-                    draw_item(p, &mut cy, hits, '\u{E8D2}', tr("Heading"), theme.text, Hit::CardFormat(*idx, CardFmt::Heading));
-                    draw_item(p, &mut cy, hits, '\u{E8DD}', tr("Bold"), theme.text, Hit::CardFormat(*idx, CardFmt::Bold));
-                    draw_item(p, &mut cy, hits, '\u{E8DB}', tr("Italic"), theme.text, Hit::CardFormat(*idx, CardFmt::Italic));
-                    draw_item(p, &mut cy, hits, '\u{E8FD}', tr("List"), theme.text, Hit::CardFormat(*idx, CardFmt::List));
+                    // Compact single horizontal formatting strip: H | B | I | List (~116 DIP shorter)
+                    let fmt_btns = [
+                        ("H", CardFmt::Heading),
+                        ("B", CardFmt::Bold),
+                        ("I", CardFmt::Italic),
+                        ("•", CardFmt::List),
+                    ];
+                    let gap = 4.0;
+                    let bw = (MENU_W - 12.0 - gap * 3.0) / 4.0;
+                    for (fi, (lbl, fmt)) in fmt_btns.into_iter().enumerate() {
+                        let br = RectF { x: mx + 6.0 + fi as f32 * (bw + gap), y: cy + 2.0, w: bw, h: 28.0 };
+                        let hov = br.contains(self.pointer.0, self.pointer.1);
+                        p.round_rect(
+                            br,
+                            7.0,
+                            if hov {
+                                Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x36)
+                            } else {
+                                Rgba(theme.text.0, theme.text.1, theme.text.2, 0x10)
+                            },
+                        );
+                        p.text(
+                            lbl,
+                            br,
+                            &TextStyle { size: 13.0, weight: 700, color: theme.text, align: Align::Center, ..TextStyle::default() },
+                        );
+                        hits.push((br, Hit::CardFormat(*idx, fmt)));
+                    }
+                    cy += fmt_strip_h;
                     draw_item(p, &mut cy, hits, '\u{E70F}', tr("Edit text"), theme.text, Hit::CardEdit(*idx));
                     draw_divider(p, &mut cy);
                 }
@@ -2100,6 +2337,8 @@ impl StudioWin {
                 let mx = menu.pos.0.clamp(main.x + 8.0, (main.x + main.w - MENU_W - 8.0).max(main.x + 8.0));
                 let my = menu.pos.1.clamp(main.y + 8.0, (main.y + main.h - menu_h - 8.0).max(main.y + 8.0));
                 let box_r = RectF { x: mx, y: my, w: MENU_W, h: menu_h };
+                p.round_rect(RectF { x: box_r.x + 2.0, y: box_r.y + 8.0, w: box_r.w, h: box_r.h }, 12.0, Rgba(0, 0, 0, 0x22));
+                p.round_rect(RectF { x: box_r.x + 1.0, y: box_r.y + 3.0, w: box_r.w, h: box_r.h }, 12.0, Rgba(0, 0, 0, 0x32));
                 p.round_rect(box_r, 12.0, menu_bg);
                 p.round_rect_stroke(box_r, 12.0, 1.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x36));
 

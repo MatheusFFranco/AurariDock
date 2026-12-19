@@ -287,9 +287,12 @@ impl Flyout {
     pub fn open(dev: &RenderDevice, theme: &Theme, kind: FlyoutKind, anchor: RectI, mon: &MonitorInfo, side: Side, size_dip: (f32, f32)) -> Result<Flyout> {
         register_class();
         let s = mon.scale;
+        let max_w = (mon.rect.width() as f32 / s - 2.0 * GAP).max(160.0);
+        let max_h = (mon.rect.height() as f32 / s - 2.0 * GAP).max(120.0);
+        let size_dip = (size_dip.0.min(max_w), size_dip.1.min(max_h));
         let (w, h) = ((size_dip.0 * s).round() as i32, (size_dip.1 * s).round() as i32);
         let gap = (GAP * s).round() as i32;
-        let r = if matches!(kind, FlyoutKind::Menu(MenuOf::Task(_))) {
+        let r = if matches!(kind, FlyoutKind::Menu(MenuOf::Task(_)) | FlyoutKind::Widget(_)) {
             geometry::beside(anchor, w, h, mon.rect, gap, side)
         } else {
             geometry::flyout_rect(anchor, w, h, mon.rect, gap, side)
@@ -366,8 +369,8 @@ impl Flyout {
         let s = self.scale;
         let px = r.map(|r| RectF { x: r.x * s, y: r.y * s, w: r.w * s, h: r.h * s });
         let c = Rgba(theme.text.0, theme.text.1, theme.text.2, HOVER_ALPHA);
-        // Like Windows' menus, the row lights up under the pointer at once.
-        if let Err(e) = self.visual.set_highlight_now(px, HOVER_RADIUS * s, c) {
+        // Smooth gliding spring highlight between flyout & popover items.
+        if let Err(e) = self.visual.set_highlight(px, HOVER_RADIUS * s, c) {
             crate::log::debug(&format!("taskbar flyout hover failed: {e}"));
         }
     }

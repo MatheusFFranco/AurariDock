@@ -11,7 +11,8 @@ use std::time::{Duration, Instant};
 use windows::Foundation::Numerics::Vector2;
 use windows::UI::Composition::Desktop::DesktopWindowTarget;
 use windows::UI::Composition::{CompositionDrawingSurface, CompositionStretch, SpriteVisual};
-use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromPoint, MonitorFromWindow};
 use windows::Win32::Graphics::Dwm::{
     DWMSBT_MAINWINDOW, DWMWA_CAPTION_COLOR, DWMWA_SYSTEMBACKDROP_TYPE, DWMWA_TEXT_COLOR, DWMWA_USE_IMMERSIVE_DARK_MODE,
     DwmExtendFrameIntoClientArea,
@@ -21,10 +22,13 @@ use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::WinRT::Composition::ICompositorDesktopInterop;
 use windows::Win32::UI::Controls::MARGINS;
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
-use windows::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent};
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    GetKeyState, MOD_ALT, MOD_CONTROL, MOD_SHIFT, MOD_WIN, ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT,
+    TrackMouseEvent, VK_BACK, VK_CONTROL, VK_DELETE, VK_ESCAPE, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT,
+};
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CS_HREDRAW, CS_VREDRAW, KillTimer, SetTimer, WM_TIMER, HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOMOVE, SWP_NOSIZE, CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DestroyWindow, GWLP_USERDATA, GetClientRect,
+    CS_HREDRAW, CS_VREDRAW, KillTimer, PostMessageW, SetTimer, WM_APP, WM_CHAR, WM_KEYDOWN, WM_TIMER, HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOMOVE, SWP_NOSIZE, CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DestroyWindow, GWLP_USERDATA, GetClientRect, GetCursorPos,
     GetSystemMetrics, GetWindowLongPtrW, HICON, IDC_ARROW, IMAGE_ICON, IsIconic, LR_DEFAULTCOLOR, LoadCursorW, LoadIconW, LoadImageW, MINMAXINFO,
     SM_CXSMICON, SM_CYSMICON, RegisterClassExW, SW_RESTORE, SW_SHOWNORMAL,
     SWP_NOACTIVATE, SWP_NOZORDER, SetForegroundWindow, SetWindowLongPtrW, SetWindowPos, SetWindowTextW, ShowWindow, WM_ACTIVATE, WM_CAPTURECHANGED,
@@ -47,14 +51,16 @@ use crate::layout::RectF;
 use crate::log;
 use crate::render::device::RenderDevice;
 use crate::update::Status;
+use crate::ui::glide::{Frames, Glide};
 use crate::ui::painter::{Align, Painter, TextCache, TextStyle, draw_on};
 use crate::ui::touch;
 
 const CLASS: PCWSTR = w!("AurariDockSettings");
 const START_W: f32 = 940.0;
 const START_H: f32 = 660.0;
-const MIN_W: f32 = 780.0;
-const MIN_H: f32 = 520.0;
+const MIN_W: f32 = 640.0;
+const MIN_H: f32 = 420.0;
+const WM_APP_FRAME: u32 = WM_APP + 51;
 const SIDEBAR_W: f32 = 236.0;
 const PAD: f32 = 32.0;
 /// Where the page's title and the line under it sit.
@@ -70,9 +76,11 @@ const CARD_GAP: f32 = 18.0;
 const BOTTOM_ROOM: f32 = 28.0;
 const WHEEL_STEP: f32 = 60.0;
 /// The sidebar's pages: where the first is, how far apart, how tall.
-const NAV_TOP: f32 = 82.0;
-const NAV_STEP: f32 = 40.0;
-const NAV_H: f32 = 36.0;
+const NAV_TOP: f32 = 118.0;
+const NAV_STEP: f32 = 36.0;
+const NAV_H: f32 = 32.0;
+const SIDE_SEARCH_Y: f32 = 78.0;
+const SIDE_SEARCH_H: f32 = 30.0;
 /// From the window's side to a sidebar line.
 const NAV_X: f32 = 8.0;
 /// A sidebar line's icon, and the accent bar of the chosen one.
@@ -116,6 +124,13 @@ enum Hit {
     Cal(CalHit),
     Apps(AppsHit),
     Int(IntHit),
+    FocusSettingsSearch,
+    ClearSettingsSearch,
+    FocusCity,
+    SaveCity,
+    ClearCity,
+    JumpPage(usize),
+    Scrollbar(RectF, f32, f32),
 }
 
 /// Looks again while a calendar link is being checked.
@@ -140,6 +155,21 @@ struct Win {
     /// Windows will say when the mouse leaves.
     tracking: bool,
     scale: f32,
+    /// Actual backing surface pixel size (separate from DIP `view.size` for mixed-DPI).
+    surface_px: (f32, f32),
+    glide: Glide,
+    frames: Option<Frames>,
+    last_frame: Option<Instant>,
+}
+
+/// Which inline text input currently receives keyboard typing.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum TextFocus {
+    #[default]
+    None,
+    GallerySearch,
+    SettingsSearch,
+    WeatherCity,
 }
 
 /// What the window shows, and everything needed to draw it.
@@ -148,8 +178,11 @@ struct View {
     page: usize,
     cfg: Config,
     scroll: f32,
+    nav_scroll: f32,
     /// Slider being dragged: (row index, track, value shown).
     drag: Option<(usize, RectF, f32)>,
+    /// Scrollbar thumb being dragged: (start_y, start_scroll, track_h, max_scroll).
+    scroll_drag: Option<(f32, f32, f32, f32)>,
     /// Whose steps "Your calendars" shows.
     provider: usize,
     /// The mouse, for what lights up under it.
@@ -162,8 +195,22 @@ struct View {
     google_note: Option<String>,
     /// Short feedback line for Gmail IMAP paste.
     gmail_note: Option<String>,
+    /// Short feedback line for Backup / Import / Restore defaults.
+    backup_note: Option<String>,
+    /// 2-step confirmation armed for Restore defaults.
+    confirm_reset: bool,
     /// Selected category filter in the Visual Widget Gallery.
     gallery_filter: GalleryFilter,
+    /// Instant search query inside the Visual Widget Gallery.
+    gallery_query: String,
+    /// Sidebar search query filtering rows across all pages.
+    settings_query: String,
+    /// Editable Weather city input (`widgets.place`).
+    city_input: String,
+    /// Active inline text input focus.
+    text_focus: TextFocus,
+    /// Shortcut slot currently waiting for a key combination.
+    recording_hotkey: Option<integrations::HotkeySlot>,
 }
 
 /// Opens the Settings window, or brings it forward if it is already open.
@@ -232,8 +279,14 @@ fn create(dev: &RenderDevice, tx: crate::events::EventSender) -> Result<()> {
             Some(instance.into()),
             None,
         )?;
-        let scale = GetDpiForWindow(hwnd) as f32 / 96.0;
-        let _ = SetWindowPos(hwnd, None, 0, 0, (START_W * scale) as i32, (START_H * scale) as i32, SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOMOVE);
+        let scale = (GetDpiForWindow(hwnd) as f32 / 96.0).max(1.0);
+        let work = cursor_work_area();
+        let (ww, wh) = ((work.right - work.left).max(400), (work.bottom - work.top).max(300));
+        let pw = ((START_W * scale).round() as i32).min(ww - 32).max(320);
+        let ph = ((START_H * scale).round() as i32).min(wh - 32).max(240);
+        let x = work.left + (ww - pw) / 2;
+        let y = work.top + (wh - ph) / 2;
+        let _ = SetWindowPos(hwnd, None, x, y, pw, ph, SWP_NOZORDER | SWP_NOACTIVATE);
         glass(hwnd);
         let win = Win::new(hwnd, dev.clone(), tx, scale)?;
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, Box::into_raw(Box::new(win)) as isize);
@@ -288,6 +341,30 @@ fn state(hwnd: HWND) -> Option<&'static mut Win> {
     unsafe { p.as_mut() }
 }
 
+pub(crate) fn cursor_work_area() -> RECT {
+    unsafe {
+        let mut pt = POINT::default();
+        let _ = GetCursorPos(&mut pt);
+        let mon = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
+        let mut mi = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+        if GetMonitorInfoW(mon, &mut mi).as_bool() {
+            return mi.rcWork;
+        }
+    }
+    RECT { left: 0, top: 0, right: 1280, bottom: 720 }
+}
+
+pub(crate) fn window_work_area(hwnd: HWND) -> RECT {
+    unsafe {
+        let mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+        let mut mi = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+        if GetMonitorInfoW(mon, &mut mi).as_bool() {
+            return mi.rcWork;
+        }
+    }
+    cursor_work_area()
+}
+
 extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     if msg == WM_NCDESTROY {
         let p = unsafe { SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0) } as *mut Win;
@@ -302,10 +379,13 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
         return unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) };
     }
     if msg == WM_GETMINMAXINFO {
-        let scale = unsafe { GetDpiForWindow(hwnd) } as f32 / 96.0;
+        let scale = (unsafe { GetDpiForWindow(hwnd) } as f32 / 96.0).max(1.0);
+        let work = window_work_area(hwnd);
+        let max_min_w = (work.right - work.left - 16).max(320);
+        let max_min_h = (work.bottom - work.top - 16).max(240);
         let info = unsafe { &mut *(lparam.0 as *mut MINMAXINFO) };
-        info.ptMinTrackSize.x = (MIN_W * scale) as i32;
-        info.ptMinTrackSize.y = (MIN_H * scale) as i32;
+        info.ptMinTrackSize.x = ((MIN_W * scale) as i32).min(max_min_w);
+        info.ptMinTrackSize.y = ((MIN_H * scale) as i32).min(max_min_h);
         return LRESULT(0);
     }
     match state(hwnd) {
@@ -333,11 +413,41 @@ impl Win {
             content,
             surface,
             text: TextCache::default(),
-            view: View { pages: pages(), page: 0, cfg: read_config(), scroll: 0.0, drag: None, provider: 0, ptr: Pointer::default(), size: (0.0, 0.0), flip: None, google_note: None, gmail_note: None, gallery_filter: GalleryFilter::All },
+            view: {
+                let cfg = read_config();
+                let city_input = cfg.widgets.place.clone();
+                View {
+                    pages: pages(),
+                    page: 0,
+                    cfg,
+                    scroll: 0.0,
+                    nav_scroll: 0.0,
+                    drag: None,
+                    scroll_drag: None,
+                    provider: 0,
+                    ptr: Pointer::default(),
+                    size: (0.0, 0.0),
+                    flip: None,
+                    google_note: None,
+                    gmail_note: None,
+                    backup_note: None,
+                    confirm_reset: false,
+                    gallery_filter: GalleryFilter::All,
+                    gallery_query: String::new(),
+                    settings_query: String::new(),
+                    city_input,
+                    text_focus: TextFocus::None,
+                    recording_hotkey: None,
+                }
+            },
             hits: Vec::new(),
             finger: None,
             tracking: false,
             scale,
+            surface_px: (1.0, 1.0),
+            glide: Glide::default(),
+            frames: None,
+            last_frame: None,
         })
     }
 
@@ -345,7 +455,7 @@ impl Win {
         match msg {
             WM_SIZE => self.layout(),
             WM_DPICHANGED => {
-                self.scale = (wparam.0 & 0xFFFF) as f32 / 96.0;
+                self.scale = ((wparam.0 & 0xFFFF) as f32 / 96.0).max(1.0);
                 let r = unsafe { &*(lparam.0 as *const RECT) };
                 unsafe {
                     let _ = SetWindowPos(self.hwnd, None, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOZORDER | SWP_NOACTIVATE);
@@ -403,9 +513,27 @@ impl Win {
             // Taken away (Alt+Tab, a dialog): no button-up follows.
             WM_CAPTURECHANGED => {
                 self.finger = None;
+                self.view.scroll_drag = None;
                 if self.view.drag.is_some() {
                     self.on_drag_end();
                 }
+            }
+            WM_MOUSEMOVE if self.view.scroll_drag.is_some() => {
+                let y = self.dip(lparam).1;
+                if let Some((start_y, start_scroll, track_h, max_s)) = self.view.scroll_drag {
+                    let delta = (y - start_y) / track_h.max(1.0) * max_s;
+                    self.view.scroll = (start_scroll + delta).clamp(0.0, max_s);
+                    self.glide.jump(self.view.scroll);
+                    self.redraw();
+                }
+            }
+            WM_LBUTTONUP if self.view.scroll_drag.is_some() => {
+                self.view.scroll_drag = None;
+                unsafe {
+                    let _ = ReleaseCapture();
+                }
+                self.view.ptr.down = false;
+                self.redraw();
             }
             WM_MOUSEMOVE if self.view.drag.is_some() => self.on_drag(self.dip(lparam).0),
             WM_LBUTTONUP if self.view.drag.is_some() => self.on_drag_end(),
@@ -418,9 +546,36 @@ impl Win {
             }
             WM_MOUSELEAVE => self.on_leave(),
             WM_MOUSEWHEEL => {
-                let delta = ((wparam.0 >> 16) & 0xFFFF) as i16 as f32;
-                self.view.scroll -= delta / 120.0 * WHEEL_STEP;
+                let delta = ((wparam.0 >> 16) & 0xFFFF) as i16 as i32;
+                let over_sidebar = self.view.ptr.at.is_some_and(|(x, _)| x < SIDEBAR_W);
+                if over_sidebar {
+                    let step = nav_step(self.view.size.1);
+                    let max_nav = (self.view.pages.len() as f32 * step - (self.view.size.1 - NAV_TOP - 16.0)).max(0.0);
+                    self.view.nav_scroll = (self.view.nav_scroll - delta as f32 / 120.0 * step).clamp(0.0, max_nav);
+                    self.redraw();
+                } else {
+                    let max_s = self.view.max_scroll();
+                    if self.frames.is_none() {
+                        self.glide.jump(self.view.scroll);
+                    }
+                    self.glide.wheel(delta, WHEEL_STEP, max_s);
+                    self.start_frames();
+                }
+            }
+            WM_APP_FRAME => {
+                let now = Instant::now();
+                let dt = self.last_frame.map_or(1.0 / 60.0, |t| now.duration_since(t).as_secs_f32());
+                self.last_frame = Some(now);
+                self.view.scroll = self.glide.step(dt);
                 self.redraw();
+                if self.glide.moving() {
+                    if let Some(f) = &self.frames {
+                        f.done();
+                    }
+                } else {
+                    self.frames = None;
+                    self.last_frame = None;
+                }
             }
             WM_TIMER if wparam.0 == TIMER_SLIDE => {
                 let done = self.view.flip.is_none_or(|(.., at)| at.elapsed() >= Duration::from_millis(widgets::SWITCH_MS));
@@ -439,6 +594,123 @@ impl Win {
                     }
                 }
                 self.redraw();
+            }
+            WM_KEYDOWN => {
+                let vk = wparam.0 as u16;
+                if let Some(slot) = self.view.recording_hotkey {
+                    if vk == VK_ESCAPE.0 {
+                        self.view.recording_hotkey = None;
+                        self.redraw();
+                        return Some(LRESULT(0));
+                    }
+                    if vk == VK_BACK.0 || vk == VK_DELETE.0 {
+                        let (table, key) = slot.table_key();
+                        self.write(table, key, &toml_string("off"));
+                        self.view.recording_hotkey = None;
+                        self.redraw();
+                        return Some(LRESULT(0));
+                    }
+                    if vk == VK_CONTROL.0 || vk == VK_MENU.0 || vk == VK_SHIFT.0 || vk == VK_LWIN.0 || vk == VK_RWIN.0 {
+                        return Some(LRESULT(0));
+                    }
+                    let mut mods = 0u32;
+                    unsafe {
+                        if GetKeyState(VK_CONTROL.0 as i32) < 0 {
+                            mods |= MOD_CONTROL.0;
+                        }
+                        if GetKeyState(VK_MENU.0 as i32) < 0 {
+                            mods |= MOD_ALT.0;
+                        }
+                        if GetKeyState(VK_SHIFT.0 as i32) < 0 {
+                            mods |= MOD_SHIFT.0;
+                        }
+                        if GetKeyState(VK_LWIN.0 as i32) < 0 || GetKeyState(VK_RWIN.0 as i32) < 0 {
+                            mods |= MOD_WIN.0;
+                        }
+                    }
+                    if let Some(hk) = crate::window::hotkeys::Hotkey::from_vk_mods(mods, vk) {
+                        let (table, key) = slot.table_key();
+                        self.write(table, key, &toml_string(&hk.to_config_str()));
+                        self.view.recording_hotkey = None;
+                        self.redraw();
+                    }
+                    return Some(LRESULT(0));
+                }
+                if vk == VK_ESCAPE.0 {
+                    match self.view.text_focus {
+                        TextFocus::GallerySearch if !self.view.gallery_query.is_empty() => {
+                            self.view.gallery_query.clear();
+                            self.view.scroll = 0.0;
+                            self.redraw();
+                        }
+                        TextFocus::SettingsSearch if !self.view.settings_query.is_empty() => {
+                            self.view.settings_query.clear();
+                            self.view.scroll = 0.0;
+                            self.redraw();
+                        }
+                        TextFocus::GallerySearch | TextFocus::SettingsSearch | TextFocus::WeatherCity => {
+                            self.view.text_focus = TextFocus::None;
+                            self.redraw();
+                        }
+                        TextFocus::None if !self.view.settings_query.is_empty() => {
+                            self.view.settings_query.clear();
+                            self.view.scroll = 0.0;
+                            self.redraw();
+                        }
+                        TextFocus::None => unsafe {
+                            let _ = PostMessageW(Some(self.hwnd), WM_CLOSE, WPARAM(0), LPARAM(0));
+                        },
+                    }
+                    return Some(LRESULT(0));
+                }
+                return None;
+            }
+            WM_CHAR => {
+                let Some(ch) = char::from_u32(wparam.0 as u32) else { return None };
+                match self.view.text_focus {
+                    TextFocus::GallerySearch => {
+                        if ch == '\u{08}' {
+                            self.view.gallery_query.pop();
+                            self.view.scroll = 0.0;
+                        } else if ch == '\r' || ch == '\u{1b}' {
+                            self.view.text_focus = TextFocus::None;
+                        } else if !ch.is_control() && self.view.gallery_query.chars().count() < 40 {
+                            self.view.gallery_query.push(ch);
+                            self.view.scroll = 0.0;
+                        }
+                        self.redraw();
+                        return Some(LRESULT(0));
+                    }
+                    TextFocus::SettingsSearch => {
+                        if ch == '\u{08}' {
+                            self.view.settings_query.pop();
+                            self.view.scroll = 0.0;
+                        } else if ch == '\r' || ch == '\u{1b}' {
+                            self.view.text_focus = TextFocus::None;
+                        } else if !ch.is_control() && self.view.settings_query.chars().count() < 40 {
+                            self.view.settings_query.push(ch);
+                            self.view.scroll = 0.0;
+                        }
+                        self.redraw();
+                        return Some(LRESULT(0));
+                    }
+                    TextFocus::WeatherCity => {
+                        if ch == '\u{08}' {
+                            self.view.city_input.pop();
+                        } else if ch == '\r' {
+                            let val = self.view.city_input.trim().to_string();
+                            self.write("widgets", "place", &toml_string(&val));
+                            self.view.text_focus = TextFocus::None;
+                        } else if ch == '\u{1b}' {
+                            self.view.text_focus = TextFocus::None;
+                        } else if !ch.is_control() && self.view.city_input.chars().count() < 60 {
+                            self.view.city_input.push(ch);
+                        }
+                        self.redraw();
+                        return Some(LRESULT(0));
+                    }
+                    TextFocus::None => return None,
+                }
             }
             WM_CLOSE => unsafe {
                 let _ = DestroyWindow(self.hwnd);
@@ -492,14 +764,22 @@ impl Win {
             let _ = GetClientRect(self.hwnd, &mut r);
         }
         let (pw, ph) = ((r.right - r.left).max(1) as f32, (r.bottom - r.top).max(1) as f32);
-        if (pw, ph) != (self.view.size.0 * self.scale, self.view.size.1 * self.scale) || self.view.size.0 == 0.0 {
+        if (pw, ph) != self.surface_px {
             if let Err(e) = self.resize(pw, ph) {
                 log::debug(&format!("settings resize failed: {e}"));
                 return;
             }
-            self.view.size = (pw / self.scale, ph / self.scale);
+            self.surface_px = (pw, ph);
         }
+        self.view.size = (pw / self.scale, ph / self.scale);
         self.redraw();
+    }
+
+    fn start_frames(&mut self) {
+        if self.frames.is_none() {
+            self.last_frame = Some(Instant::now());
+            self.frames = Some(Frames::start(self.hwnd.0 as isize, WM_APP_FRAME));
+        }
     }
 
     fn resize(&mut self, pw: f32, ph: f32) -> Result<()> {
@@ -521,6 +801,9 @@ impl Win {
     }
 
     fn redraw(&mut self) {
+        if self.view.size.0 < 1.0 || self.view.size.1 < 1.0 {
+            return;
+        }
         let accent = self.view.cfg.active_theme().accent;
         let theme = Theme { text: WHITE, subtext: faint(0x9E), accent: Rgba(accent.0, accent.1, accent.2, 0xFF), ..Theme::default() };
         let mut hits = Vec::new();
@@ -543,12 +826,71 @@ impl Win {
 
     fn on_down(&mut self, (x, y): (f32, f32)) {
         let Some(hit) = self.hit_at((x, y)) else {
+            if self.view.text_focus != TextFocus::None {
+                self.view.text_focus = TextFocus::None;
+                self.redraw();
+            }
             return;
         };
+        if !matches!(
+            hit,
+            Hit::Gallery(GalleryHit::FocusSearch) | Hit::FocusSettingsSearch | Hit::FocusCity
+        ) {
+            self.view.text_focus = TextFocus::None;
+        }
+        if !matches!(hit, Hit::Int(IntHit::RestoreDefaults)) {
+            self.view.confirm_reset = false;
+        }
+        if !matches!(hit, Hit::Int(IntHit::RecordHotkey(_))) {
+            self.view.recording_hotkey = None;
+        }
         match hit {
             Hit::Nav(i) => {
                 self.view.page = i;
+                self.view.settings_query.clear();
                 self.view.scroll = 0.0;
+                self.glide.jump(0.0);
+                self.frames = None;
+                self.last_frame = None;
+            }
+            Hit::JumpPage(i) => {
+                self.view.page = i;
+                self.view.settings_query.clear();
+                self.view.scroll = 0.0;
+                self.glide.jump(0.0);
+                self.frames = None;
+                self.last_frame = None;
+            }
+            Hit::FocusSettingsSearch => {
+                self.view.text_focus = TextFocus::SettingsSearch;
+            }
+            Hit::ClearSettingsSearch => {
+                self.view.settings_query.clear();
+                self.view.scroll = 0.0;
+                self.view.text_focus = TextFocus::SettingsSearch;
+            }
+            Hit::FocusCity => {
+                self.view.text_focus = TextFocus::WeatherCity;
+            }
+            Hit::SaveCity => {
+                let val = self.view.city_input.trim().to_string();
+                self.write("widgets", "place", &toml_string(&val));
+            }
+            Hit::ClearCity => {
+                self.view.city_input.clear();
+                self.write("widgets", "place", &toml_string(""));
+            }
+            Hit::Scrollbar(track, thumb_h, max_s) => {
+                let travel = (track.h - thumb_h).max(1.0);
+                let frac = ((y - track.y - thumb_h / 2.0) / travel).clamp(0.0, 1.0);
+                self.view.scroll = frac * max_s;
+                self.glide.jump(self.view.scroll);
+                self.view.scroll_drag = Some((y, self.view.scroll, travel, max_s));
+                unsafe {
+                    SetCapture(self.hwnd);
+                }
+                self.redraw();
+                return;
             }
             Hit::Toggle(t, k, on) => {
                 self.start_slide(t, k, on);
@@ -566,6 +908,31 @@ impl Win {
                 self.write_all("", &[("panels", &toml_array(&list)), ("panels_version", &config::PANELS_VERSION.to_string())]);
             }
             Hit::Gallery(gh) => match gh {
+                GalleryHit::FocusSearch => {
+                    self.view.text_focus = TextFocus::GallerySearch;
+                }
+                GalleryHit::ClearSearch => {
+                    self.view.gallery_query.clear();
+                    self.view.scroll = 0.0;
+                    self.view.text_focus = TextFocus::GallerySearch;
+                }
+                GalleryHit::SetProfile(mode) => {
+                    let v = match mode {
+                        crate::config::ProfileMode::Normal => "normal",
+                        crate::config::ProfileMode::Work => "work",
+                        crate::config::ProfileMode::Gamer => "gamer",
+                    };
+                    self.write("profiles", "active", &toml_string(v));
+                }
+                GalleryHit::ApplyPreset(slots) => {
+                    let (table, field) = match self.view.cfg.profiles.active {
+                        crate::config::ProfileMode::Normal => ("taskbar", "slots"),
+                        crate::config::ProfileMode::Work => ("profiles", "work_slots"),
+                        crate::config::ProfileMode::Gamer => ("profiles", "gamer_slots"),
+                    };
+                    let list: Vec<String> = slots.iter().map(|s| (*s).to_string()).collect();
+                    self.write(table, field, &toml_array(&list));
+                }
                 GalleryHit::Filter(f) => {
                     self.view.gallery_filter = f;
                     self.view.scroll = 0.0;
@@ -576,8 +943,30 @@ impl Win {
                         crate::config::ProfileMode::Work => ("profiles", "work_slots", &self.view.cfg.profiles.work_slots),
                         crate::config::ProfileMode::Gamer => ("profiles", "gamer_slots", &self.view.cfg.profiles.gamer_slots),
                     };
-                    let list = crate::taskbar::slots::toggle_slot(current, key, on);
+                    let gid = gallery::GROUPS
+                        .iter()
+                        .find(|g| g.variants.iter().any(|v| v.key == key))
+                        .map_or(key, |g| g.id);
+                    let list = gallery::toggle_group(current, gid, key, on);
                     self.write(table, field, &toml_array(&list));
+                }
+                GalleryHit::SelectVariant(group_id, key) => {
+                    let (table, field, current) = match self.view.cfg.profiles.active {
+                        crate::config::ProfileMode::Normal => ("taskbar", "slots", &self.view.cfg.taskbar.slots),
+                        crate::config::ProfileMode::Work => ("profiles", "work_slots", &self.view.cfg.profiles.work_slots),
+                        crate::config::ProfileMode::Gamer => ("profiles", "gamer_slots", &self.view.cfg.profiles.gamer_slots),
+                    };
+                    let list = gallery::swap_group_variant(current, group_id, key);
+                    self.write(table, field, &toml_array(&list));
+                }
+                GalleryHit::JumpPage(title) => {
+                    if let Some(idx) = self.view.pages.iter().position(|p| p.title == title) {
+                        self.view.page = idx;
+                        self.view.scroll = 0.0;
+                        self.glide.jump(0.0);
+                        self.frames = None;
+                        self.last_frame = None;
+                    }
                 }
             },
             Hit::Theme(name) => self.write("", "theme", &toml_string(&name)),
@@ -681,6 +1070,63 @@ impl Win {
                     shell_open(&config::data_dir().to_string_lossy());
                 }
             }
+            IntHit::OpenNotifSettings => shell_open("ms-settings:notifications"),
+            IntHit::RecordHotkey(slot) => {
+                self.view.recording_hotkey = if self.view.recording_hotkey == Some(slot) { None } else { Some(slot) };
+            }
+            IntHit::ClearHotkey(slot) => {
+                let (table, key) = slot.table_key();
+                self.write(table, key, &toml_string("off"));
+                self.view.recording_hotkey = None;
+            }
+            IntHit::ExportBackup => {
+                if let Some(dest) = integrations::pick_toml_save(self.hwnd) {
+                    let src = config::config_path();
+                    self.view.backup_note = match std::fs::copy(&src, &dest) {
+                        Ok(_) => Some(tr("Settings exported successfully.").into()),
+                        Err(e) => Some(trf("Export failed: {}", &[&e])),
+                    };
+                }
+            }
+            IntHit::ImportBackup => {
+                if let Some(src) = integrations::pick_toml_open(self.hwnd) {
+                    match std::fs::read_to_string(&src) {
+                        Ok(text) => match config::parse(&text) {
+                            Ok(parsed) => {
+                                let dest = config::config_path();
+                                match std::fs::write(&dest, &text) {
+                                    Ok(()) => {
+                                        self.view.cfg = parsed;
+                                        self.view.city_input = self.view.cfg.widgets.place.clone();
+                                        self.view.backup_note = Some(tr("Settings imported successfully.").into());
+                                    }
+                                    Err(e) => self.view.backup_note = Some(trf("Import failed: {}", &[&e])),
+                                }
+                            }
+                            Err(e) => self.view.backup_note = Some(trf("Invalid backup file: {}", &[&e.message])),
+                        },
+                        Err(e) => self.view.backup_note = Some(trf("Import failed: {}", &[&e])),
+                    }
+                }
+            }
+            IntHit::RestoreDefaults => {
+                if !self.view.confirm_reset {
+                    self.view.confirm_reset = true;
+                } else {
+                    self.view.confirm_reset = false;
+                    let path = config::config_path();
+                    let bak = path.with_extension("toml.bak");
+                    let _ = std::fs::copy(&path, &bak);
+                    match std::fs::write(&path, "") {
+                        Ok(()) => {
+                            self.view.cfg = Config::default();
+                            self.view.city_input.clear();
+                            self.view.backup_note = Some(tr("Defaults restored (backup saved as config.toml.bak).").into());
+                        }
+                        Err(e) => self.view.backup_note = Some(trf("Reset failed: {}", &[&e])),
+                    }
+                }
+            }
         }
     }
 
@@ -766,14 +1212,47 @@ impl View {
         self.draw_page(p, RectF { x: SIDEBAR_W, y: 0.0, w: w - SIDEBAR_W, h }, hits);
     }
 
-    fn draw_sidebar(&self, p: &mut Painter, _h: f32, hits: &mut Vec<(RectF, Hit)>) {
+    fn draw_sidebar(&self, p: &mut Painter, h: f32, hits: &mut Vec<(RectF, Hit)>) {
         draw_brand(p);
-        for (i, page) in self.pages.iter().enumerate() {
-            let r = RectF { x: NAV_X, y: NAV_TOP + i as f32 * NAV_STEP, w: SIDEBAR_W - 2.0 * NAV_X, h: NAV_H };
-            self.draw_nav(p, r, page, i == self.page);
-            hits.push((r, Hit::Nav(i)));
+        // Sidebar Settings Search Bar
+        let sb = RectF { x: 12.0, y: SIDE_SEARCH_Y, w: SIDEBAR_W - 24.0, h: SIDE_SEARCH_H };
+        let focused = self.text_focus == TextFocus::SettingsSearch;
+        p.round_rect(sb, R_CONTROL, faint(if focused { 0x1E } else { 0x10 }));
+        p.round_rect_stroke(sb, R_CONTROL, if focused { 1.25 } else { 1.0 }, if focused { p.theme.accent } else { faint(0x1E) });
+        p.icon('\u{E721}', RectF { x: sb.x + 8.0, y: sb.y, w: 18.0, h: sb.h }, 12.0, faint(0xAA));
+        let q_text = if self.settings_query.is_empty() { tr("Search settings…") } else { &self.settings_query };
+        let q_st = TextStyle { size: 12.0, color: if self.settings_query.is_empty() { faint(0x7E) } else { WHITE }, ellipsis: true, ..TextStyle::default() };
+        let clear_room = if self.settings_query.is_empty() { 8.0 } else { 24.0 };
+        p.text(q_text, RectF { x: sb.x + 28.0, y: sb.y, w: (sb.w - 28.0 - clear_room).max(20.0), h: sb.h }, &q_st);
+        hits.push((sb, Hit::FocusSettingsSearch));
+        if !self.settings_query.is_empty() {
+            let cb = RectF { x: sb.x + sb.w - 24.0, y: sb.y + 3.0, w: 22.0, h: 24.0 };
+            p.icon('\u{E711}', cb, 9.5, faint(0xB8));
+            hits.push((cb, Hit::ClearSettingsSearch));
         }
+
+        let step = nav_step(h);
+        let nav_h = (step - 4.0).clamp(28.0, NAV_H);
+        let view_h = (h - NAV_TOP - 8.0).max(0.0);
+        let total_h = self.pages.len() as f32 * step;
+        let max_scroll = (total_h - view_h).max(0.0);
+        let scroll = self.view_nav_scroll(max_scroll);
+        let clip = RectF { x: 0.0, y: NAV_TOP, w: SIDEBAR_W, h: view_h };
+        p.push_clip(clip);
+        let searching = !self.settings_query.trim().is_empty();
+        for (i, page) in self.pages.iter().enumerate() {
+            let r = RectF { x: NAV_X, y: NAV_TOP + i as f32 * step - scroll, w: SIDEBAR_W - 2.0 * NAV_X, h: nav_h };
+            if r.y + r.h > clip.y && r.y < clip.y + clip.h {
+                self.draw_nav(p, r, page, !searching && i == self.page);
+                hits.push((r, Hit::Nav(i)));
+            }
+        }
+        p.pop_clip();
         // Upstream Rover1218 sponsor button removed in Aurari Dock fork.
+    }
+
+    fn view_nav_scroll(&self, max_scroll: f32) -> f32 {
+        self.nav_scroll.clamp(0.0, max_scroll)
     }
 
     /// One page in the sidebar: its icon in its colour and its name, on a
@@ -783,7 +1262,7 @@ impl View {
     }
 
     fn row_height(&self, r: &Row) -> f32 {
-        row_height(r, self.content_w(), &self.cfg, self.gallery_filter)
+        row_height(r, self.content_w(), &self.cfg, self.gallery_filter, &self.gallery_query)
     }
 
     /// How wide the page's cards are.
@@ -802,16 +1281,143 @@ impl View {
         self.pages[self.page].rows.iter().map(|r| self.row_height(r)).collect()
     }
 
-    /// Keeps the page's scroll within its content.
-    fn clamp_scroll(&mut self) {
+    /// Matching `(page_idx, row_idx)` pairs for the sidebar search query.
+    fn search_matches(&self) -> Vec<(usize, usize)> {
+        let q = self.settings_query.trim().to_lowercase();
+        if q.is_empty() {
+            return Vec::new();
+        }
+        let mut out = Vec::new();
+        for (pi, page) in self.pages.iter().enumerate() {
+            let page_hit = tr(page.title).to_lowercase().contains(&q) || page.title.to_lowercase().contains(&q);
+            for (ri, r) in page.rows.iter().enumerate() {
+                if page_hit
+                    || tr(r.label).to_lowercase().contains(&q)
+                    || tr(r.desc).to_lowercase().contains(&q)
+                    || r.label.to_lowercase().contains(&q)
+                {
+                    out.push((pi, ri));
+                }
+            }
+        }
+        out
+    }
+
+    /// Maximum scroll distance for the current page (or search results).
+    fn max_scroll(&self) -> f32 {
+        let view_h = self.size.1 - TOP;
+        if !self.settings_query.trim().is_empty() {
+            let count = self.search_matches().len();
+            let total = count as f32 * (ROW_DESC_H + 8.0);
+            return (total - view_h + BOTTOM_ROOM).max(0.0);
+        }
         let page = &self.pages[self.page];
         let (_, rows) = stack(&self.row_heights(), &cards(&page.rows));
         let total = Self::preview_room(page) + rows;
-        let view_h = self.size.1 - TOP;
-        self.scroll = self.scroll.clamp(0.0, (total - view_h + BOTTOM_ROOM).max(0.0));
+        (total - view_h + BOTTOM_ROOM).max(0.0)
+    }
+
+    fn draw_scrollbar(&self, p: &mut Painter, area: RectF, hits: &mut Vec<(RectF, Hit)>) {
+        let max_s = self.max_scroll();
+        if max_s <= 0.5 {
+            return;
+        }
+        let view_h = area.h - TOP - 12.0;
+        if view_h < 24.0 {
+            return;
+        }
+        let content_h = view_h + max_s;
+        let max_thumb = (view_h * 0.7).max(16.0);
+        let min_thumb = 32.0_f32.min(max_thumb);
+        let thumb_h = ((view_h / content_h) * view_h).clamp(min_thumb, max_thumb);
+        let travel = (view_h - thumb_h).max(1.0);
+        let frac = (self.scroll / max_s).clamp(0.0, 1.0);
+        let track = RectF { x: area.x + area.w - 13.0, y: TOP + 6.0, w: 12.0, h: view_h };
+        let active = self.scroll_drag.is_some() || self.ptr.look(track) != Look::Idle;
+        let bar_w = if active { 7.0 } else { 5.0 };
+        let bx = track.x + (track.w - bar_w) / 2.0;
+        let thumb = RectF { x: bx, y: track.y + frac * travel, w: bar_w, h: thumb_h };
+        if active {
+            p.round_rect(RectF { x: bx, y: track.y, w: bar_w, h: view_h }, bar_w / 2.0, faint(0x10));
+        }
+        p.round_rect(thumb, bar_w / 2.0, faint(if active { 0x68 } else { 0x3A }));
+        hits.push((track, Hit::Scrollbar(track, thumb_h, max_s)));
+    }
+
+    fn draw_search_results(&self, p: &mut Painter, area: RectF, hits: &mut Vec<(RectF, Hit)>) {
+        let (x, w) = (area.x + PAD, self.content_w());
+        let matches = self.search_matches();
+        let title_st = TextStyle { size: 28.0, weight: 600, color: WHITE, ..TextStyle::default() };
+        p.text(tr("Search results"), RectF { x, y: TITLE_Y, w, h: 38.0 }, &title_st);
+        let sub_text = trf("{} matching settings", &[&matches.len()]);
+        let sub_st = TextStyle { size: 13.0, color: faint(0xA8), ..TextStyle::default() };
+        p.text(&sub_text, RectF { x, y: SUBTITLE_Y, w, h: 20.0 }, &sub_st);
+
+        let view = RectF { x: area.x, y: TOP, w: area.w, h: area.h - TOP };
+        if self.scroll > 0.0 {
+            widgets::hairline(p, area.x, TOP - 1.0, area.w);
+        }
+        p.push_clip(view);
+        if matches.is_empty() {
+            let st = TextStyle { size: 13.5, color: faint(0x90), align: Align::Center, ..TextStyle::default() };
+            p.text(tr("No matching settings found."), RectF { x, y: TOP + 30.0, w, h: 40.0 }, &st);
+        } else {
+            let mut y = TOP - self.scroll;
+            let row_h = ROW_DESC_H;
+            let shows = |r: RectF| r.y + r.h > view.y && r.y < view.y + view.h;
+            for (pi, ri) in matches {
+                let r = RectF { x, y, w, h: row_h };
+                if shows(r) {
+                    let page = &self.pages[pi];
+                    let row = &page.rows[ri];
+                    widgets::card(p, r);
+                    let jump_lbl = format!("{} ›", tr(page.title));
+                    let jst = TextStyle { size: 11.0, weight: 600, color: p.theme.accent, align: Align::Center, ..TextStyle::default() };
+                    let jw = (p.text_width(&jump_lbl, &jst).ceil() + 16.0).min(150.0);
+                    let jump_r = RectF { x: r.x + r.w - INSET - jw, y: r.y + (r.h - 24.0) / 2.0, w: jw, h: 24.0 };
+                    p.round_rect(jump_r, 12.0, Rgba(p.theme.accent.0, p.theme.accent.1, p.theme.accent.2, 0x22));
+                    p.round_rect_stroke(jump_r, 12.0, 0.9, p.theme.accent);
+                    p.text(&jump_lbl, jump_r, &jst);
+
+                    let lbl_w = (r.w - 2.0 * INSET - jw - 14.0).max(40.0);
+                    let lt = TextStyle { size: 14.0, color: WHITE, ellipsis: true, ..TextStyle::default() };
+                    p.text(tr(row.label), RectF { x: r.x + INSET, y: r.y + 12.0, w: lbl_w, h: 20.0 }, &lt);
+                    if !row.desc.is_empty() {
+                        let dt = TextStyle { size: 12.0, color: faint(0xA4), ellipsis: true, ..TextStyle::default() };
+                        p.text(tr(row.desc), RectF { x: r.x + INSET, y: r.y + 33.0, w: lbl_w, h: 18.0 }, &dt);
+                    }
+                    match &row.control {
+                        Control::Toggle { table, key, get } => {
+                            let on = get(&self.cfg);
+                            hits.push((r, Hit::Toggle(table, key, !on)));
+                            hits.push((jump_r, Hit::JumpPage(pi)));
+                        }
+                        _ => {
+                            hits.push((r, Hit::JumpPage(pi)));
+                        }
+                    }
+                }
+                y += row_h + 8.0;
+            }
+        }
+        p.pop_clip();
+        self.draw_scrollbar(p, area, hits);
+    }
+
+    /// Keeps the page's scroll within its content.
+    fn clamp_scroll(&mut self) {
+        let max_s = self.max_scroll();
+        self.scroll = self.scroll.clamp(0.0, max_s);
+        let step = nav_step(self.size.1);
+        let max_nav = (self.pages.len() as f32 * step - (self.size.1 - NAV_TOP - 8.0)).max(0.0);
+        self.nav_scroll = self.nav_scroll.clamp(0.0, max_nav);
     }
 
     fn draw_page(&self, p: &mut Painter, area: RectF, hits: &mut Vec<(RectF, Hit)>) {
+        if !self.settings_query.trim().is_empty() {
+            self.draw_search_results(p, area, hits);
+            return;
+        }
         let page = &self.pages[self.page];
         let (x, w) = (area.x + PAD, self.content_w());
         draw_head(p, page, x, w);
@@ -847,7 +1453,8 @@ impl View {
             }
         }
         p.pop_clip();
-        hits.retain(|(r, h)| matches!(h, Hit::Nav(_)) || shows(*r));
+        hits.retain(|(r, h)| matches!(h, Hit::Nav(_) | Hit::FocusSettingsSearch | Hit::ClearSettingsSearch) || shows(*r));
+        self.draw_scrollbar(p, area, hits);
     }
 
     /// The island as it will look: closed and open, in the current theme.
@@ -860,8 +1467,8 @@ impl View {
         let closed = RectF { x: r.x + r.w * 0.25 - cw / 2.0, y: r.y + r.h / 2.0 - isl.collapsed_h / 2.0, w: cw, h: isl.collapsed_h };
         p.round_rect(closed, isl.radius_collapsed.min(closed.h / 2.0), fill);
         p.circle(closed.x + closed.w - 18.0, closed.y + closed.h / 2.0, 3.5, theme.accent);
-        let k = (r.h - 24.0) / isl.expanded_h;
-        let open = RectF { w: isl.expanded_w * k, h: isl.expanded_h * k, x: r.x + r.w * 0.72 - isl.expanded_w * k / 2.0, y: r.y + 12.0 };
+        let k = ((r.h - 24.0) / isl.expanded_h.max(1.0)).min((r.w * 0.48) / isl.expanded_w.max(1.0));
+        let open = RectF { w: isl.expanded_w * k, h: isl.expanded_h * k, x: r.x + r.w * 0.72 - isl.expanded_w * k / 2.0, y: r.y + (r.h - isl.expanded_h * k) / 2.0 };
         p.round_rect(open, isl.radius_expanded * k, fill);
         let st = TextStyle { size: 11.0, align: Align::Center, ..TextStyle::default() };
         p.text(&format!("{} · {} · {}", tr("Music"), tr("Tasks"), tr("Clipboard")), RectF { y: open.y + 8.0, h: 16.0, ..open }, &TextStyle { color: theme.text, ..st });
@@ -916,15 +1523,21 @@ impl View {
             }
             Control::WidgetGallery => {
                 let mut got = Vec::new();
-                gallery::draw(p, &self.ptr, r, &self.cfg, self.gallery_filter, &mut got);
+                gallery::draw(p, &self.ptr, r, &self.cfg, self.gallery_filter, &self.gallery_query, self.text_focus == TextFocus::GallerySearch, &mut got);
                 hits.extend(got.into_iter().map(|(r, h)| (r, Hit::Gallery(h))));
             }
             Control::Choice { table, key, options, get } => {
                 let names = labels(options);
                 let cur = get(&self.cfg);
                 let chosen = options.iter().position(|(v, _)| *v == cur);
-                let x = right - widgets::segments_width(p, &names);
-                let segs = widgets::segments(p, &self.ptr, x, cy, &names, chosen);
+                let seg_w = widgets::segments_width(p, &names);
+                let inner_w = r.w - 2.0 * INSET;
+                let (x, seg_cy) = if seg_w > inner_w * 0.62 {
+                    (r.x + INSET, r.y + r.h - 26.0)
+                } else {
+                    (right - seg_w, cy)
+                };
+                let segs = widgets::segments(p, &self.ptr, x, seg_cy, &names, chosen);
                 hits.extend(segs.into_iter().zip(options.iter()).map(|(s, (v, _))| (s, Hit::Choice(table, key, v))));
             }
             Control::Slider { .. } => self.draw_slider(p, right, cy, i, row, hits),
@@ -965,19 +1578,53 @@ impl View {
                 apps::draw_player(p, &self.ptr, r, &self.cfg, &mut got);
                 hits.extend(got.into_iter().map(|(r, h)| (r, Hit::Apps(h))));
             }
+            Control::WeatherCity => {
+                let x0 = r.x + INSET;
+                let w = (r.w - 2.0 * INSET).max(160.0);
+                let field_w = (w - 180.0).clamp(110.0, 320.0);
+                let field = RectF { x: x0, y: r.y + 58.0, w: field_w, h: 30.0 };
+                let focused = self.text_focus == TextFocus::WeatherCity;
+                p.round_rect(field, R_CONTROL, faint(if focused { 0x1E } else { 0x10 }));
+                p.round_rect_stroke(field, R_CONTROL, if focused { 1.3 } else { 1.0 }, if focused { p.theme.accent } else { faint(0x20) });
+                let text = if self.city_input.is_empty() { tr("City name (blank = Auto)…") } else { &self.city_input };
+                let st = TextStyle { size: 12.5, color: if self.city_input.is_empty() { faint(0x7E) } else { WHITE }, ellipsis: true, ..TextStyle::default() };
+                p.text(text, RectF { x: field.x + 10.0, y: field.y, w: field.w - 20.0, h: field.h }, &st);
+                hits.push((field, Hit::FocusCity));
+                let save_b = widgets::button(p, &self.ptr, field.x + field.w + 8.0, field.y, tr("Save"));
+                hits.push((save_b, Hit::SaveCity));
+                let clear_b = widgets::button(p, &self.ptr, save_b.x + save_b.w + 8.0, field.y, tr("Auto"));
+                hits.push((clear_b, Hit::ClearCity));
+            }
+            Control::Shortcuts => {
+                let mut got = Vec::new();
+                integrations::draw_shortcuts(p, &self.ptr, r, &self.cfg, self.recording_hotkey, &mut got);
+                hits.extend(got.into_iter().map(|(r, h)| (r, Hit::Int(h))));
+            }
+            Control::Backup => {
+                let mut got = Vec::new();
+                integrations::draw_backup(p, &self.ptr, r, self.confirm_reset, self.backup_note.as_deref(), &mut got);
+                hits.extend(got.into_iter().map(|(r, h)| (r, Hit::Int(h))));
+            }
+            Control::Health => {
+                let mut got = Vec::new();
+                integrations::draw_health(p, &self.ptr, r, &self.cfg, &mut got);
+                hits.extend(got.into_iter().map(|(r, h)| (r, Hit::Int(h))));
+            }
         }
     }
 
     /// The row's name, and what it does under it; a block's sit at its top.
     fn draw_label(&self, p: &mut Painter, r: RectF, row: &Row) {
-        let room = self.control_w(p, row);
-        let w = r.w - 2.0 * INSET - if room > 0.0 { room + 16.0 } else { 0.0 };
+        let inner_w = (r.w - 2.0 * INSET).max(0.0);
+        let stacked_choice = matches!(&row.control, Control::Choice { options, .. } if widgets::segments_width(p, &labels(options)) > inner_w * 0.62);
+        let room = if stacked_choice { 0.0 } else { self.control_w(p, row) };
+        let w = (inner_w - if room > 0.0 { room + 16.0 } else { 0.0 }).max(0.0);
         let has_desc = !row.desc.is_empty();
-        let top = if row.control.is_block() || has_desc { r.y + 12.0 } else { r.y + (r.h - 20.0) / 2.0 };
-        let label = TextStyle { size: 14.0, color: WHITE, ..TextStyle::default() };
+        let top = if row.control.is_block() || has_desc || stacked_choice { r.y + 12.0 } else { r.y + (r.h - 20.0) / 2.0 };
+        let label = TextStyle { size: 14.0, color: WHITE, ellipsis: true, ..TextStyle::default() };
         p.text(tr(row.label), RectF { x: r.x + INSET, y: top, w, h: 20.0 }, &label);
         if has_desc {
-            let d = TextStyle { size: 12.0, color: faint(0xA8), ..TextStyle::default() };
+            let d = TextStyle { size: 12.0, color: faint(0xA8), ellipsis: true, ..TextStyle::default() };
             p.text(tr(row.desc), RectF { x: r.x + INSET, y: top + 21.0, w, h: 18.0 }, &d);
         }
     }
@@ -1044,20 +1691,26 @@ impl View {
 
     /// A list of apps as chips, each with × to take it off; `hint` when empty.
     fn draw_chips(&self, p: &mut Painter, r: RectF, list: &[String], hint: &str, off: fn(String) -> Hit, hits: &mut Vec<(RectF, Hit)>) {
-        let y = r.y + 58.0;
+        let x0 = r.x + INSET;
+        let max_x = r.x + r.w - INSET;
+        let mut y = r.y + 58.0;
         if list.is_empty() {
-            let st = TextStyle { size: 12.0, color: faint(0x80), ..TextStyle::default() };
-            p.text(hint, RectF { x: r.x + INSET, y, w: r.w - 2.0 * INSET, h: 20.0 }, &st);
+            let st = TextStyle { size: 12.0, color: faint(0x80), ellipsis: true, ..TextStyle::default() };
+            p.text(hint, RectF { x: x0, y, w: (r.w - 2.0 * INSET).max(0.0), h: 20.0 }, &st);
             return;
         }
-        let st = TextStyle { size: 12.0, color: WHITE, ..TextStyle::default() };
-        let mut x = r.x + INSET;
+        let st = TextStyle { size: 12.0, color: WHITE, ellipsis: true, ..TextStyle::default() };
+        let mut x = x0;
         for app in list {
-            let w = p.text_width(app, &st).ceil() + 40.0;
+            let w = (p.text_width(app, &st).ceil() + 40.0).min((max_x - x0).max(60.0));
+            if x > x0 && x + w > max_x {
+                x = x0;
+                y += 36.0;
+            }
             let chip = RectF { x, y, w, h: 28.0 };
             p.round_rect(chip, R_CONTROL, faint(0x14));
             p.round_rect_stroke(chip, R_CONTROL, 1.0, faint(0x14));
-            p.text(app, RectF { x: chip.x + 12.0, w: chip.w - 34.0, ..chip }, &st);
+            p.text(app, RectF { x: chip.x + 12.0, w: (chip.w - 34.0).max(0.0), ..chip }, &st);
             let x_btn = RectF { x: chip.x + chip.w - 26.0, w: 24.0, ..chip };
             widgets::cross(p, &self.ptr, x_btn, 9.0);
             hits.push((x_btn, off(app.clone())));
@@ -1163,19 +1816,42 @@ fn themes_in_row(w: f32) -> usize {
     ((w - 2.0 * INSET + SWATCH_GAP) / (SWATCH_W + SWATCH_GAP)).max(1.0) as usize
 }
 
-fn row_height(r: &Row, w: f32, cfg: &Config, filter: GalleryFilter) -> f32 {
+fn nav_step(h: f32) -> f32 {
+    if h < 570.0 { 34.0 } else { NAV_STEP }
+}
+
+fn choice_stacked_estimate(options: &[(&'static str, &'static str)], inner_w: f32) -> bool {
+    let est_w: f32 = options.iter().map(|(_, l)| tr(l).chars().count() as f32 * 7.8 + 28.0).sum::<f32>() + 6.0;
+    est_w > inner_w * 0.62
+}
+
+fn row_height(r: &Row, w: f32, cfg: &Config, filter: GalleryFilter, gallery_query: &str) -> f32 {
     match r.control {
         Control::Themes => 66.0 + cfg.themes.len().div_ceil(themes_in_row(w)) as f32 * SWATCH_STEP,
-        Control::WidgetGallery => gallery::height(w, filter),
+        Control::WidgetGallery => gallery::height(w, filter, gallery_query, cfg),
         Control::Player => apps::player_height(cfg, w),
-        Control::Muted | Control::Skipped => 100.0,
+        Control::Muted => {
+            let list = &cfg.notifications.muted_apps;
+            if list.len() > 2 && w < 560.0 { 136.0 } else { 100.0 }
+        }
+        Control::Skipped => {
+            let list = &cfg.clipboard.skip_apps;
+            if list.len() > 2 && w < 560.0 { 136.0 } else { 100.0 }
+        }
         Control::DataFolder => 150.0,
         Control::Updates => 112.0,
         Control::Calendars => calendars::height(feeds::feeds().len()),
-        Control::GoogleOAuth => integrations::GOOGLE_OAUTH_H,
-        Control::GmailImap => integrations::GMAIL_IMAP_H,
-        Control::About => integrations::ABOUT_H,
+        Control::GoogleOAuth => integrations::google_oauth_height(w),
+        Control::GmailImap => integrations::gmail_imap_height(w),
+        Control::About => integrations::about_height(w),
+        Control::WeatherCity => 106.0,
+        Control::Shortcuts => integrations::shortcuts_height(w),
+        Control::Backup => integrations::backup_height(w),
+        Control::Health => integrations::health_height(w),
         Control::Language => language_height(w),
+        Control::Choice { options, .. } if choice_stacked_estimate(options, (w - 2.0 * INSET).max(1.0)) => {
+            if r.desc.is_empty() { 82.0 } else { 96.0 }
+        }
         _ if r.desc.is_empty() => ROW_H,
         _ => ROW_DESC_H,
     }
@@ -1314,7 +1990,29 @@ mod tests {
     fn view(title: &str, ptr: Pointer) -> View {
         let pages = pages();
         let page = pages.iter().position(|p| p.title == title).expect("page");
-        let mut v = View { pages, page, cfg: Config::default(), scroll: 0.0, drag: None, provider: 0, ptr, size: (W, H), flip: None, google_note: None, gmail_note: None, gallery_filter: GalleryFilter::All };
+        let mut v = View {
+            pages,
+            page,
+            cfg: Config::default(),
+            scroll: 0.0,
+            nav_scroll: 0.0,
+            drag: None,
+            scroll_drag: None,
+            provider: 0,
+            ptr,
+            size: (W, H),
+            flip: None,
+            google_note: None,
+            gmail_note: None,
+            backup_note: None,
+            confirm_reset: false,
+            gallery_filter: GalleryFilter::All,
+            gallery_query: String::new(),
+            settings_query: String::new(),
+            city_input: String::new(),
+            text_focus: TextFocus::None,
+            recording_hotkey: None,
+        };
         v.clamp_scroll();
         v
     }
@@ -1342,6 +2040,17 @@ mod tests {
             for (r, h) in &hits {
                 assert!(r.x >= 0.0 && r.x + r.w <= W && r.y + r.h > 0.0, "{}: {h:?} at {r:?}", page.title);
             }
+        }
+    }
+
+    #[test]
+    fn draw_does_not_panic_at_zero_or_tiny_sizes() {
+        for (tw, th) in [(0.0_f32, 0.0_f32), (240.0, 140.0)] {
+            let mut v = view("General", Pointer::default());
+            v.size = (tw, th);
+            v.clamp_scroll();
+            let mut hits = Vec::new();
+            crate::ui::painter::shot::take("settings-tiny", tw.max(1.0) as u32, th.max(1.0) as u32, |p| v.draw(p, true, &mut hits));
         }
     }
 

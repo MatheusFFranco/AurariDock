@@ -225,6 +225,8 @@ pub struct BarScene {
     /// Modular Smart Dock widget slots and their shared telemetry snapshot.
     pub widgets: Vec<super::slots::SlotSpec>,
     pub widget_data: super::slots::WidgetData,
+    /// Widget whose popover is currently open (highlighted with an active rim).
+    pub active_popover: Option<super::slots::WidgetId>,
     /// The tray icons kept on the dock (a missing picture leaves a gap).
     pub tray: Vec<Option<ID2D1Bitmap1>>,
     /// The "^" button when icons are kept off the dock: whether its
@@ -263,6 +265,12 @@ pub struct Bar {
     scene: Option<BarScene>,
     /// The part the highlight is on, to keep it there as the parts move.
     hovered: Option<BarHit>,
+    /// The part currently held down by the mouse button (tactile squish).
+    pressed: Option<BarHit>,
+    /// Responsive compacted widgets actually laid out & drawn on this bar.
+    effective_widgets: Vec<super::slots::SlotSpec>,
+    /// Number of promoted tray icons actually shown on this bar (rest spill to `^`).
+    shown_tray: usize,
     /// The strip the dock has along its edge (physical px).
     pub area: RectI,
     /// The strip Windows holds for this dock as an app bar, if any.
@@ -435,6 +443,9 @@ impl Bar {
             parts: DockParts::default(),
             hits: Vec::new(),
             hovered: None,
+            pressed: None,
+            effective_widgets: Vec::new(),
+            shown_tray: 0,
             lens: Lens::default(),
             scene: None,
             area,
@@ -687,23 +698,103 @@ impl Bar {
         self.show_hover(self.hovered, theme);
     }
 
+    pub fn set_pressed(&mut self, part: Option<BarHit>) {
+        self.pressed = part;
+    }
+
+    pub fn shown_tray(&self) -> usize {
+        self.shown_tray
+    }
+
+    pub fn effective_widgets(&self) -> &[super::slots::SlotSpec] {
+        &self.effective_widgets
+    }
+
     /// Puts the dock and its parts where the scene and the lens want them.
     fn lay_out(&mut self) {
         let Some(scene) = &self.scene else { return };
         let s = self.monitor.scale;
         let vertical = self.side.is_vertical();
         let span = if vertical { self.area.height() } else { self.area.width() } as f32 / s - 2.0 * self.shoulder();
-        let widget_lens: Vec<f32> = scene
-            .widgets
-            .iter()
-            .map(|slot| super::slots::measure_slot(slot, &scene.widget_data, vertical))
-            .collect();
+        let swell = rest_swell() + bump(&self.lens);
+        let button = BUTTON_W * self.icons;
+        let min_apps = scene.tasks.len().min(3);
+        let orig_chevron = scene.chevron.is_some();
+
+        fn fits_with(
+            thick: f32,
+            swell: f32,
+            span: f32,
+            vertical: bool,
+            button: f32,
+            scene: &BarScene,
+            widget_lens: &[f32],
+            shown_tray: usize,
+            chevron: bool,
+            keep_apps: usize,
+        ) -> bool {
+            let probe = Contents {
+                no_start: !scene.start,
+                tasks: keep_apps,
+                widgets: widget_lens,
+                tray: shown_tray,
+                chevron,
+                search: scene.search,
+                mic: scene.mic.is_some(),
+                lang: scene.lang.is_some(),
+                net: scene.net.is_some(),
+                net_speed: scene.net_rates.is_some(),
+                sound: scene.sound.is_some(),
+                quick: scene.quick,
+                battery: scene.battery.is_some(),
+                clock: scene.clock.is_some(),
+                desktop: scene.desktop,
+            };
+            let p = layout_dock(thick + swell, span, vertical, probe, button);
+            p.len <= span && p.tasks.len() == keep_apps
+        }
+        let measure_all = |eff: &[super::slots::SlotSpec]| -> Vec<f32> {
+            eff.iter().map(|slot| super::slots::measure_slot(slot, &scene.widget_data, vertical)).collect()
+        };
+
+        // 3-tier responsive compaction so widgets, tray, battery & clock never clip off-screen.
+        let mut eff = scene.widgets.clone();
+        let mut shown_tray = scene.tray.len();
+        let mut chevron = orig_chevron;
+        let mut widget_lens = measure_all(&eff);
+
+        // Tier 1: downgrade widget variants Default -> Compact -> IconOnly.
+        if !fits_with(self.thick, swell, span, vertical, button, scene, &widget_lens, shown_tray, chevron, min_apps) {
+            for slot in &mut eff {
+                if slot.variant == super::slots::SlotVariant::Default {
+                    slot.variant = super::slots::SlotVariant::Compact;
+                }
+            }
+            widget_lens = measure_all(&eff);
+        }
+        if !fits_with(self.thick, swell, span, vertical, button, scene, &widget_lens, shown_tray, chevron, min_apps) {
+            for slot in &mut eff {
+                slot.variant = super::slots::SlotVariant::IconOnly;
+            }
+            widget_lens = measure_all(&eff);
+        }
+        // Tier 2: spill excess promoted tray icons into the `^` overflow chevron.
+        while !fits_with(self.thick, swell, span, vertical, button, scene, &widget_lens, shown_tray, chevron, min_apps) && shown_tray > 0 {
+            shown_tray -= 1;
+            chevron = true;
+        }
+        // Tier 3: if still overflowing with 0 apps guaranteed, trim trailing widgets.
+        while !fits_with(self.thick, swell, span, vertical, button, scene, &widget_lens, shown_tray, chevron, 0) && !eff.is_empty() {
+            eff.pop();
+            widget_lens.pop();
+        }
+
         let contents = Contents {
             no_start: !scene.start,
             tasks: scene.tasks.len(),
             widgets: &widget_lens,
-            tray: scene.tray.len(),
-            chevron: scene.chevron.is_some(),
+            tray: shown_tray,
+            chevron,
             search: scene.search,
             mic: scene.mic.is_some(),
             lang: scene.lang.is_some(),
@@ -715,9 +806,10 @@ impl Bar {
             clock: scene.clock.is_some(),
             desktop: scene.desktop,
         };
-        let swell = rest_swell() + bump(&self.lens);
-        let parts = layout_dock(self.thick + swell, span, vertical, contents, BUTTON_W * self.icons);
+        let parts = layout_dock(self.thick + swell, span, vertical, contents, button);
         let parts = if self.full { stretch(&parts, span, vertical) } else { parts };
+        self.effective_widgets = eff;
+        self.shown_tray = shown_tray;
         let dock = self.dock_for(parts.len, swell);
         let rest = self.dock_for(parts.len, rest_swell());
         self.rest = Some(rest);
@@ -764,8 +856,9 @@ impl Bar {
             w: dock.width() as f32 / s - 2.0 * dx,
             h: dock.height() as f32 / s - 2.0 * dy,
         };
-        let look = Look { theme, side: self.side, lens: self.lens, hair: 1.0 / s, icons: self.icons, radius: self.radius_dip() };
-        let res = draw_on(self.visual.content_surface(), &dev.dwrite, text, theme, s, |p| paint(p, &self.parts, body, scene, &look));
+        let look = Look { theme, side: self.side, lens: self.lens, hair: 1.0 / s, icons: self.icons, radius: self.radius_dip(), pressed: self.pressed };
+        let eff_widgets = &self.effective_widgets;
+        let res = draw_on(self.visual.content_surface(), &dev.dwrite, text, theme, s, |p| paint(p, &self.parts, body, scene, eff_widgets, &look));
         if let Err(e) = res {
             log::debug(&format!("taskbar draw failed: {e}"));
         }
@@ -775,7 +868,7 @@ impl Bar {
     pub fn show_hover(&mut self, part: Option<BarHit>, theme: &Theme) {
         let part = match part {
             Some(BarHit::Widget(w))
-                if self.scene.as_ref().and_then(|s| s.widgets.get(w)).is_some_and(|slot| !slot.id.interactive()) =>
+                if self.effective_widgets.get(w).is_some_and(|slot| !slot.id.interactive()) =>
             {
                 None
             }
@@ -805,13 +898,7 @@ impl Bar {
                     let room = if vertical { cell.w } else { cell.h };
                     wide_highlight(cell, self.side, two_line_across(self.thick, room))
                 }
-                BarHit::Widget(_) => {
-                    if vertical {
-                        RectF { x: cell.x + 3.6, y: cell.y + 2.5, w: (cell.w - 7.2).max(4.0), h: (cell.h - 5.0).max(4.0) }
-                    } else {
-                        RectF { x: cell.x + 2.5, y: cell.y + 6.0, w: (cell.w - 5.0).max(4.0), h: (cell.h - 12.0).max(4.0) }
-                    }
-                }
+                BarHit::Widget(_) => super::slots::pill_rect(cell, vertical),
                 BarHit::Battery | BarHit::Desktop => wide_highlight(cell, self.side, self.thick - 2.0 * WIDE_INSET),
                 _ => highlight_rect(cell, self.side, if grows { 1.0 + GROWTH } else { 1.0 } * if app { self.icons } else { 1.0 }),
             };
@@ -971,6 +1058,8 @@ struct Look<'a> {
     icons: f32,
     /// Its corners (DIP): square while it lies flat.
     radius: f32,
+    /// Part held down right now for subtle press squish.
+    pressed: Option<BarHit>,
 }
 
 impl Look<'_> {
@@ -981,7 +1070,7 @@ impl Look<'_> {
     }
 }
 
-fn paint(p: &mut Painter, parts: &DockParts, body: RectF, scene: &BarScene, look: &Look) {
+fn paint(p: &mut Painter, parts: &DockParts, body: RectF, scene: &BarScene, eff_widgets: &[super::slots::SlotSpec], look: &Look) {
     let (theme, side, hair) = (look.theme, look.side, look.hair);
     // Subtle Liquid Glass surface finish for floating island docks.
     if look.radius > 0.0 {
@@ -995,13 +1084,15 @@ fn paint(p: &mut Painter, parts: &DockParts, body: RectF, scene: &BarScene, look
     let (lit, dark) = (rim_point(body, 0.0, 0.0, side), rim_point(body, look.radius, 0.0, side));
     p.fading_stroke(&rim_path(body, look.radius, hair / 2.0, side), hair, RIM, lit, dark);
     if has_room(parts.start) {
-        windows_logo(p, parts.start, logo_colours(scene.start_logo, scene.accent), look.zoom(parts.start));
+        let press_k = if look.pressed == Some(BarHit::Start) { 0.92 } else { 1.0 };
+        windows_logo(p, parts.start, logo_colours(scene.start_logo, scene.accent), look.zoom(parts.start) * press_k);
     }
     if let Some(cell) = parts.search {
-        p.icon(GLYPH_SEARCH, cell, SEARCH_ICON * look.zoom(cell), theme.text);
+        let press_k = if look.pressed == Some(BarHit::Search) { 0.92 } else { 1.0 };
+        p.icon(GLYPH_SEARCH, cell, SEARCH_ICON * look.zoom(cell) * press_k, theme.text);
     }
-    for (cell, t) in parts.tasks.iter().zip(&scene.tasks) {
-        task(p, *cell, t, scene.accent, look);
+    for (idx, (cell, t)) in parts.tasks.iter().zip(&scene.tasks).enumerate() {
+        task(p, *cell, t, scene.accent, look, look.pressed == Some(BarHit::Task(idx)));
     }
     if let Some(more) = parts.more {
         p.icon(GLYPH_MORE, more, ICON * 0.75 * look.icons, theme.text);
@@ -1016,8 +1107,25 @@ fn paint(p: &mut Painter, parts: &DockParts, body: RectF, scene: &BarScene, look
     if d.w > 0.0 && d.h > 0.0 {
         p.round_rect(line, 0.5, faint);
     }
-    for (cell, slot) in parts.widgets.iter().zip(&scene.widgets) {
-        super::slots::paint_slot(p, *cell, slot, &scene.widget_data, theme, scene.accent, side.is_vertical());
+    for (wi, (cell, slot)) in parts.widgets.iter().zip(eff_widgets).enumerate() {
+        let active = scene.active_popover == Some(slot.id);
+        if look.pressed == Some(BarHit::Widget(wi)) {
+            let cx = cell.x + cell.w / 2.0;
+            let cy = cell.y + cell.h / 2.0;
+            let m = windows::Foundation::Numerics::Matrix3x2 {
+                m11: 0.94,
+                m12: 0.0,
+                m21: 0.0,
+                m22: 0.94,
+                m31: cx * 0.06,
+                m32: cy * 0.06,
+            };
+            let prev = p.push_transform(m);
+            super::slots::paint_slot_active(p, *cell, slot, &scene.widget_data, theme, scene.accent, side.is_vertical(), active);
+            p.pop_transform(prev);
+        } else {
+            super::slots::paint_slot_active(p, *cell, slot, &scene.widget_data, theme, scene.accent, side.is_vertical(), active);
+        }
     }
     let wd = parts.widget_divider;
     if wd.w > 0.0 && wd.h > 0.0 {
@@ -1080,7 +1188,7 @@ fn desktop_mark(cell: RectF, side: Side) -> RectF {
 
 /// One app's button: its background when in front or flashing, its icon
 /// (or a plain app glyph), and the running pill.
-fn task(p: &mut Painter, cell: RectF, t: &TaskCell, accent: Rgba, look: &Look) {
+fn task(p: &mut Painter, cell: RectF, t: &TaskCell, accent: Rgba, look: &Look, is_pressed: bool) {
     let (theme, side) = (look.theme, look.side);
     let back = if t.flashing {
         Some(Rgba(accent.0, accent.1, accent.2, FLASH_ALPHA))
@@ -1089,7 +1197,7 @@ fn task(p: &mut Painter, cell: RectF, t: &TaskCell, accent: Rgba, look: &Look) {
     } else {
         None
     };
-    let zoom = look.zoom(cell);
+    let zoom = look.zoom(cell) * if is_pressed { 0.92 } else { 1.0 };
     if let Some(c) = back {
         p.round_rect(highlight_rect(cell, side, zoom), HIGHLIGHT_RADIUS * zoom, c);
     }
@@ -1584,13 +1692,14 @@ mod tests {
                 tasks,
                 widgets: Vec::new(),
                 widget_data: super::super::slots::WidgetData::default(),
+                active_popover: None,
                 tray: Vec::new(),
                 chevron: Some(false),
                 desktop: true,
                 desktop_line: true,
             };
-            let look = Look { theme: &theme, side: Side::Bottom, lens, hair: 0.5, icons: 1.0, radius: DOCK_RADIUS };
-            paint(p, &parts, RectF { x: 0.0, y: h - thick, w, h: thick }, &scene, &look);
+            let look = Look { theme: &theme, side: Side::Bottom, lens, hair: 0.5, icons: 1.0, radius: DOCK_RADIUS, pressed: None };
+            paint(p, &parts, RectF { x: 0.0, y: h - thick, w, h: thick }, &scene, &scene.widgets, &look);
         });
     }
 

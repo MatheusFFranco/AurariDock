@@ -51,6 +51,10 @@ pub enum WidgetId {
     DayProgress,
     MonthProgress,
     YearProgress,
+    Awake,
+    PowerPlan,
+    BluetoothBattery,
+    Ping,
     // Media & Audio
     Media,
     MediaCompact,
@@ -65,6 +69,9 @@ pub enum WidgetId {
     Search,
     Commands,
     Screenshot,
+    ColorPicker,
+    PixelRuler,
+    Studio,
     // Clocks (11)
     Clock,
     FlipClock,
@@ -93,6 +100,7 @@ pub enum WidgetId {
     WhatsApp,
     Currency,
     Calendar,
+    Clipboard,
     // Mail (1)
     Gmail,
     // Layout
@@ -149,6 +157,10 @@ pub const CATALOG: &[SlotMeta] = &[
     SlotMeta { key: "day_progress", id: WidgetId::DayProgress, category: SlotCategory::System, title: k!("Day progress"), desc: k!("Visual dot progress of the current day") },
     SlotMeta { key: "month_progress", id: WidgetId::MonthProgress, category: SlotCategory::System, title: k!("Month progress"), desc: k!("Visual dot progress of the current month") },
     SlotMeta { key: "year_progress", id: WidgetId::YearProgress, category: SlotCategory::System, title: k!("Year progress"), desc: k!("Visual dot progress of the current year") },
+    SlotMeta { key: "awake", id: WidgetId::Awake, category: SlotCategory::System, title: k!("Keep awake"), desc: k!("Prevent sleep and display dimming in one click") },
+    SlotMeta { key: "power_plan", id: WidgetId::PowerPlan, category: SlotCategory::System, title: k!("Power plan"), desc: k!("Switch between Power saver, Balanced and High performance") },
+    SlotMeta { key: "bt_battery", id: WidgetId::BluetoothBattery, category: SlotCategory::System, title: k!("Bluetooth battery"), desc: k!("Battery level of connected headphones, mice or controllers") },
+    SlotMeta { key: "ping", id: WidgetId::Ping, category: SlotCategory::System, title: k!("Ping latency"), desc: k!("Live network latency pill with history graph") },
     // --- Media & Audio ---
     SlotMeta { key: "media", id: WidgetId::Media, category: SlotCategory::MediaAudio, title: k!("Now playing"), desc: k!("Full now playing pill with playback controls panel") },
     SlotMeta { key: "media_compact", id: WidgetId::MediaCompact, category: SlotCategory::MediaAudio, title: k!("Now playing compact"), desc: k!("Shorter track pill for tighter docks") },
@@ -163,6 +175,10 @@ pub const CATALOG: &[SlotMeta] = &[
     SlotMeta { key: "search", id: WidgetId::Search, category: SlotCategory::AppsFiles, title: k!("Quick search"), desc: k!("Open Aurari Dock Search directly from the dock") },
     SlotMeta { key: "commands", id: WidgetId::Commands, category: SlotCategory::AppsFiles, title: k!("Commands"), desc: k!("Quick system actions launcher (Lock, Sleep, Settings…)") },
     SlotMeta { key: "screenshot", id: WidgetId::Screenshot, category: SlotCategory::AppsFiles, title: k!("Screenshot capture"), desc: k!("Capture a region or full screen from the dock") },
+    SlotMeta { key: "color_picker", id: WidgetId::ColorPicker, category: SlotCategory::AppsFiles, title: k!("Color picker"), desc: k!("Pick any screen pixel as HEX/RGB with magnifier loupe") },
+    SlotMeta { key: "pixel_ruler", id: WidgetId::PixelRuler, category: SlotCategory::AppsFiles, title: k!("Pixel ruler"), desc: k!("Measure distances and boxes in pixels across the screen") },
+    SlotMeta { key: "studio", id: WidgetId::Studio, category: SlotCategory::AppsFiles, title: k!("Aurari Studio"), desc: k!("Quick launcher for notes, Canvas boards and Graph view") },
+    SlotMeta { key: "divider", id: WidgetId::Divider, category: SlotCategory::AppsFiles, title: k!("Divider"), desc: k!("Thin visual separator line between dock widgets") },
     // --- Clocks ---
     SlotMeta { key: "clock", id: WidgetId::Clock, category: SlotCategory::Clocks, title: k!("Digital clock"), desc: k!("Crisp digital time and short date pill") },
     SlotMeta { key: "flip_clock", id: WidgetId::FlipClock, category: SlotCategory::Clocks, title: k!("Flip clock"), desc: k!("Retro split-flap dark tiles for hours and minutes") },
@@ -191,6 +207,7 @@ pub const CATALOG: &[SlotMeta] = &[
     SlotMeta { key: "whatsapp", id: WidgetId::WhatsApp, category: SlotCategory::Productivity, title: k!("WhatsApp"), desc: k!("Unread WhatsApp badge and message preview from Windows notifications") },
     SlotMeta { key: "currency", id: WidgetId::Currency, category: SlotCategory::Productivity, title: k!("Currency"), desc: k!("Live USD/EUR/GBP to BRL exchange rates") },
     SlotMeta { key: "calendar", id: WidgetId::Calendar, category: SlotCategory::Productivity, title: k!("Calendar"), desc: k!("Next Google Calendar or iCal event with live countdown") },
+    SlotMeta { key: "clipboard", id: WidgetId::Clipboard, category: SlotCategory::Productivity, title: k!("Clipboard & snippets"), desc: k!("Recent copies and reusable text snippets on the dock") },
     // --- Mail ---
     SlotMeta { key: "gmail", id: WidgetId::Gmail, category: SlotCategory::Mail, title: k!("Gmail"), desc: k!("Unread count and inbox preview from notifications or Gmail") },
 ];
@@ -256,6 +273,14 @@ impl WidgetId {
             "currency" | "fx" | "brl" => Some(WidgetId::Currency),
             "calendar" | "cal" | "events" => Some(WidgetId::Calendar),
             "gmail" | "mail" => Some(WidgetId::Gmail),
+            "awake" | "caffeine" | "keep_awake" => Some(WidgetId::Awake),
+            "power_plan" | "power" => Some(WidgetId::PowerPlan),
+            "bt_battery" | "bluetooth_battery" | "bt" => Some(WidgetId::BluetoothBattery),
+            "ping" | "latency" => Some(WidgetId::Ping),
+            "color_picker" | "eyedropper" | "color" => Some(WidgetId::ColorPicker),
+            "pixel_ruler" | "ruler" | "measure" => Some(WidgetId::PixelRuler),
+            "studio" | "aurari_studio" => Some(WidgetId::Studio),
+            "clipboard" | "snippets" | "clip" => Some(WidgetId::Clipboard),
             "divider" | "sep" | "|" => Some(WidgetId::Divider),
             _ => None,
         }
@@ -293,6 +318,9 @@ impl WidgetId {
             WidgetId::Storage => ServiceMask::STORAGE,
             WidgetId::RecycleBin => ServiceMask::RECYCLE,
             WidgetId::Recent => ServiceMask::RECENT,
+            WidgetId::PowerPlan => ServiceMask::POWER_PLAN,
+            WidgetId::BluetoothBattery => ServiceMask::BT_BATTERY,
+            WidgetId::Ping => ServiceMask::PING,
             _ => ServiceMask::NONE,
         }
     }
@@ -417,6 +445,14 @@ pub struct WidgetData {
     pub notes: Vec<Note>,
     /// Upcoming iCal + Google Calendar OAuth events.
     pub upcoming_events: Vec<(Rgba, Event)>,
+    /// Whether Keep Awake (`SetThreadExecutionState`) is currently active.
+    pub awake: bool,
+    /// Recently picked screen colors (`data\colors.json`).
+    pub recent_colors: Vec<crate::tools::color_picker::PickedColor>,
+    /// Latest non-private text copies from clipboard history.
+    pub recent_clips: Vec<String>,
+    /// Saved reusable text snippets (`data\snippets.json`).
+    pub snippets: Vec<crate::clipboard::snippets::Snippet>,
 }
 
 /// Measures the length (DIP along the dock) of one widget slot.
@@ -448,6 +484,14 @@ pub fn measure_slot(slot: &SlotSpec, data: &WidgetData, vertical: bool) -> f32 {
         WidgetId::Dnd | WidgetId::ThemeToggle | WidgetId::Keyboard | WidgetId::Search | WidgetId::Commands | WidgetId::Screenshot => 36.0,
         WidgetId::Notifications => if data.unread_notifs > 0 { 48.0 } else { 36.0 },
         WidgetId::DayProgress | WidgetId::MonthProgress | WidgetId::YearProgress => 68.0,
+        WidgetId::Awake => if data.awake { 54.0 } else { 36.0 },
+        WidgetId::PowerPlan => 62.0,
+        WidgetId::BluetoothBattery => 62.0,
+        WidgetId::Ping => 64.0,
+        WidgetId::ColorPicker => 48.0,
+        WidgetId::PixelRuler => 36.0,
+        WidgetId::Studio => 68.0,
+        WidgetId::Clipboard => 48.0,
         WidgetId::Media => if data.media.is_some() { 134.0 } else { 38.0 },
         WidgetId::MediaCompact => if data.media.is_some() { 92.0 } else { 36.0 },
         WidgetId::MediaMini => 36.0,
@@ -466,13 +510,13 @@ pub fn measure_slot(slot: &SlotSpec, data: &WidgetData, vertical: bool) -> f32 {
         WidgetId::Today => 78.0,
         WidgetId::WeekStrip => 112.0,
         WidgetId::ClockWeather => 104.0,
-        WidgetId::WorldClocks => 92.0,
+        WidgetId::WorldClocks => 104.0,
         WidgetId::WorldTime => 76.0,
         WidgetId::Weather => 60.0,
         WidgetId::WeatherDetails => 108.0,
         WidgetId::TodayForecast => 86.0,
         WidgetId::WeatherStatus => 106.0,
-        WidgetId::Hourly => 112.0,
+        WidgetId::Hourly => 124.0,
         WidgetId::SunriseSunset => 76.0,
         WidgetId::Pomodoro => 72.0,
         WidgetId::Timer => 72.0,
@@ -511,51 +555,75 @@ pub fn load_color(pct: u8, accent: Rgba) -> Rgba {
 /// Frosted LumaBar-style micro-pill geometry inside a dock `cell`.
 pub fn pill_rect(cell: RectF, vertical: bool) -> RectF {
     if vertical {
+        let w = (cell.w - 7.2).max(4.0);
         RectF {
-            x: cell.x + 3.6,
+            x: cell.x + (cell.w - w) / 2.0,
             y: cell.y + 2.5,
-            w: (cell.w - 7.2).max(4.0),
+            w,
             h: (cell.h - 5.0).max(4.0),
         }
     } else {
+        let h = (cell.h - 12.0).clamp(26.0, 32.0).min((cell.h - 4.0).max(4.0));
         RectF {
             x: cell.x + 2.5,
-            y: cell.y + 6.0,
+            y: cell.y + (cell.h - h) / 2.0,
             w: (cell.w - 5.0).max(4.0),
-            h: (cell.h - 12.0).max(4.0),
+            h,
         }
     }
 }
 
 /// Paints the layered frosted glass pill container common to every interactive widget slot.
 pub fn paint_pill_frame(p: &mut Painter, pill: RectF, theme: &Theme) {
-    let dark = u16::from(theme.text.0) + u16::from(theme.text.1) + u16::from(theme.text.2) > 380;
-    let fill = if dark {
-        Rgba(0x00, 0x00, 0x00, 0x32)
-    } else {
-        Rgba(0xFF, 0xFF, 0xFF, 0x48)
-    };
-    let rim = Rgba(theme.text.0, theme.text.1, theme.text.2, if dark { 0x22 } else { 0x20 });
-    let r = 9.0_f32.min(pill.h / 2.0);
-    p.round_rect(pill, r, fill);
-    p.sheen(pill, r, theme.text, if dark { 0x16 } else { 0x28 });
-    p.round_rect_stroke(pill, r, 0.85, rim);
+    paint_pill_frame_active(p, pill, theme, false, theme.accent);
 }
 
-/// Soft radial accent aura clipped inside a widget pill so active widgets feel
-/// alive and distinctive without bleeding outside their rounded border.
+/// Paints the pill container with an optional accented active rim/tint when its popover is open.
+pub fn paint_pill_frame_active(p: &mut Painter, pill: RectF, theme: &Theme, active: bool, accent: Rgba) {
+    let dark = u16::from(theme.text.0) + u16::from(theme.text.1) + u16::from(theme.text.2) > 380;
+    let fill = if active {
+        Rgba(accent.0, accent.1, accent.2, 0x22)
+    } else if dark {
+        Rgba(0x00, 0x00, 0x00, 0x36)
+    } else {
+        Rgba(0xFF, 0xFF, 0xFF, 0x56)
+    };
+    let r = 9.0_f32.min(pill.h / 2.0);
+    // Subtle dark outer hairline keeps floating pills crisp over bright wallpapers.
+    let outer = RectF { x: pill.x - 0.5, y: pill.y - 0.5, w: pill.w + 1.0, h: pill.h + 1.0 };
+    p.round_rect_stroke(outer, (r + 0.5).min(outer.h / 2.0), 0.75, Rgba(0, 0, 0, if dark { 0x36 } else { 0x16 }));
+    p.round_rect(pill, r, fill);
+    // Crisp top specular highlight limited to the top 45% of pill height.
+    p.sheen(RectF { h: (pill.h * 0.45).max(4.0), ..pill }, r, theme.text, if dark { 0x18 } else { 0x2C });
+    let rim = if active {
+        Rgba(accent.0, accent.1, accent.2, 0xAA)
+    } else {
+        Rgba(theme.text.0, theme.text.1, theme.text.2, if dark { 0x24 } else { 0x22 })
+    };
+    p.round_rect_stroke(pill, r, if active { 1.1 } else { 0.85 }, rim);
+}
+
+/// Soft radial accent aura strictly bounded to the pill's rounded corners (zero bleed).
 pub fn paint_pill_glow(p: &mut Painter, pill: RectF, color: Rgba, alpha: u8) {
     if alpha == 0 {
         return;
     }
-    p.push_clip(pill);
-    p.glow(
-        pill.x + pill.w * 0.28,
-        pill.y + pill.h * 0.5,
-        pill.w.max(pill.h) * 0.68,
-        Rgba(color.0, color.1, color.2, alpha),
-    );
-    p.pop_clip();
+    let r = 9.0_f32.min(pill.h / 2.0);
+    p.pill_glow(pill, r, Rgba(color.0, color.1, color.2, alpha));
+}
+
+/// Crisp capsule badge sized tightly to its text width (`max_w` prevents pill overflow).
+pub fn paint_fitted_badge(p: &mut Painter, pill_right: f32, cy: f32, h: f32, max_w: f32, bg: Rgba, text: &str) {
+    let st = crate::ui::painter::TextStyle {
+        size: 9.5,
+        weight: 700,
+        align: crate::ui::painter::Align::Center,
+        mono: true,
+        ..crate::ui::painter::TextStyle::default()
+    };
+    let bw = (p.text_width(text, &st).ceil() + 10.0).clamp(18.0, max_w.max(18.0));
+    let r = RectF { x: pill_right - bw, y: cy - h / 2.0, w: bw, h };
+    paint_badge_capsule(p, r, bg, text);
 }
 
 /// Crisp high-contrast rounded capsule badge (for unread counters, status tags, etc.).
@@ -577,6 +645,12 @@ pub fn paint_badge_capsule(p: &mut Painter, r: RectF, bg: Rgba, text: &str) {
 
 /// Paints one Smart Dock widget slot inside `cell`.
 pub fn paint_slot(p: &mut Painter, cell: RectF, slot: &SlotSpec, data: &WidgetData, theme: &Theme, accent: Rgba, vertical: bool) {
+    paint_slot_active(p, cell, slot, data, theme, accent, vertical, false);
+}
+
+/// Paints one Smart Dock widget slot inside `cell`, optionally highlighted as active (popover open).
+#[allow(clippy::too_many_arguments)]
+pub fn paint_slot_active(p: &mut Painter, cell: RectF, slot: &SlotSpec, data: &WidgetData, theme: &Theme, accent: Rgba, vertical: bool, active: bool) {
     if slot.id == WidgetId::Divider {
         let faint = Rgba(theme.subtext.0, theme.subtext.1, theme.subtext.2, 0x48);
         let line = if vertical {
@@ -589,7 +663,7 @@ pub fn paint_slot(p: &mut Painter, cell: RectF, slot: &SlotSpec, data: &WidgetDa
     }
 
     let pill = pill_rect(cell, vertical);
-    paint_pill_frame(p, pill, theme);
+    paint_pill_frame_active(p, pill, theme, active, accent);
     let compact = vertical || slot.variant == SlotVariant::IconOnly;
 
     match slot.id {
@@ -620,6 +694,7 @@ pub fn paint_slot(p: &mut Painter, cell: RectF, slot: &SlotSpec, data: &WidgetDa
         | WidgetId::WhatsApp
         | WidgetId::Currency
         | WidgetId::Calendar
+        | WidgetId::Clipboard
         | WidgetId::Gmail => widgets_prod::paint_prod(p, pill, slot.id, data, theme, accent, compact),
 
         _ => widgets_sys::paint_system(p, pill, slot, data, theme, accent, compact),
@@ -650,7 +725,7 @@ mod tests {
         for meta in CATALOG {
             assert_eq!(WidgetId::from_key(meta.key), Some(meta.id), "key {}", meta.key);
         }
-        assert_eq!(CATALOG.len(), 58);
+        assert_eq!(CATALOG.len(), 67);
     }
 
     #[test]

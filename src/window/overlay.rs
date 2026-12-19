@@ -116,9 +116,18 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
         }
 
         if !app.is_null() {
+            const WM_DISPLAYCHANGE_MSG: u32 = 0x007E;
+            const WM_DPICHANGED_MSG: u32 = 0x02E0;
+            thread_local! {
+                static PENDING_DISPLAY: Cell<bool> = const { Cell::new(false) };
+            }
             if BUSY.get() {
                 if msg == WM_APP_EVENT {
                     PENDING_DRAIN.set(true);
+                    return LRESULT(0);
+                }
+                if msg == WM_DISPLAYCHANGE_MSG || msg == WM_DPICHANGED_MSG {
+                    PENDING_DISPLAY.set(true);
                     return LRESULT(0);
                 }
             } else {
@@ -126,6 +135,9 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                 let handled = (*app).handle_message(msg, wparam, lparam);
                 while PENDING_DRAIN.replace(false) {
                     (*app).handle_message(WM_APP_EVENT, WPARAM(0), LPARAM(0));
+                }
+                if PENDING_DISPLAY.replace(false) {
+                    (*app).handle_message(WM_DISPLAYCHANGE_MSG, WPARAM(0), LPARAM(0));
                 }
                 BUSY.set(false);
                 if PENDING_QUIT.replace(false) {

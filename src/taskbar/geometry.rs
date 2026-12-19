@@ -142,16 +142,24 @@ pub fn beside(anchor: RectI, w: i32, h: i32, screen: RectI, gap: i32, side: Side
 }
 
 /// Where a panel (Windows' Search) goes to stay `gap` px clear of a dock
-/// along `side` in `area`: its new top-left, or None when it is clear.
-pub fn clear_of(panel: RectI, area: RectI, side: Side, gap: i32) -> Option<(i32, i32)> {
+/// along `side` in `area` and inside `screen`: its new top-left, or None when it is clear.
+pub fn clear_of(panel: RectI, area: RectI, screen: RectI, side: Side, gap: i32) -> Option<(i32, i32)> {
     let across = |a0: i32, a1: i32, b0: i32, b1: i32| a0 < b1 && b0 < a1;
     let (w, h) = (panel.right - panel.left, panel.bottom - panel.top);
     let (x, y) = (panel.left, panel.top);
     let spot = match side {
-        Side::Bottom if across(panel.left, panel.right, area.left, area.right) => (x, y.min(area.top - gap - h)),
-        Side::Top if across(panel.left, panel.right, area.left, area.right) => (x, y.max(area.bottom + gap)),
-        Side::Left if across(panel.top, panel.bottom, area.top, area.bottom) => (x.max(area.right + gap), y),
-        Side::Right if across(panel.top, panel.bottom, area.top, area.bottom) => (x.min(area.left - gap - w), y),
+        Side::Bottom if across(panel.left, panel.right, area.left, area.right) => {
+            (x, y.min(area.top - gap - h).max(screen.top))
+        }
+        Side::Top if across(panel.left, panel.right, area.left, area.right) => {
+            (x, y.max(area.bottom + gap).min((screen.bottom - h).max(screen.top)))
+        }
+        Side::Left if across(panel.top, panel.bottom, area.top, area.bottom) => {
+            (x.max(area.right + gap).min((screen.right - w).max(screen.left)), y)
+        }
+        Side::Right if across(panel.top, panel.bottom, area.top, area.bottom) => {
+            (x.min(area.left - gap - w).max(screen.left), y)
+        }
         _ => (x, y),
     };
     (spot != (x, y)).then_some(spot)
@@ -220,13 +228,16 @@ pub fn place_start_menu(
             let card_x = clamp_card_x(dock.left);
             let target_card_bottom = dock.top - gap;
             let mut target_y = target_card_bottom - card_bottom_off;
-            if valid_measured.is_some() {
-                // Keep the Start card's top (search bar) on-screen on very short displays.
-                let min_y = screen.top - card_top_off;
-                target_y = target_y.max(min_y);
-            } else if !full_canvas {
-                target_y = target_y.max(screen.top + gap);
-            }
+            // Keep the Start card's top (search bar) on-screen on very short displays.
+            // Full-canvas Windows 11 CoreWindows carry transparent empty padding above the card.
+            let min_y = if valid_measured.is_some() {
+                screen.top - card_top_off
+            } else if full_canvas {
+                screen.top - ph / 3
+            } else {
+                screen.top + gap
+            };
+            target_y = target_y.max(min_y);
             (card_x - card_offset_x, target_y)
         }
         Side::Top => {
@@ -244,7 +255,11 @@ pub fn place_start_menu(
         }
         Side::Left => {
             let card_x = clamp_card_x(dock.right + gap);
-            let target_y = if full_canvas {
+            let target_y = if valid_measured.is_some() {
+                let min_y = screen.top - card_top_off;
+                let max_y = (screen.bottom - gap - card_bottom_off).max(min_y);
+                (start_btn.top - card_top_off).clamp(min_y, max_y)
+            } else if full_canvas {
                 panel.top
             } else {
                 let min_y = screen.top + gap;
@@ -255,7 +270,11 @@ pub fn place_start_menu(
         }
         Side::Right => {
             let card_x = clamp_card_x(dock.left - gap - card_w);
-            let target_y = if full_canvas {
+            let target_y = if valid_measured.is_some() {
+                let min_y = screen.top - card_top_off;
+                let max_y = (screen.bottom - gap - card_bottom_off).max(min_y);
+                (start_btn.top - card_top_off).clamp(min_y, max_y)
+            } else if full_canvas {
                 panel.top
             } else {
                 let min_y = screen.top + gap;
@@ -267,8 +286,13 @@ pub fn place_start_menu(
     };
 
     // Keep CoreWindow's horizontal center strictly inside `screen` so Windows
-    // never fires WM_DPICHANGED from an adjacent monitor with different scaling.
-    let min_panel_x = screen.left + 1 - pw / 2;
+    // never fires WM_DPICHANGED from an adjacent monitor with different scaling,
+    // and cap extreme transparent overhang on ultrawide full-width docks.
+    let min_panel_x = if full_canvas && pw >= screen.width() - px(48.0) && dock.left <= screen.left + px(4.0) {
+        screen.left - pw / 4
+    } else {
+        screen.left + 1 - pw / 2
+    };
     let max_panel_x = screen.right - 1 - pw / 2;
     let x = raw_x.clamp(min_panel_x.min(max_panel_x), min_panel_x.max(max_panel_x));
 
@@ -336,17 +360,20 @@ mod tests {
         use super::{Side, clear_of};
         use crate::layout::RectI;
         let r = |left, top, right, bottom| RectI { left, top, right, bottom };
+        let screen = r(0, 0, 1920, 1080);
         let search = r(0, 142, 1000, 1080);
         // A dock along the bottom, 70 px of room.
-        assert_eq!(clear_of(search, r(0, 1010, 1920, 1080), Side::Bottom, 10), Some((0, 62)));
+        assert_eq!(clear_of(search, r(0, 1010, 1920, 1080), screen, Side::Bottom, 10), Some((0, 62)));
         // Already above it, or beside it: stays.
-        assert_eq!(clear_of(r(0, 62, 1000, 1000), r(0, 1010, 1920, 1080), Side::Bottom, 10), None);
-        assert_eq!(clear_of(search, r(1200, 1010, 1900, 1080), Side::Bottom, 10), None);
+        assert_eq!(clear_of(r(0, 62, 1000, 1000), r(0, 1010, 1920, 1080), screen, Side::Bottom, 10), None);
+        assert_eq!(clear_of(search, r(1200, 1010, 1900, 1080), screen, Side::Bottom, 10), None);
         // Docks on the other edges push it the other ways.
-        assert_eq!(clear_of(search, r(0, 0, 1920, 60), Side::Top, 10), None, "below a top dock already");
-        assert_eq!(clear_of(r(0, 0, 1000, 938), r(0, 0, 1920, 60), Side::Top, 10), Some((0, 70)));
-        assert_eq!(clear_of(search, r(0, 0, 60, 1080), Side::Left, 10), Some((70, 142)));
-        assert_eq!(clear_of(r(1000, 142, 1920, 1080), r(1860, 0, 1920, 1080), Side::Right, 10), Some((930, 142)));
+        assert_eq!(clear_of(search, r(0, 0, 1920, 60), screen, Side::Top, 10), None, "below a top dock already");
+        assert_eq!(clear_of(r(0, 0, 1000, 938), r(0, 0, 1920, 60), screen, Side::Top, 10), Some((0, 70)));
+        assert_eq!(clear_of(search, r(0, 0, 60, 1080), screen, Side::Left, 10), Some((70, 142)));
+        assert_eq!(clear_of(r(1000, 142, 1920, 1080), r(1860, 0, 1920, 1080), screen, Side::Right, 10), Some((930, 142)));
+        // Short laptop screen clamps search top to screen.top instead of negative y.
+        assert_eq!(clear_of(r(0, 50, 800, 768), r(0, 710, 1366, 768), r(0, 0, 1366, 768), Side::Bottom, 10), Some((0, 0)));
     }
 
     use super::*;

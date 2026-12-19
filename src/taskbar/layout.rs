@@ -131,11 +131,14 @@ pub fn layout_dock(thick: f32, max_len: f32, vertical: bool, contents: Contents<
     let start_len = if no_start { 0.0 } else { button };
     let fixed = DOCK_PAD + start_len + search_len + tail + DOCK_PAD;
 
-    // When the apps don't fit, keep a slot for "more".
+    // When the apps don't fit, keep a slot for "more" only if there is at least one app.
     let (shown, more) = if fixed + button * tasks as f32 <= max_len {
         (tasks, false)
+    } else if tasks == 0 {
+        (0, false)
     } else {
-        ((((max_len - fixed - button) / button).floor().max(0.0) as usize).min(tasks), true)
+        let s = (((max_len - fixed - button) / button).floor().max(0.0) as usize).min(tasks);
+        (s, s < tasks)
     };
 
     let mut at = DOCK_PAD;
@@ -429,5 +432,13 @@ mod tests {
     #[test]
     fn zero_tasks_still_place_the_start_button() {
         assert_eq!(layout_dock(48.0, 1536.0, false, ENDS, BUTTON_W).start.w, 36.0);
+    }
+
+    #[test]
+    fn narrow_dock_never_shows_more_with_zero_tasks() {
+        let widgets = [120.0, 120.0, 120.0];
+        let p = layout_dock(48.0, 200.0, false, Contents { tasks: 0, widgets: &widgets, clock: true, ..Contents::default() }, BUTTON_W);
+        assert!(p.tasks.is_empty());
+        assert!(p.more.is_none(), "never insert a useless More button when tasks == 0");
     }
 }

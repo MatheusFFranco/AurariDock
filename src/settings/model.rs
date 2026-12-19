@@ -52,6 +52,14 @@ pub enum Control {
     Player,
     /// The languages as chips (`general.language`).
     Language,
+    /// Inline Weather city input (`widgets.place`).
+    WeatherCity,
+    /// Global keyboard shortcuts reference card.
+    Shortcuts,
+    /// Export / Import / Restore defaults card.
+    Backup,
+    /// Health, permissions and privacy summary card.
+    Health,
 }
 
 pub struct Row {
@@ -91,6 +99,10 @@ impl Control {
                 | Control::About
                 | Control::Language
                 | Control::Player
+                | Control::WeatherCity
+                | Control::Shortcuts
+                | Control::Backup
+                | Control::Health
         )
     }
 }
@@ -283,6 +295,7 @@ pub fn pages() -> Vec<Page> {
                 row(k!("Volume"), "", toggle("popups", "volume", |c| c.popups.volume)),
                 row(k!("Microphone mute"), "", toggle("popups", "mic", |c| c.popups.mic)),
                 row(k!("Caps Lock"), "", toggle("popups", "caps_lock", |c| c.popups.caps_lock)),
+                row(k!("Num Lock"), "", toggle("popups", "num_lock", |c| c.popups.num_lock)),
                 row(k!("Brightness"), "", toggle("popups", "brightness", |c| c.popups.brightness)),
                 row(k!("Bluetooth devices"), "", toggle("popups", "bluetooth", |c| c.popups.bluetooth)),
                 row(k!("Bluetooth devices disconnecting"), "", toggle("popups", "bluetooth_gone", |c| c.popups.bluetooth_gone)),
@@ -517,6 +530,11 @@ pub fn pages() -> Vec<Page> {
                             get: |c| c.widgets.units.name(),
                         },
                     ),
+                    row(
+                        k!("Weather city"),
+                        k!("Used by the Weather widgets on the Island and the Dock"),
+                        Control::WeatherCity,
+                    ),
                     row(k!("Task Manager rows"), k!("Apps listed in the Task Manager tab"), slider("taskmgr", "rows", 4.0, 12.0, 1.0, "", |c| c.taskmgr.rows as f32)).apart(),
                     row(
                         k!("Task Manager order"),
@@ -594,6 +612,9 @@ pub fn pages() -> Vec<Page> {
             subtitle: k!("Where things are kept, and the version"),
             colour: Rgba(0xA0, 0x71, 0x4F, 0xFF),
             rows: vec![
+                row(k!("Health & permissions"), k!("Status of Windows integration and local privacy"), Control::Health),
+                row(k!("Shortcuts guide"), k!("Global keys available from any app"), Control::Shortcuts),
+                row(k!("Backup & reset"), k!("Export, import or restore default settings"), Control::Backup),
                 row(k!("Data folder"), k!("Settings and clipboard history live here"), Control::DataFolder),
                 row(k!("Updates"), "", Control::Updates),
                 row(k!("About & licenses"), k!("Open-source attribution and MIT license"), Control::About),
@@ -716,7 +737,7 @@ mod tests {
         assert_eq!(cards_of("Appearance"), [0..1, 1..5, 5..9, 9..12]);
         let behaviour = cards_of("Behaviour");
         assert_eq!((behaviour.len(), behaviour[0].clone()), (1, 0..3));
-        assert_eq!(cards_of("Data & about"), [0..1, 1..2, 2..3]);
+        assert_eq!(cards_of("Data & about"), [0..1, 1..2, 2..3, 3..4, 4..5, 5..6]);
         let tabs = cards_of("Tabs");
         assert_eq!(tabs[0], 0..PANELS.len(), "tabs on and off share the first card");
     }

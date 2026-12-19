@@ -129,6 +129,11 @@ impl Glide {
         self.target = (self.target + by).clamp(0.0, max.max(0.0));
     }
 
+    /// Sets the target directly without clamping (for signed 2D camera offsets).
+    pub fn goto_unbounded(&mut self, target: f32) {
+        self.target = target;
+    }
+
     /// The scrolled thing got shorter (or longer): the target stays inside it.
     pub fn limit(&mut self, max: f32) {
         self.target = self.target.clamp(0.0, max.max(0.0));

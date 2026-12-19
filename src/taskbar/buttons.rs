@@ -6,7 +6,7 @@ use windows::Win32::Foundation::{LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::System::SystemServices::MK_LBUTTON;
 use windows::Win32::Graphics::Direct2D::ID2D1Bitmap1;
 use windows::Win32::System::SystemInformation::GetTickCount64;
-use windows::Win32::UI::Input::KeyboardAndMouse::{TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent};
+use windows::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent};
 use windows::Win32::UI::WindowsAndMessaging::{
     KillTimer, SHELLHOOKINFO, SetTimer, WM_CAPTURECHANGED, WM_CLOSE, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_RBUTTONUP, WM_TIMER,
 };
@@ -16,6 +16,7 @@ use super::flyout::{self, Flyout, FlyoutKind, MenuOf, MenuRowKind, RowHit};
 use super::geometry;
 use super::jumplist::{self, JumpAction};
 use super::pins::{self, PinTarget};
+use super::popover::PopoverAction;
 use super::tasks::{self, Group, TaskClick, TaskWindow, click_action};
 use super::tray::host::Icon;
 use super::{Host, LANG_MS, TIMER_FADE, TIMER_LANG, TIMER_TRAY_MENU, WM_MOUSELEAVE, badges, icons, lang, point, relaunch, winwatch};
@@ -1030,7 +1031,7 @@ impl Host {
     /// or runs instant 1-click actions for direct toggle/launcher widgets.
     pub(super) fn toggle_widget_popover(&mut self, i: usize, slot_idx: usize) {
         use super::slots::WidgetId;
-        let Some(slot) = self.slots.get(slot_idx).cloned() else { return };
+        let Some(slot) = self.bars[i].effective_widgets().get(slot_idx).cloned() else { return };
         if !slot.id.interactive() {
             return;
         }
@@ -1051,7 +1052,7 @@ impl Host {
                 return;
             }
             WidgetId::Search => {
-                self.tx.send(AppEvent::OpenTab(crate::panels::PanelId::Search));
+                self.tx.send(AppEvent::OpenPalette);
                 return;
             }
             WidgetId::Notifications => {
@@ -1064,6 +1065,20 @@ impl Host {
                     let _ = a.set_mic_mute(!muted);
                     self.refresh_mic();
                 }
+                return;
+            }
+            WidgetId::Awake => {
+                self.widget_data.awake = !self.widget_data.awake;
+                super::metrics::set_awake(self.widget_data.awake);
+                self.redraw_all();
+                return;
+            }
+            WidgetId::PixelRuler => {
+                self.tx.send(AppEvent::OpenPixelRuler);
+                return;
+            }
+            WidgetId::Studio => {
+                self.tx.send(AppEvent::OpenVaultStudio { rel_path: None });
                 return;
             }
             _ => {}
@@ -1081,10 +1096,13 @@ impl Host {
             return;
         }
         let Some(anchor) = self.bars[i].part_on_screen(BarHit::Widget(slot_idx)) else { return };
-        let outputs = if slot.id == super::slots::WidgetId::Audio {
-            crate::controls::audio::Audio::new().map(|a| a.list_outputs()).unwrap_or_default()
+        let (outputs, apps) = if slot.id == super::slots::WidgetId::Audio {
+            match crate::controls::audio::Audio::new() {
+                Ok(a) => (a.list_outputs(), a.apps()),
+                Err(_) => (Vec::new(), Vec::new()),
+            }
         } else {
-            Vec::new()
+            (Vec::new(), Vec::new())
         };
         if slot.id == super::slots::WidgetId::Audio {
             self.widget_data.volume = crate::controls::audio::Audio::new().ok().and_then(|a| a.volume());
@@ -1096,8 +1114,13 @@ impl Host {
             self.widget_data.upcoming_events = super::widgets_prod::load_upcoming_events();
         } else if slot.id == super::slots::WidgetId::Currency && self.widget_data.currency.is_none() {
             crate::services::currency::fetch(self.tx.clone());
+        } else if slot.id == super::slots::WidgetId::ColorPicker {
+            self.widget_data.recent_colors = crate::tools::color_picker::load_history();
+        } else if slot.id == super::slots::WidgetId::Clipboard {
+            self.widget_data.recent_clips = super::load_recent_clips();
+            self.widget_data.snippets = crate::clipboard::snippets::load();
         }
-        let size = super::popover::popover_size(slot.id, &self.widget_data, &outputs);
+        let size = super::popover::popover_size(slot.id, &self.widget_data, &outputs, &apps);
         match Flyout::open(&self.dev, &self.theme, kind, anchor, &self.bars[i].monitor, self.side, size) {
             Ok(f) => {
                 let mut open = OpenFlyout {
@@ -1110,7 +1133,7 @@ impl Host {
                     hover: None,
                     tracking: false,
                     tray: Vec::new(),
-                    popover: Some(super::popover::PopoverState::new(slot.id, outputs)),
+                    popover: Some(super::popover::PopoverState::new(slot.id, outputs, apps)),
                 };
                 self.draw_widget_popover(&mut open);
                 open.flyout.show();
@@ -1131,7 +1154,7 @@ impl Host {
         let data = &self.widget_data;
         let mut hits = Vec::new();
         let res = f.flyout.draw(&self.dev, &self.text, theme, |p| {
-            super::popover::paint_popover(p, size, pop.widget, data, &pop.outputs, theme, &mut hits);
+            super::popover::paint_popover(p, size, pop.widget, data, &pop.outputs, &pop.apps, theme, &mut hits);
         });
         pop.hits = hits;
         if let Err(e) = res {
@@ -1144,7 +1167,10 @@ impl Host {
         let Some(mut open) = self.flyout.take() else { return };
         if let Some(pop) = open.popover.as_mut() {
             if refresh_outputs && pop.widget == super::slots::WidgetId::Audio {
-                pop.outputs = crate::controls::audio::Audio::new().map(|a| a.list_outputs()).unwrap_or_default();
+                if let Ok(a) = crate::controls::audio::Audio::new() {
+                    pop.outputs = a.list_outputs();
+                    pop.apps = a.apps();
+                }
             }
             self.draw_widget_popover(&mut open);
         }
@@ -1199,6 +1225,50 @@ impl Host {
                 self.refresh_sound(self.widget_data.volume);
                 self.redraw_all();
                 self.refresh_widget_popover(true);
+            }
+            PopoverAction::ToggleAppMute(key) => {
+                if let Ok(a) = crate::controls::audio::Audio::new() {
+                    let cur = a.apps().into_iter().find(|ap| ap.key.eq_ignore_ascii_case(&key)).is_some_and(|ap| ap.muted);
+                    let _ = a.set_app_mute(&key, !cur);
+                }
+                self.refresh_widget_popover(true);
+            }
+            PopoverAction::AppVolumeTrack(key, track) => {
+                let v = super::popover::volume_from_track(track, x);
+                if let Ok(a) = crate::controls::audio::Audio::new() {
+                    let _ = a.set_app_volume(&key, v);
+                }
+                self.refresh_widget_popover(true);
+            }
+            PopoverAction::SetPowerPlan(plan) => {
+                if super::metrics::set_power_plan(plan) {
+                    self.widget_data.telemetry.power_plan = plan;
+                    self.redraw_all();
+                    self.refresh_widget_popover(false);
+                }
+            }
+            PopoverAction::RefreshPing => {
+                if let Some(m) = &self.metrics {
+                    m.refresh_now();
+                }
+            }
+            PopoverAction::LaunchColorPicker => {
+                self.close_flyout();
+                self.tx.send(AppEvent::OpenColorPicker);
+            }
+            PopoverAction::CopyText(text) => {
+                if let Some(f) = &self.flyout {
+                    let _ = crate::clipboard::watch::write(f.flyout.hwnd, crate::clipboard::watch::Payload::Text(&text));
+                }
+                self.close_flyout();
+            }
+            PopoverAction::SaveClipboardSnippet => {
+                if let Some(first) = self.widget_data.recent_clips.first().cloned() {
+                    self.widget_data.snippets = crate::clipboard::snippets::add_from_text(None, &first);
+                    self.tx.send(AppEvent::SnippetsChanged);
+                    self.redraw_all();
+                    self.refresh_widget_popover(false);
+                }
             }
             PopoverAction::BrightnessTrack(track) => {
                 let v = super::popover::volume_from_track(track, x);
@@ -1416,6 +1486,7 @@ impl Host {
     /// Messages for the open flyout's window.
     pub(super) fn on_flyout(&mut self, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
         let overflow = self.flyout.as_ref().is_some_and(OpenFlyout::is_overflow);
+        let is_popover = self.flyout.as_ref().is_some_and(OpenFlyout::is_popover);
         let icon_at = |f: &OpenFlyout| {
             let (px, py) = point(lp);
             let (x, y) = f.flyout.to_dip(px, py);
@@ -1425,6 +1496,42 @@ impl Host {
             }
         };
         match msg {
+            WM_LBUTTONDOWN if is_popover => {
+                let (px, py) = point(lp);
+                let (hwnd, x, action) = {
+                    let f = self.flyout.as_ref()?;
+                    let (x, y) = f.flyout.to_dip(px, py);
+                    let action = f.popover.as_ref().and_then(|p| p.hit(x, y)).map(|(_, a)| a.clone());
+                    (f.flyout.hwnd, x, action)
+                };
+                if let Some(a @ (PopoverAction::VolumeTrack(_) | PopoverAction::BrightnessTrack(_) | PopoverAction::AppVolumeTrack(_, _))) = action {
+                    self.scrubbing = Some(a.clone());
+                    unsafe {
+                        SetCapture(hwnd);
+                    }
+                    self.run_popover_action(a, x);
+                    return Some(LRESULT(0));
+                }
+            }
+            WM_MOUSEMOVE if self.scrubbing.is_some() => {
+                let (px, py) = point(lp);
+                let x = self.flyout.as_ref()?.flyout.to_dip(px, py).0;
+                if let Some(a) = self.scrubbing.clone() {
+                    self.run_popover_action(a, x);
+                }
+                return Some(LRESULT(0));
+            }
+            WM_LBUTTONUP if self.scrubbing.is_some() => {
+                self.scrubbing = None;
+                unsafe {
+                    let _ = ReleaseCapture();
+                }
+                return Some(LRESULT(0));
+            }
+            WM_CAPTURECHANGED if self.scrubbing.is_some() => {
+                self.scrubbing = None;
+                return Some(LRESULT(0));
+            }
             WM_LBUTTONDOWN if overflow => {
                 let icon = self.flyout.as_ref().and_then(icon_at);
                 self.flyout_press(icon, point(lp));
@@ -1455,7 +1562,11 @@ impl Host {
                 }
                 if hit != f.hover {
                     f.hover = hit;
-                    f.flyout.show_hover(found.map(|(_, r)| r), &self.theme);
+                    let is_slider_track = f.popover.as_ref().and_then(|p| p.hit(x, y)).is_some_and(|(_, a)| {
+                        matches!(a, PopoverAction::VolumeTrack(_) | PopoverAction::BrightnessTrack(_) | PopoverAction::AppVolumeTrack(_, _))
+                    });
+                    let hl = if is_slider_track { None } else { found.map(|(_, r)| r) };
+                    f.flyout.show_hover(hl, &self.theme);
                 }
             }
             WM_MOUSELEAVE => {

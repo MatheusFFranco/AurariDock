@@ -263,12 +263,16 @@ impl Host {
         }
         self.sweep_tray();
         let last = self.last_close.as_ref().filter(|(_, b, _)| *b == i).map(|(k, _, t)| (k, *t));
-        if !flyout::should_reopen(last, &kind, super::buttons::now_ms()) || self.tray_view.more.is_empty() {
+        let shown = self.bars[i].shown_tray();
+        let mut icons: Vec<Icon> = self.tray_view.more.clone();
+        if shown < self.tray_view.shown.len() {
+            icons.extend(self.tray_view.shown[shown..].iter().cloned());
+        }
+        if !flyout::should_reopen(last, &kind, super::buttons::now_ms()) || icons.is_empty() {
             return;
         }
         let Some(anchor) = self.bars[i].part_on_screen(BarHit::Chevron) else { return };
         self.tip.hide();
-        let icons = self.tray_view.more.clone();
         let size = flyout::overflow_size(icons.len());
         match Flyout::open(&self.dev, &self.theme, kind, anchor, &self.bars[i].monitor, self.side, size) {
             Ok(f) => {

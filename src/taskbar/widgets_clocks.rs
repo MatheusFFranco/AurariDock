@@ -83,8 +83,9 @@ fn draw_flip_clock(p: &mut Painter, pill: RectF, h: u32, m: u32, theme: &Theme, 
     let left = RectF { x: pill.x + pad, y, w: tile_w, h: tile_h };
     let right = RectF { x: left.x + tile_w + gap, y, w: tile_w, h: tile_h };
 
-    let bg = Rgba(0x0A, 0x0B, 0x10, 0xCC);
-    let split = Rgba(0x00, 0x00, 0x00, 0x99);
+    let dark = u16::from(theme.text.0) + u16::from(theme.text.1) + u16::from(theme.text.2) > 380;
+    let bg = if dark { Rgba(0x0A, 0x0B, 0x10, 0xCC) } else { Rgba(0xF4, 0xF5, 0xF8, 0xEE) };
+    let split = Rgba(0x00, 0x00, 0x00, if dark { 0x99 } else { 0x24 });
     let st = TextStyle { size: 12.5, weight: 700, color: theme.text, align: Align::Center, mono: true, ..TextStyle::default() };
     for (r, val) in [(left, format!("{h:02}")), (right, format!("{m:02}"))] {
         p.round_rect(r, 4.5, bg);
@@ -230,14 +231,19 @@ fn draw_date_pill(p: &mut Painter, pill: RectF, wday: Weekday, day: u32, month: 
     p.text(&format!("{day} {}", month_short(month)), RectF { y: pill.y + pill.h * 0.42, h: pill.h * 0.54, ..pill }, &st_d);
 }
 
+fn contrast_ink(bg: Rgba) -> Rgba {
+    let lum = 0.299 * f32::from(bg.0) + 0.587 * f32::from(bg.1) + 0.114 * f32::from(bg.2);
+    if lum > 152.0 { Rgba(0x10, 0x12, 0x18, 0xFF) } else { Rgba(0xFF, 0xFF, 0xFF, 0xFF) }
+}
+
 fn draw_day_number(p: &mut Painter, pill: RectF, day: u32, month: u32, theme: &Theme, accent: Rgba) {
     // Mini tear-off calendar header strip in accent + bold day numeral
-    let bar = RectF { x: pill.x + 4.0, y: pill.y + 3.0, w: (pill.w - 8.0).max(8.0), h: 7.0 };
+    let bar = RectF { x: pill.x + 3.5, y: pill.y + 2.5, w: (pill.w - 7.0).max(8.0), h: 9.5 };
     p.round_rect(bar, 2.5, accent);
-    let st_m = TextStyle { size: 6.5, weight: 700, color: Rgba(0x10, 0x10, 0x14, 0xFF), align: Align::Center, ..TextStyle::default() };
+    let st_m = TextStyle { size: 7.5, weight: 700, color: contrast_ink(accent), align: Align::Center, ..TextStyle::default() };
     p.text(month_short(month), bar, &st_m);
-    let st_n = TextStyle { size: 13.0, weight: 700, color: theme.text, align: Align::Center, ..TextStyle::default() };
-    p.text(&day.to_string(), RectF { y: pill.y + 10.0, h: (pill.h - 11.0).max(12.0), ..pill }, &st_n);
+    let st_n = TextStyle { size: 12.5, weight: 700, color: theme.text, align: Align::Center, mono: true, ..TextStyle::default() };
+    p.text(&day.to_string(), RectF { y: pill.y + 11.5, h: (pill.h - 12.5).max(11.0), ..pill }, &st_n);
 }
 
 fn draw_today_pill(p: &mut Painter, pill: RectF, wday: Weekday, day: u32, month: u32, theme: &Theme, accent: Rgba, compact: bool) {
@@ -276,7 +282,7 @@ fn draw_week_strip(p: &mut Painter, pill: RectF, today: Weekday, theme: &Theme, 
         let st = TextStyle {
             size: 9.5,
             weight: if active { 700 } else { 500 },
-            color: if active { Rgba(0x10, 0x10, 0x14, 0xFF) } else { theme.subtext },
+            color: if active { contrast_ink(accent) } else { theme.subtext },
             align: Align::Center,
             ..TextStyle::default()
         };
@@ -298,7 +304,7 @@ fn draw_clock_weather(p: &mut Painter, pill: RectF, h: u32, m: u32, data: &Widge
             let icon_r = RectF { x: pill.x + 50.0, y: pill.y + (pill.h - 16.0) / 2.0, w: 16.0, h: 16.0 };
             sky::draw(p, icon_r, rep.sky, rep.is_day);
             let f = weather::fahrenheit(data.temp_unit, &rep.country);
-            let st_w = TextStyle { size: 11.5, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() };
+            let st_w = TextStyle { size: 11.5, weight: 600, color: theme.text, align: Align::Center, mono: true, ..TextStyle::default() };
             p.text(&weather::degrees(rep.now, f), RectF { x: pill.x + 68.0, y: pill.y, w: 30.0, h: pill.h }, &st_w);
         }
         None => {
@@ -313,16 +319,19 @@ fn draw_world_clocks(p: &mut Painter, pill: RectF, theme: &Theme, accent: Rgba, 
         draw_analog_dial(p, pill, h, m, theme, accent);
         return;
     }
-    // 3 mini dials: New York (-5), London (0), Tokyo (+9)
-    let zones = [(-5 * 3600), 0, (9 * 3600)];
-    let pad = 6.0;
+    // 3 mini dials with crisp city tags: New York (-5), London (0), Tokyo (+9)
+    let zones = [(-5 * 3600, "NY"), (0, "LDN"), (9 * 3600, "TYO")];
+    let pad = 4.0;
     let slot_w = (pill.w - 2.0 * pad) / 3.0;
-    let r = (slot_w * 0.40).min(pill.h * 0.36).max(5.5);
-    let cy = pill.y + pill.h / 2.0;
-    for (idx, off) in zones.iter().enumerate() {
+    let r = (slot_w * 0.28).min(pill.h * 0.25).max(5.0);
+    let cy = pill.y + pill.h * 0.36;
+    let st_lbl = TextStyle { size: 6.8, weight: 700, color: theme.subtext, align: Align::Center, ..TextStyle::default() };
+    for (idx, (off, tag)) in zones.iter().enumerate() {
         let (h, m) = time_at_offset(*off);
-        let cx = pill.x + pad + (idx as f32 + 0.5) * slot_w;
+        let x0 = pill.x + pad + idx as f32 * slot_w;
+        let cx = x0 + slot_w * 0.5;
         draw_mini_watch(p, cx, cy, r, h, m, theme, accent);
+        p.text(tag, RectF { x: x0, y: pill.y + pill.h * 0.62, w: slot_w, h: pill.h * 0.36 }, &st_lbl);
     }
 }
 

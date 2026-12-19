@@ -70,7 +70,7 @@ use windows::Win32::System::SystemServices::{GUID_ACDC_POWER_SOURCE, GUID_BATTER
 use windows::Win32::UI::Input::KeyboardAndMouse::{TME_HOVER, TME_LEAVE, TRACKMOUSEEVENT, TRACKMOUSEEVENT_FLAGS, TrackMouseEvent, VK_LWIN};
 
 use windows::Win32::UI::WindowsAndMessaging::{
-    DEVICE_NOTIFY_WINDOW_HANDLE, HSHELL_GETMINRECT, HWND_BROADCAST, KillTimer, PBT_POWERSETTINGCHANGE, PostMessageW, RegisterWindowMessageW, SPI_SETWORKAREA, SetTimer, WM_CLOSE, WM_SETTINGCHANGE, WM_LBUTTONUP, WM_MBUTTONUP,
+    DEVICE_NOTIFY_WINDOW_HANDLE, HSHELL_GETMINRECT, HWND_BROADCAST, KillTimer, PBT_POWERSETTINGCHANGE, PostMessageW, RegisterWindowMessageW, SPI_SETWORKAREA, SetTimer, WM_CLOSE, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_SETTINGCHANGE, WM_LBUTTONUP, WM_MBUTTONUP,
     WM_CAPTURECHANGED, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_POWERBROADCAST, WM_RBUTTONUP, WM_TIMER,
 };
 
@@ -226,6 +226,12 @@ enum Deferred {
     TodosChanged,
     /// Active Vault updated.
     VaultChanged,
+    /// Picked colors history updated.
+    ColorsChanged,
+    /// Clipboard history updated.
+    ClipboardChanged,
+    /// Quick text snippets updated.
+    SnippetsChanged,
     /// Automatic profile override from foreground process rules (`None` = manual profile).
     AutoProfile(Option<ProfileMode>),
 }
@@ -352,6 +358,8 @@ struct Host {
     tray_menu: Option<u64>,
     /// Closed flyouts still fading out.
     fading: Vec<flyout::Flyout>,
+    /// Active slider scrub in a widget popover (`VolumeTrack` / `BrightnessTrack`).
+    scrubbing: Option<popover::PopoverAction>,
     /// Receives apps' tray icons while ours replaces Windows' bar.
     tray: Option<tray::host::TrayHost>,
     tray_view: traybar::TrayView,
@@ -444,6 +452,9 @@ fn run(job: Deferred) {
         Deferred::CalendarsChanged => slot.iter_mut().for_each(Host::on_calendars_changed),
         Deferred::TodosChanged => slot.iter_mut().for_each(Host::on_todos_changed),
         Deferred::VaultChanged => slot.iter_mut().for_each(Host::refresh_notes),
+        Deferred::ColorsChanged => slot.iter_mut().for_each(Host::refresh_colors),
+        Deferred::ClipboardChanged => slot.iter_mut().for_each(Host::refresh_clips),
+        Deferred::SnippetsChanged => slot.iter_mut().for_each(Host::refresh_snippets),
         Deferred::AutoProfile(p) => slot.iter_mut().for_each(|h| h.on_auto_profile(p)),
     });
 }
@@ -533,6 +544,9 @@ pub fn on_event(e: &AppEvent) {
         AppEvent::CalendarsChanged => run(Deferred::CalendarsChanged),
         AppEvent::TodosChanged => run(Deferred::TodosChanged),
         AppEvent::VaultChanged => run(Deferred::VaultChanged),
+        AppEvent::ColorsChanged => run(Deferred::ColorsChanged),
+        AppEvent::ClipboardChanged => run(Deferred::ClipboardChanged),
+        AppEvent::SnippetsChanged => run(Deferred::SnippetsChanged),
         AppEvent::Notifications(all) => {
             // An app turned off in Windows gets no badge either.
             use crate::notifications::windows_settings::{Allowed, for_app};
@@ -633,6 +647,10 @@ pub fn route(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
             QUEUE.with_borrow_mut(|q| q.push_back(Deferred::Close(hwnd.0 as isize)));
             return Some(LRESULT(0));
         }
+        if msg == WM_DISPLAYCHANGE || msg == WM_DPICHANGED {
+            QUEUE.with_borrow_mut(|q| q.push_back(Deferred::Displays));
+            return Some(LRESULT(0));
+        }
         return None;
     }
     enter(|slot| slot.as_mut().and_then(|h| h.on_message(hwnd, msg, wp, lp))).flatten()
@@ -688,6 +706,7 @@ impl Host {
             watching: None,
             icons: icons::IconCache::default(),
             flyout: None,
+            scrubbing: None,
             last_close: None,
             tray_menu: None,
             fading: Vec::new(),
@@ -732,6 +751,10 @@ impl Host {
                 todos: widgets_prod::load_todos(),
                 notes: widgets_prod::load_notes(),
                 upcoming_events: widgets_prod::load_upcoming_events(),
+                awake: false,
+                recent_colors: crate::tools::color_picker::load_history(),
+                recent_clips: load_recent_clips(),
+                snippets: crate::clipboard::snippets::load(),
             },
             metrics: None,
         };
@@ -959,6 +982,7 @@ impl Host {
             tasks,
             widgets: self.slots.clone(),
             widget_data: self.widget_data.clone(),
+            active_popover: self.flyout.as_ref().and_then(|f| f.popover.as_ref()).map(|p| p.widget),
             tray,
             chevron,
             desktop: self.cfg.desktop,
@@ -1194,6 +1218,36 @@ impl Host {
         }
     }
 
+    fn refresh_colors(&mut self) {
+        self.widget_data.recent_colors = crate::tools::color_picker::load_history();
+        if self.slots.iter().any(|s| s.id == slots::WidgetId::ColorPicker) {
+            self.redraw_all();
+        }
+        if self.flyout.as_ref().and_then(|f| f.popover.as_ref()).is_some_and(|p| p.widget == slots::WidgetId::ColorPicker) {
+            self.refresh_widget_popover(false);
+        }
+    }
+
+    fn refresh_clips(&mut self) {
+        self.widget_data.recent_clips = load_recent_clips();
+        if self.slots.iter().any(|s| s.id == slots::WidgetId::Clipboard) {
+            self.redraw_all();
+        }
+        if self.flyout.as_ref().and_then(|f| f.popover.as_ref()).is_some_and(|p| p.widget == slots::WidgetId::Clipboard) {
+            self.refresh_widget_popover(false);
+        }
+    }
+
+    fn refresh_snippets(&mut self) {
+        self.widget_data.snippets = crate::clipboard::snippets::load();
+        if self.slots.iter().any(|s| s.id == slots::WidgetId::Clipboard) {
+            self.redraw_all();
+        }
+        if self.flyout.as_ref().and_then(|f| f.popover.as_ref()).is_some_and(|p| p.widget == slots::WidgetId::Clipboard) {
+            self.refresh_widget_popover(false);
+        }
+    }
+
     /// Arms the 1-second productivity timer ONLY while Pomodoro, Timer, or Stopwatch is running.
     pub(super) fn arm_prod_timer(&mut self) {
         let Some(b) = self.bars.first() else { return };
@@ -1391,7 +1445,7 @@ impl Host {
         let search_front = winwatch::move_search(|panel| {
             let bar = bar_for(panel)?;
             let gap = (SEARCH_GAP_DIP * bar.monitor.scale).round() as i32;
-            geometry::clear_of(panel, bar.area, bar.side, gap)
+            geometry::clear_of(panel, bar.area, bar.monitor.rect, bar.side, gap)
         });
         let start_front = winwatch::move_start(|info| {
             let bar = bar_for(info.rect)?;
@@ -1765,6 +1819,8 @@ impl Host {
             // The end of a drag isn't a click.
             WM_LBUTTONUP if self.end_press() => {}
             WM_CAPTURECHANGED => {
+                self.bars[i].set_pressed(None);
+                self.redraw(i);
                 self.end_press();
             }
             WM_TIMER if wp.0 == TIMER_LOOK => self.on_look_timer(hwnd),
@@ -1790,9 +1846,12 @@ impl Host {
             WM_LBUTTONUP | WM_LBUTTONDBLCLK | WM_MBUTTONUP | WM_RBUTTONUP if self.bars[i].hiding.place() != Place::Out => {}
             WM_LBUTTONDOWN => {
                 let (x, y) = point(lp);
-                self.quick_was_open = matches!(self.bars[i].hit(x, y), Some(BarHit::Battery | BarHit::Quick | BarHit::Sound)) && quick::is_open();
-                self.search_was_open = self.bars[i].hit(x, y) == Some(BarHit::Search) && winwatch::search_is_open();
-                self.start_was_open = self.bars[i].hit(x, y) == Some(BarHit::Start) && winwatch::start_is_open();
+                let hit = self.bars[i].hit(x, y);
+                self.bars[i].set_pressed(hit);
+                self.redraw(i);
+                self.quick_was_open = matches!(hit, Some(BarHit::Battery | BarHit::Quick | BarHit::Sound)) && quick::is_open();
+                self.search_was_open = hit == Some(BarHit::Search) && winwatch::search_is_open();
+                self.start_was_open = hit == Some(BarHit::Start) && winwatch::start_is_open();
                 self.on_press(i, x, y);
             }
             WM_MOUSEMOVE => {
@@ -1808,7 +1867,11 @@ impl Host {
                 }
                 self.set_hover(i, self.bars[i].hit(x, y));
             }
-            WM_MOUSELEAVE => self.on_bar_left(i),
+            WM_MOUSELEAVE => {
+                self.bars[i].set_pressed(None);
+                self.redraw(i);
+                self.on_bar_left(i);
+            }
             WM_MOUSEHOVER => self.on_bar_hover(i),
             WM_LBUTTONDBLCLK => {
                 let (x, y) = point(lp);
@@ -1817,6 +1880,8 @@ impl Host {
                 }
             }
             WM_LBUTTONUP => {
+                self.bars[i].set_pressed(None);
+                self.redraw(i);
                 self.tip.hide();
                 let (x, y) = point(lp);
                 match self.bars[i].hit(x, y) {
@@ -1867,6 +1932,7 @@ impl Host {
             WM_TIMER if wp.0 == TIMER_FADE => self.drop_faded(),
             WM_APP_ANIM_DONE => self.on_anim_done(hwnd.0 as isize),
             WM_APP_TASKS => self.on_window(wp.0 as isize),
+            WM_DISPLAYCHANGE | WM_DPICHANGED => self.reconcile_monitors(true),
             WM_POWERBROADCAST if wp.0 as u32 == PBT_POWERSETTINGCHANGE => self.refresh_battery(),
 
             _ => return None,
@@ -1949,10 +2015,26 @@ fn click(h: BarHit, tx: &EventSender, battery: BatteryOpens, quick_was_open: boo
     }
 }
 
+/// Loads up to 5 latest non-private text copies from `data\clipboard.json`.
+pub(super) fn load_recent_clips() -> Vec<String> {
+    let store = crate::clipboard::store::ClipStore::load(&crate::config::data_dir().join("clipboard.json"), 40);
+    store
+        .items
+        .into_iter()
+        .filter(|i| !i.private && matches!(i.kind, crate::clipboard::store::ClipKind::Text | crate::clipboard::store::ClipKind::Link))
+        .filter_map(|i| i.text)
+        .filter(|t| !t.trim().is_empty())
+        .take(5)
+        .collect()
+}
+
 impl Drop for Host {
     /// Takes the bars down; in Real mode gives Windows' bar back, then
     /// ends the watchdog.
     fn drop(&mut self) {
+        if self.widget_data.awake {
+            metrics::set_awake(false);
+        }
         self.metrics = None;
         self.number_keys = None;
         // Apps' icons go back to Windows' bar alone before it returns.

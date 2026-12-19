@@ -459,6 +459,7 @@ pub fn paint_prod(p: &mut Painter, pill: RectF, id: WidgetId, data: &WidgetData,
         WidgetId::WhatsApp => paint_whatsapp(p, pill, data, theme, compact),
         WidgetId::Currency => paint_currency(p, pill, data, theme, compact),
         WidgetId::Calendar => paint_calendar(p, pill, data, theme, accent, compact),
+        WidgetId::Clipboard => paint_clipboard(p, pill, data, theme, accent, compact),
         WidgetId::Gmail => paint_gmail(p, pill, data, theme, compact),
         _ => {}
     }
@@ -476,14 +477,14 @@ fn paint_pomodoro(p: &mut Painter, pill: RectF, data: &WidgetData, theme: &Theme
         p.icon('\u{E916}', pill, 13.0, col);
         return;
     }
-    // Live circular progress dial on the left of the Pomodoro pill.
-    let r = ((pill.h - 12.0) / 2.0).clamp(5.5, 8.0);
+    // Single crisp circular progress dial (no competing bottom sliver).
+    let r = ((pill.h - 10.0) / 2.0).clamp(6.0, 9.0);
     let (cx, cy) = (pill.x + 6.5 + r, pill.y + pill.h / 2.0);
-    p.stroke(&super::widgets_sys::arc_points(cx, cy, r, 0.0, 360.0, 20), 2.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x24));
+    p.arc(cx, cy, r, 0.0, 360.0, 2.2, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x24));
     if frac > 0.01 {
-        p.stroke(&super::widgets_sys::arc_points(cx, cy, r, 0.0, 360.0 * frac, 20), 2.2, col);
+        p.arc(cx, cy, r, 0.0, 360.0 * frac, 2.4, col);
     }
-    p.circle(cx, cy, if data.prod.pomo_running { 2.4 } else { 1.8 }, col);
+    p.circle(cx, cy, if data.prod.pomo_running { 2.2 } else { 1.6 }, col);
 
     let label = fmt_mmss(data.prod.pomo_remaining_ms);
     let st = TextStyle {
@@ -496,12 +497,6 @@ fn paint_pomodoro(p: &mut Painter, pill: RectF, data: &WidgetData, theme: &Theme
     };
     let tx = cx + r + 4.0;
     p.text(&label, RectF { x: tx, w: (pill.x + pill.w - tx - 4.0).max(20.0), ..pill }, &st);
-    if data.prod.pomo_running {
-        let bar = RectF { x: pill.x + 6.0, y: pill.y + pill.h - 3.5, w: (pill.w - 12.0) * frac, h: 2.2 };
-        if bar.w > 1.5 {
-            p.round_rect(bar, 1.1, phase_col);
-        }
-    }
 }
 
 fn paint_timer(p: &mut Painter, pill: RectF, data: &WidgetData, theme: &Theme, accent: Rgba, compact: bool) {
@@ -515,17 +510,17 @@ fn paint_timer(p: &mut Painter, pill: RectF, data: &WidgetData, theme: &Theme, a
         return;
     }
     let frac = if active && data.prod.timer_total_ms > 0 {
-        (data.prod.timer_remaining_ms as f32 / data.prod.timer_total_ms as f32).clamp(0.0, 1.0)
+        (1.0 - (data.prod.timer_remaining_ms as f32 / data.prod.timer_total_ms as f32)).clamp(0.0, 1.0)
     } else {
         0.0
     };
-    let r = ((pill.h - 12.0) / 2.0).clamp(5.5, 8.0);
+    let r = ((pill.h - 10.0) / 2.0).clamp(6.0, 9.0);
     let (cx, cy) = (pill.x + 6.5 + r, pill.y + pill.h / 2.0);
-    p.stroke(&super::widgets_sys::arc_points(cx, cy, r, 0.0, 360.0, 20), 2.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x24));
+    p.arc(cx, cy, r, 0.0, 360.0, 2.2, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x24));
     if frac > 0.01 {
-        p.stroke(&super::widgets_sys::arc_points(cx, cy, r, 0.0, 360.0 * frac, 20), 2.2, accent);
+        p.arc(cx, cy, r, 0.0, 360.0 * frac, 2.4, accent);
     }
-    p.circle(cx, cy, 1.9, col);
+    p.circle(cx, cy, 1.8, col);
     let label = if active { fmt_mmss(data.prod.timer_remaining_ms) } else { "00:00".to_string() };
     let st = TextStyle {
         size: 11.5,
@@ -537,12 +532,6 @@ fn paint_timer(p: &mut Painter, pill: RectF, data: &WidgetData, theme: &Theme, a
     };
     let tx = cx + r + 4.0;
     p.text(&label, RectF { x: tx, w: (pill.x + pill.w - tx - 4.0).max(20.0), ..pill }, &st);
-    if active && frac > 0.0 {
-        let bar = RectF { x: pill.x + 6.0, y: pill.y + pill.h - 3.5, w: (pill.w - 12.0) * frac, h: 2.2 };
-        if bar.w > 1.5 {
-            p.round_rect(bar, 1.1, accent);
-        }
-    }
 }
 
 fn paint_stopwatch(p: &mut Painter, pill: RectF, data: &WidgetData, theme: &Theme, accent: Rgba, compact: bool) {
@@ -579,8 +568,7 @@ fn paint_todos(p: &mut Painter, pill: RectF, data: &WidgetData, _theme: &Theme, 
     }
     p.icon('\u{E73A}', RectF { x: pill.x + 5.5, w: 15.0, ..pill }, 12.0, col);
     let label = if open > 0 { format!("{open}") } else { "✓".into() };
-    let badge = RectF { x: pill.x + 21.0, y: pill.y + (pill.h - 15.0) / 2.0, w: (pill.w - 26.0).max(16.0), h: 15.0 };
-    super::slots::paint_badge_capsule(p, badge, col, &label);
+    super::slots::paint_fitted_badge(p, pill.x + pill.w - 4.5, pill.y + pill.h / 2.0, 15.0, (pill.w - 25.0).max(18.0), col, &label);
 }
 
 fn paint_notes(p: &mut Painter, pill: RectF, data: &WidgetData, theme: &Theme, accent: Rgba, compact: bool) {
@@ -611,8 +599,7 @@ fn paint_whatsapp(p: &mut Painter, pill: RectF, data: &WidgetData, theme: &Theme
     }
     p.icon('\u{E8BD}', RectF { x: pill.x + 5.0, w: 15.0, ..pill }, 12.5, green);
     let badge = if data.whatsapp_unread > 99 { "99+".into() } else { data.whatsapp_unread.to_string() };
-    let cap = RectF { x: pill.x + 21.0, y: pill.y + (pill.h - 15.0) / 2.0, w: (pill.w - 26.0).max(16.0), h: 15.0 };
-    super::slots::paint_badge_capsule(p, cap, green, &badge);
+    super::slots::paint_fitted_badge(p, pill.x + pill.w - 4.5, pill.y + pill.h / 2.0, 15.0, (pill.w - 25.0).max(18.0), green, &badge);
 }
 
 fn paint_currency(p: &mut Painter, pill: RectF, data: &WidgetData, theme: &Theme, compact: bool) {
@@ -623,14 +610,16 @@ fn paint_currency(p: &mut Painter, pill: RectF, data: &WidgetData, theme: &Theme
         p.text("$", pill, &st);
         return;
     }
-    let tag = RectF { x: pill.x + 5.0, y: pill.y + (pill.h - 15.0) / 2.0, w: 20.0, h: 15.0 };
-    super::slots::paint_badge_capsule(p, tag, Rgba(green.0, green.1, green.2, 0xD8), "R$");
+    let tag = RectF { x: pill.x + 5.0, y: pill.y + (pill.h - 14.0) / 2.0, w: 23.0, h: 14.0 };
+    p.round_rect(tag, 4.0, Rgba(green.0, green.1, green.2, 0x26));
+    let st_tag = TextStyle { size: 7.8, weight: 700, color: green, align: Align::Center, mono: true, ..TextStyle::default() };
+    p.text("USD", tag, &st_tag);
     let val = match &data.currency {
         Some(r) => format!("{:.2}", r.usd_brl),
         None => "--".into(),
     };
-    let st_v = TextStyle { size: 11.5, weight: 700, color: theme.text, align: Align::Right, mono: true, ..TextStyle::default() };
-    p.text(&val, RectF { x: pill.x + 26.0, w: (pill.w - 31.0).max(20.0), ..pill }, &st_v);
+    let st_v = TextStyle { size: 11.2, weight: 700, color: theme.text, align: Align::Right, mono: true, ..TextStyle::default() };
+    p.text(&val, RectF { x: pill.x + 29.0, w: (pill.w - 34.0).max(20.0), ..pill }, &st_v);
 }
 
 fn paint_calendar(p: &mut Painter, pill: RectF, data: &WidgetData, theme: &Theme, accent: Rgba, compact: bool) {
@@ -658,6 +647,21 @@ fn paint_calendar(p: &mut Painter, pill: RectF, data: &WidgetData, theme: &Theme
     }
 }
 
+fn paint_clipboard(p: &mut Painter, pill: RectF, data: &WidgetData, theme: &Theme, accent: Rgba, compact: bool) {
+    let total = data.recent_clips.len() + data.snippets.len();
+    let col = if total > 0 { accent } else { theme.subtext };
+    if total > 0 {
+        super::slots::paint_pill_glow(p, pill, accent, 0x22);
+    }
+    if compact {
+        p.icon('\u{F0E3}', pill, 13.0, col);
+        return;
+    }
+    p.icon('\u{F0E3}', RectF { x: pill.x + 5.5, w: 15.0, ..pill }, 12.0, col);
+    let badge = if total > 99 { "99+".into() } else { total.to_string() };
+    super::slots::paint_fitted_badge(p, pill.x + pill.w - 4.5, pill.y + pill.h / 2.0, 15.0, (pill.w - 25.0).max(18.0), col, &badge);
+}
+
 fn paint_gmail(p: &mut Painter, pill: RectF, data: &WidgetData, theme: &Theme, compact: bool) {
     let red = Rgba(0xEA, 0x43, 0x35, 0xFF);
     let col = if data.gmail.unread > 0 { red } else { theme.subtext };
@@ -670,8 +674,7 @@ fn paint_gmail(p: &mut Painter, pill: RectF, data: &WidgetData, theme: &Theme, c
     }
     p.icon('\u{E715}', RectF { x: pill.x + 5.0, w: 15.0, ..pill }, 12.5, red);
     let badge = if data.gmail.unread > 99 { "99+".into() } else { data.gmail.unread.to_string() };
-    let cap = RectF { x: pill.x + 21.0, y: pill.y + (pill.h - 15.0) / 2.0, w: (pill.w - 26.0).max(16.0), h: 15.0 };
-    super::slots::paint_badge_capsule(p, cap, red, &badge);
+    super::slots::paint_fitted_badge(p, pill.x + pill.w - 4.5, pill.y + pill.h / 2.0, 15.0, (pill.w - 25.0).max(18.0), red, &badge);
 }
 
 #[cfg(test)]

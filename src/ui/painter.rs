@@ -14,9 +14,11 @@ use windows::Win32::Graphics::Direct2D::Common::{
     D2D1_FIGURE_END_CLOSED, D2D1_FIGURE_END_OPEN, D2D1_GRADIENT_STOP,
 };
 use windows::Win32::Graphics::Direct2D::{
-    D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1_CAP_STYLE_ROUND, D2D1_DRAW_TEXT_OPTIONS_CLIP, D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
+    D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1_ARC_SEGMENT, D2D1_ARC_SIZE_LARGE, D2D1_ARC_SIZE_SMALL,
+    D2D1_CAP_STYLE_ROUND, D2D1_DRAW_TEXT_OPTIONS_CLIP, D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT,
     D2D1_ELLIPSE, D2D1_EXTEND_MODE_CLAMP, D2D1_GAMMA_2_2, D2D1_INTERPOLATION_MODE_HIGH_QUALITY_CUBIC, D2D1_LINE_JOIN_ROUND,
     D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES, D2D1_RADIAL_GRADIENT_BRUSH_PROPERTIES, D2D1_ROUNDED_RECT, D2D1_STROKE_STYLE_PROPERTIES,
+    D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE,
     D2D1_TEXT_ANTIALIAS_MODE_DEFAULT, D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE, ID2D1Bitmap1, ID2D1DeviceContext, ID2D1DeviceContext5,
     ID2D1LinearGradientBrush, ID2D1PathGeometry, ID2D1RenderTarget, ID2D1SolidColorBrush, ID2D1SvgDocument,
 };
@@ -444,6 +446,72 @@ impl Painter<'_> {
         self.path(pts, false, width, c);
     }
 
+    /// True vector elliptical circular arc (`start_deg` 0 = 12 o'clock, clockwise positive).
+    #[allow(clippy::too_many_arguments)]
+    pub fn arc(&mut self, cx: f32, cy: f32, radius: f32, start_deg: f32, sweep_deg: f32, width: f32, c: Rgba) {
+        if radius <= 0.5 || sweep_deg.abs() < 0.25 {
+            return;
+        }
+        let pt = |deg: f32| {
+            let (s, co) = deg.to_radians().sin_cos();
+            Vector2 { x: cx + radius * s, y: cy - radius * co }
+        };
+        self.set(c);
+        unsafe {
+            let Ok(factory) = self.ctx.GetFactory() else { return };
+            let Ok(geo) = factory.CreatePathGeometry() else { return };
+            let Ok(sink) = geo.Open() else { return };
+            let dir = if sweep_deg >= 0.0 {
+                D2D1_SWEEP_DIRECTION_CLOCKWISE
+            } else {
+                D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE
+            };
+            let start = pt(start_deg);
+            sink.BeginFigure(start, D2D1_FIGURE_BEGIN_HOLLOW);
+            let abs_sweep = sweep_deg.abs();
+            if abs_sweep >= 359.5 {
+                let half = if sweep_deg >= 0.0 { 180.0 } else { -180.0 };
+                let mid = pt(start_deg + half);
+                sink.AddArc(&D2D1_ARC_SEGMENT {
+                    point: mid,
+                    size: D2D_SIZE_F { width: radius, height: radius },
+                    rotationAngle: 0.0,
+                    sweepDirection: dir,
+                    arcSize: D2D1_ARC_SIZE_SMALL,
+                });
+                sink.AddArc(&D2D1_ARC_SEGMENT {
+                    point: start,
+                    size: D2D_SIZE_F { width: radius, height: radius },
+                    rotationAngle: 0.0,
+                    sweepDirection: dir,
+                    arcSize: D2D1_ARC_SIZE_SMALL,
+                });
+                sink.EndFigure(D2D1_FIGURE_END_CLOSED);
+            } else {
+                let end = pt(start_deg + sweep_deg);
+                sink.AddArc(&D2D1_ARC_SEGMENT {
+                    point: end,
+                    size: D2D_SIZE_F { width: radius, height: radius },
+                    rotationAngle: 0.0,
+                    sweepDirection: dir,
+                    arcSize: if abs_sweep > 180.0 { D2D1_ARC_SIZE_LARGE } else { D2D1_ARC_SIZE_SMALL },
+                });
+                sink.EndFigure(D2D1_FIGURE_END_OPEN);
+            }
+            if sink.Close().is_err() {
+                return;
+            }
+            let props = D2D1_STROKE_STYLE_PROPERTIES {
+                startCap: D2D1_CAP_STYLE_ROUND,
+                endCap: D2D1_CAP_STYLE_ROUND,
+                lineJoin: D2D1_LINE_JOIN_ROUND,
+                ..Default::default()
+            };
+            let style = factory.CreateStrokeStyle(&props, None).ok();
+            self.ctx.DrawGeometry(&geo, &self.brush, width, style.as_ref());
+        }
+    }
+
     /// Smooth cubic Bézier curve (for Canvas connections and Graph edges).
     pub fn bezier(&mut self, p0: (f32, f32), p1: (f32, f32), p2: (f32, f32), p3: (f32, f32), width: f32, c: Rgba) {
         self.set(c);
@@ -477,6 +545,15 @@ impl Painter<'_> {
     /// sits at the right edge; `capacity` readings span the full width, so a
     /// short history fills only the right-hand part.
     pub fn area_chart(&mut self, values: &[f32], capacity: usize, r: RectF, c: Rgba) {
+        self.area_chart_dot(values, capacity, r, c, 2.4);
+    }
+
+    /// Compact sparkline variant for narrow dock pills (smaller end dot).
+    pub fn compact_sparkline(&mut self, values: &[f32], capacity: usize, r: RectF, c: Rgba) {
+        self.area_chart_dot(values, capacity, r, c, 1.4);
+    }
+
+    fn area_chart_dot(&mut self, values: &[f32], capacity: usize, r: RectF, c: Rgba, dot_r: f32) {
         const PER_SEG: usize = 4;
         if values.len() < 2 || capacity < 2 {
             return;
@@ -499,9 +576,9 @@ impl Painter<'_> {
                 unsafe { self.ctx.FillGeometry(&geo, &fill, None) }
             }
         }
-        self.stroke(&pts, 1.6, c);
+        self.stroke(&pts, 1.5, c);
         let end = pts[last];
-        self.circle(end.x, end.y, 2.4, c);
+        self.circle(end.x, end.y, dot_r, c);
     }
 
     /// A line whose colour fades from `c` at `from` to clear at `to`.
@@ -551,6 +628,41 @@ impl Painter<'_> {
             if let Ok(b) = self.ctx.CreateRadialGradientBrush(&props, None, &stops) {
                 let e = D2D1_ELLIPSE { point: Vector2 { x: cx, y: cy }, radiusX: radius, radiusY: radius };
                 self.ctx.FillEllipse(&e, &b);
+            }
+        }
+    }
+
+    /// Rounded-rect radial glow clipped strictly to the pill's rounded corners (zero bleed).
+    pub fn pill_glow(&mut self, pill: RectF, radius: f32, c: Rgba) {
+        if c.3 == 0 {
+            return;
+        }
+        let cx = pill.x + pill.w * 0.28;
+        let cy = pill.y + pill.h * 0.5;
+        let rad = pill.w.max(pill.h) * 0.68;
+        let stop = |position: f32, a: u8| D2D1_GRADIENT_STOP { position, color: d2d_color(Rgba(c.0, c.1, c.2, a)) };
+        let rt: &ID2D1RenderTarget = &self.ctx;
+        unsafe {
+            let Ok(stops) = rt.CreateGradientStopCollection(
+                &[stop(0.0, c.3), stop(0.55, c.3 / 3), stop(1.0, 0)],
+                D2D1_GAMMA_2_2,
+                D2D1_EXTEND_MODE_CLAMP,
+            ) else {
+                return;
+            };
+            let props = D2D1_RADIAL_GRADIENT_BRUSH_PROPERTIES {
+                center: Vector2 { x: cx, y: cy },
+                gradientOriginOffset: Vector2 { x: 0.0, y: 0.0 },
+                radiusX: rad,
+                radiusY: rad,
+            };
+            if let Ok(b) = self.ctx.CreateRadialGradientBrush(&props, None, &stops) {
+                let rr = D2D1_ROUNDED_RECT {
+                    rect: D2D_RECT_F { left: pill.x, top: pill.y, right: pill.x + pill.w, bottom: pill.y + pill.h },
+                    radiusX: radius,
+                    radiusY: radius,
+                };
+                self.ctx.FillRoundedRectangle(&rr, &b);
             }
         }
     }

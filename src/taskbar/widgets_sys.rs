@@ -7,7 +7,7 @@ use chrono::{Datelike, Local, Timelike};
 use windows::Foundation::Numerics::Vector2;
 
 use super::net::short_rate;
-use super::slots::{SlotSpec, SlotVariant, WidgetData, WidgetId, load_color, paint_badge_capsule, paint_pill_glow, temp_color};
+use super::slots::{SlotSpec, SlotVariant, WidgetData, WidgetId, load_color, paint_pill_glow, temp_color};
 use crate::config::{Rgba, Theme};
 use crate::controls::panel::{battery_color, battery_glyph};
 use crate::i18n::tr;
@@ -64,6 +64,11 @@ pub fn paint_system(p: &mut Painter, pill: RectF, slot: &SlotSpec, data: &Widget
         WidgetId::Dnd => {
             let on = data.telemetry.dnd;
             let col = if on { Rgba(0xA7, 0x8B, 0xFA, 0xFF) } else { theme.subtext };
+            if on {
+                paint_pill_glow(p, pill, col, 0x36);
+                let r = 9.0_f32.min(pill.h / 2.0);
+                p.round_rect_stroke(pill, r, 0.9, Rgba(col.0, col.1, col.2, 0x88));
+            }
             p.icon(if on { '\u{E708}' } else { '\u{EA8F}' }, pill, 13.5, col);
         }
         WidgetId::Notifications => {
@@ -75,8 +80,7 @@ pub fn paint_system(p: &mut Painter, pill: RectF, slot: &SlotSpec, data: &Widget
                 paint_pill_glow(p, pill, accent, 0x2E);
                 p.icon('\u{EA8F}', RectF { x: pill.x + 5.0, w: 15.0, ..pill }, 12.5, accent);
                 let txt = if n > 99 { "99+".into() } else { n.to_string() };
-                let badge = RectF { x: pill.x + 21.0, y: pill.y + (pill.h - 15.0) / 2.0, w: (pill.w - 26.0).max(16.0), h: 15.0 };
-                paint_badge_capsule(p, badge, accent, &txt);
+                super::slots::paint_fitted_badge(p, pill.x + pill.w - 4.5, pill.y + pill.h / 2.0, 15.0, (pill.w - 25.0).max(18.0), accent, &txt);
             }
         }
         WidgetId::ThemeToggle => {
@@ -86,6 +90,7 @@ pub fn paint_system(p: &mut Painter, pill: RectF, slot: &SlotSpec, data: &Widget
             } else {
                 ('\u{E706}', Rgba(0xFF, 0xCF, 0x5C, 0xFF))
             };
+            paint_pill_glow(p, pill, col, 0x26);
             p.icon(g, pill, 13.5, col);
         }
         WidgetId::Keyboard => p.icon('\u{E765}', pill, 13.5, theme.text),
@@ -100,6 +105,62 @@ pub fn paint_system(p: &mut Painter, pill: RectF, slot: &SlotSpec, data: &Widget
         WidgetId::YearProgress => {
             let (frac, label) = year_progress();
             draw_progress_dots(p, pill, frac, &label, accent, theme, compact);
+        }
+        WidgetId::Awake => {
+            let on = data.awake;
+            let amber = Rgba(0xFF, 0xC4, 0x4D, 0xFF);
+            let col = if on { amber } else { theme.subtext };
+            if on {
+                paint_pill_glow(p, pill, amber, 0x3A);
+                let r = 9.0_f32.min(pill.h / 2.0);
+                p.round_rect_stroke(pill, r, 0.9, Rgba(amber.0, amber.1, amber.2, 0x99));
+            }
+            if compact || !on {
+                p.icon('\u{EC32}', pill, 13.5, col);
+            } else {
+                p.icon('\u{EC32}', RectF { x: pill.x + 6.0, w: 15.0, ..pill }, 12.5, amber);
+                let st = TextStyle { size: 9.5, weight: 700, color: amber, align: Align::Center, ..TextStyle::default() };
+                p.text(tr("ON"), RectF { x: pill.x + 21.0, w: (pill.w - 26.0).max(14.0), ..pill }, &st);
+            }
+        }
+        WidgetId::PowerPlan => {
+            use super::metrics::PowerPlanKind;
+            let (glyph, col, label) = match data.telemetry.power_plan {
+                PowerPlanKind::PowerSaver => ('\u{EC0A}', Rgba(0x52, 0xD1, 0x7A, 0xFF), "Eco"),
+                PowerPlanKind::Balanced => ('\u{E945}', accent, "Bal"),
+                PowerPlanKind::HighPerformance => ('\u{E945}', Rgba(0xFF, 0x8A, 0x4C, 0xFF), "Max"),
+                PowerPlanKind::Custom => ('\u{E945}', accent, "Usr"),
+            };
+            draw_metric_pill(p, pill, glyph, col, label, None, theme, compact);
+        }
+        WidgetId::BluetoothBattery => {
+            let bat = data.telemetry.bt_devices.iter().find_map(|d| d.battery);
+            let col = match bat {
+                Some(b) if b <= 20 => Rgba(0xFF, 0x5C, 0x5C, 0xFF),
+                Some(b) if b <= 40 => Rgba(0xFF, 0xB8, 0x4D, 0xFF),
+                Some(_) => Rgba(0x52, 0xD1, 0x7A, 0xFF),
+                None => theme.subtext,
+            };
+            let label = bat.map_or_else(|| "--".into(), |b| format!("{b}%"));
+            draw_metric_pill(p, pill, '\u{E702}', col, &label, None, theme, compact);
+        }
+        WidgetId::Ping => {
+            let ms = data.telemetry.ping_ms;
+            let col = match ms {
+                Some(v) if v < 45 => Rgba(0x52, 0xD1, 0x7A, 0xFF),
+                Some(v) if v < 110 => Rgba(0xFF, 0xB8, 0x4D, 0xFF),
+                Some(_) => Rgba(0xFF, 0x5C, 0x5C, 0xFF),
+                None => theme.subtext,
+            };
+            paint_pill_glow(p, pill, col, 0x22);
+            if compact {
+                p.circle(pill.x + pill.w / 2.0, pill.y + pill.h / 2.0, 4.5, col);
+            } else {
+                p.circle(pill.x + 10.5, pill.y + pill.h / 2.0, 3.6, col);
+                let label = ms.map_or_else(|| "--".into(), |v| format!("{v}ms"));
+                let st = TextStyle { size: 10.8, weight: 700, color: theme.text, align: Align::Center, mono: true, ..TextStyle::default() };
+                p.text(&label, RectF { x: pill.x + 16.0, w: (pill.w - 20.0).max(16.0), ..pill }, &st);
+            }
         }
         WidgetId::Media | WidgetId::MediaCompact | WidgetId::MediaMini | WidgetId::MediaBar => {
             draw_media_pill(p, pill, slot.id, data.media.as_ref(), theme, accent, compact);
@@ -128,6 +189,11 @@ pub fn paint_system(p: &mut Painter, pill: RectF, slot: &SlotSpec, data: &Widget
             } else {
                 ('\u{E720}', theme.text)
             };
+            if muted || data.mic_in_use {
+                paint_pill_glow(p, pill, col, 0x36);
+                let r = 9.0_f32.min(pill.h / 2.0);
+                p.round_rect_stroke(pill, r, 0.9, Rgba(col.0, col.1, col.2, 0x88));
+            }
             p.icon(g, pill, 13.5, col);
         }
         WidgetId::Storage => {
@@ -150,14 +216,36 @@ pub fn paint_system(p: &mut Painter, pill: RectF, slot: &SlotSpec, data: &Widget
                 paint_pill_glow(p, pill, accent, 0x26);
                 p.icon('\u{E74D}', RectF { x: pill.x + 5.0, w: 15.0, ..pill }, 12.5, accent);
                 let text = if count > 99 { "99+".into() } else { count.to_string() };
-                let badge = RectF { x: pill.x + 21.0, y: pill.y + (pill.h - 15.0) / 2.0, w: (pill.w - 26.0).max(16.0), h: 15.0 };
-                paint_badge_capsule(p, badge, accent, &text);
+                super::slots::paint_fitted_badge(p, pill.x + pill.w - 4.5, pill.y + pill.h / 2.0, 15.0, (pill.w - 25.0).max(18.0), accent, &text);
             }
         }
         WidgetId::Recent => p.icon('\u{E81C}', pill, 13.5, theme.text),
         WidgetId::Search => p.icon('\u{E721}', pill, 13.5, accent),
         WidgetId::Commands => p.icon('\u{E756}', pill, 13.5, accent),
         WidgetId::Screenshot => p.icon('\u{E722}', pill, 13.5, theme.text),
+        WidgetId::ColorPicker => {
+            let sw = data.recent_colors.first().map_or(accent, |c| c.rgba());
+            if compact {
+                p.icon('\u{EF3C}', pill, 13.5, sw);
+            } else {
+                p.icon('\u{EF3C}', RectF { x: pill.x + 6.0, w: 16.0, ..pill }, 12.5, theme.text);
+                let cx = pill.x + pill.w - 13.0;
+                let cy = pill.y + pill.h / 2.0;
+                p.circle(cx, cy, 6.0, sw);
+                p.round_rect_stroke(RectF { x: cx - 6.0, y: cy - 6.0, w: 12.0, h: 12.0 }, 6.0, 1.0, Rgba(0xFF, 0xFF, 0xFF, 0x44));
+            }
+        }
+        WidgetId::PixelRuler => p.icon('\u{ECC6}', pill, 13.5, accent),
+        WidgetId::Studio => {
+            paint_pill_glow(p, pill, accent, 0x22);
+            if compact {
+                crate::ui::brand::draw_aurari_mark(p, RectF { x: pill.x + (pill.w - 16.0) / 2.0, y: pill.y + (pill.h - 16.0) / 2.0, w: 16.0, h: 16.0 });
+            } else {
+                crate::ui::brand::draw_aurari_mark(p, RectF { x: pill.x + 6.0, y: pill.y + (pill.h - 15.0) / 2.0, w: 15.0, h: 15.0 });
+                let st = TextStyle { size: 10.8, weight: 700, color: theme.text, align: Align::Left, ellipsis: true, ..TextStyle::default() };
+                p.text("Studio", RectF { x: pill.x + 24.0, w: (pill.w - 29.0).max(16.0), ..pill }, &st);
+            }
+        }
         _ => {}
     }
 }
@@ -175,27 +263,23 @@ pub fn arc_points(cx: f32, cy: f32, r: f32, start_deg: f32, sweep_deg: f32, step
 }
 
 fn draw_ring_pill(p: &mut Painter, pill: RectF, frac: f32, col: Rgba, label: &str, glyph: char, theme: &Theme, compact: bool) {
-    paint_pill_glow(p, pill, col, 0x28);
+    paint_pill_glow(p, pill, col, 0x26);
     if compact {
         let r = (pill.w.min(pill.h) * 0.34).max(5.0);
         let (cx, cy) = (pill.x + pill.w / 2.0, pill.y + pill.h / 2.0);
-        p.stroke(&arc_points(cx, cy, r, 0.0, 360.0, 24), 2.4, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x28));
+        p.arc(cx, cy, r, 0.0, 360.0, 2.3, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x28));
         if frac > 0.01 {
-            p.stroke(&arc_points(cx, cy, r, 0.0, 360.0 * frac.clamp(0.0, 1.0), 24), 2.5, col);
+            p.arc(cx, cy, r, 0.0, 360.0 * frac.clamp(0.0, 1.0), 2.4, col);
         }
         p.icon(glyph, pill, 9.5, theme.text);
         return;
     }
     let r = ((pill.h - 10.0) / 2.0).clamp(6.0, 10.0);
     let (cx, cy) = (pill.x + 6.5 + r, pill.y + pill.h / 2.0);
-    p.stroke(&arc_points(cx, cy, r, 0.0, 360.0, 24), 2.4, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x26));
+    p.arc(cx, cy, r, 0.0, 360.0, 2.3, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x26));
     if frac > 0.01 {
         let sweep = 360.0 * frac.clamp(0.0, 1.0);
-        let pts = arc_points(cx, cy, r, 0.0, sweep, 24);
-        p.stroke(&pts, 2.6, col);
-        if let Some(tip) = pts.last() {
-            p.circle(tip.x, tip.y, 1.6, theme.text);
-        }
+        p.arc(cx, cy, r, 0.0, sweep, 2.5, col);
     }
     let text_x = cx + r + 5.0;
     let st = TextStyle { size: 11.0, weight: 700, color: theme.text, align: Align::Center, mono: true, ..TextStyle::default() };
@@ -210,7 +294,7 @@ fn draw_network_pill(p: &mut Painter, pill: RectF, data: &WidgetData, theme: &Th
     let spark_w = 24.0;
     let spark_r = RectF { x: pill.x + 5.0, y: pill.y + 6.0, w: spark_w, h: (pill.h - 12.0).max(8.0) };
     if data.telemetry.net_history.len() >= 2 {
-        p.area_chart(&data.telemetry.net_history, super::metrics::NET_SPARK_CAP, spark_r, accent);
+        p.compact_sparkline(&data.telemetry.net_history, super::metrics::NET_SPARK_CAP, spark_r, accent);
     } else {
         p.icon('\u{E839}', RectF { x: pill.x + 4.0, y: pill.y, w: 18.0, h: pill.h }, 12.0, accent);
     }
@@ -235,9 +319,9 @@ fn draw_battery_ring(p: &mut Painter, pill: RectF, bat: Option<(u8, bool)>, them
     let col = battery_color(charging, theme);
     let r = (pill.w.min(pill.h) * 0.36).max(6.0);
     let (cx, cy) = (pill.x + pill.w / 2.0, pill.y + pill.h / 2.0);
-    p.stroke(&arc_points(cx, cy, r, 0.0, 360.0, 28), 2.4, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x24));
-    p.stroke(&arc_points(cx, cy, r, 0.0, 360.0 * (pct as f32 / 100.0), 28), 2.4, col);
-    let st = TextStyle { size: 9.0, weight: 700, color: theme.text, align: Align::Center, ..TextStyle::default() };
+    p.arc(cx, cy, r, 0.0, 360.0, 2.3, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x24));
+    p.arc(cx, cy, r, 0.0, 360.0 * (pct as f32 / 100.0), 2.4, col);
+    let st = TextStyle { size: 9.0, weight: 700, color: theme.text, align: Align::Center, mono: true, ..TextStyle::default() };
     p.text(&pct.to_string(), pill, &st);
 }
 
@@ -276,12 +360,12 @@ fn draw_battery_gauge(p: &mut Painter, pill: RectF, bat: Option<(u8, bool)>, the
     let col = battery_color(charging, theme);
     let r = (pill.w.min(pill.h) * 0.42).max(6.0);
     let (cx, cy) = (pill.x + pill.w / 2.0, pill.y + pill.h * 0.66);
-    p.stroke(&arc_points(cx, cy, r, 250.0, 220.0, 20), 2.5, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x24));
+    p.arc(cx, cy, r, 250.0, 220.0, 2.4, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x24));
     let sweep = 220.0 * (pct as f32 / 100.0);
     if sweep > 1.0 {
-        p.stroke(&arc_points(cx, cy, r, 250.0, sweep, 20), 2.5, col);
+        p.arc(cx, cy, r, 250.0, sweep, 2.5, col);
     }
-    let st = TextStyle { size: 9.0, weight: 700, color: theme.text, align: Align::Center, ..TextStyle::default() };
+    let st = TextStyle { size: 9.0, weight: 700, color: theme.text, align: Align::Center, mono: true, ..TextStyle::default() };
     p.text(&pct.to_string(), RectF { y: pill.y + pill.h * 0.28, h: pill.h * 0.65, ..pill }, &st);
 }
 
@@ -343,11 +427,8 @@ fn draw_media_pill(p: &mut Painter, pill: RectF, id: WidgetId, media: Option<&su
     }
     let has_bar = id == WidgetId::MediaBar && pill.h >= 24.0;
     let content_h = if has_bar { pill.h - 5.5 } else { pill.h };
-    let icon_cx = pill.x + 13.0;
-    let icon_cy = pill.y + content_h / 2.0;
-    p.circle(icon_cx, icon_cy, 8.0, Rgba(col.0, col.1, col.2, if m.playing { 0x2A } else { 0x16 }));
     let icon_r = RectF { x: pill.x + 5.5, y: pill.y, w: 15.0, h: content_h };
-    p.icon(glyph, icon_r, 10.5, col);
+    p.icon(glyph, icon_r, 11.5, col);
     let title = if m.title.is_empty() { tr("Media") } else { m.title.as_str() };
     let text_r = RectF { x: icon_r.x + icon_r.w + 4.0, y: pill.y, w: (pill.w - 29.0).max(12.0), h: content_h };
     let st = TextStyle { size: 11.0, weight: 600, color: theme.text, align: Align::Left, ..TextStyle::default() };
@@ -380,8 +461,7 @@ pub fn draw_metric_pill(
     let has_bar = bar.is_some() && pill.h >= 24.0;
     let content_h = if has_bar { pill.h - 4.5 } else { pill.h };
     let icon_r = RectF { x: pill.x + 5.0, y: pill.y, w: 16.0, h: content_h };
-    p.circle(icon_r.x + icon_r.w / 2.0, icon_r.y + content_h / 2.0, 7.8, Rgba(icon_color.0, icon_color.1, icon_color.2, 0x20));
-    p.icon(glyph, icon_r, 11.5, icon_color);
+    p.icon(glyph, icon_r, 12.0, icon_color);
     let text_r = RectF {
         x: icon_r.x + icon_r.w + 2.5,
         y: pill.y,

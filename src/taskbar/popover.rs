@@ -36,6 +36,8 @@ pub enum PopoverAction {
     ToggleMute,
     VolumeTrack(RectF),
     SelectOutput(String),
+    ToggleAppMute(String),
+    AppVolumeTrack(String, RectF),
     BrightnessTrack(RectF),
     SwitchBrightnessScreen,
     ToggleDarkTheme,
@@ -66,6 +68,11 @@ pub enum PopoverAction {
     SyncCalendar,
     NewCalendarEvent,
     RefreshGmail,
+    SetPowerPlan(super::metrics::PowerPlanKind),
+    RefreshPing,
+    LaunchColorPicker,
+    CopyText(String),
+    SaveClipboardSnippet,
 }
 
 /// Dynamic state held while a widget popover is open.
@@ -73,12 +80,13 @@ pub enum PopoverAction {
 pub struct PopoverState {
     pub widget: WidgetId,
     pub outputs: Vec<Output>,
+    pub apps: Vec<crate::controls::audio::AppVolume>,
     pub hits: Vec<(RectF, PopoverAction)>,
 }
 
 impl PopoverState {
-    pub fn new(widget: WidgetId, outputs: Vec<Output>) -> Self {
-        Self { widget, outputs, hits: Vec::new() }
+    pub fn new(widget: WidgetId, outputs: Vec<Output>, apps: Vec<crate::controls::audio::AppVolume>) -> Self {
+        Self { widget, outputs, apps, hits: Vec::new() }
     }
 
     pub fn hit(&self, x: f32, y: f32) -> Option<(RectF, PopoverAction)> {
@@ -91,7 +99,7 @@ impl PopoverState {
 }
 
 /// Computes popover `(width, height)` in DIP for `widget`.
-pub fn popover_size(widget: WidgetId, data: &WidgetData, outputs: &[Output]) -> (f32, f32) {
+pub fn popover_size(widget: WidgetId, data: &WidgetData, outputs: &[Output], apps: &[crate::controls::audio::AppVolume]) -> (f32, f32) {
     match widget {
         WidgetId::GpuTemp | WidgetId::Cpu | WidgetId::Ram => (276.0, 212.0),
         WidgetId::TopCpu => {
@@ -112,8 +120,26 @@ pub fn popover_size(widget: WidgetId, data: &WidgetData, outputs: &[Output]) -> 
         WidgetId::DayProgress | WidgetId::MonthProgress | WidgetId::YearProgress => (276.0, 174.0),
         WidgetId::Media | WidgetId::MediaCompact | WidgetId::MediaMini | WidgetId::MediaBar => (284.0, 146.0),
         WidgetId::Audio => {
-            let rows = outputs.len().clamp(1, 6) as f32;
-            (288.0, 114.0 + rows * 34.0)
+            let rows = outputs.len().clamp(1, 5) as f32;
+            let app_rows = apps.len().min(4);
+            let app_h = if app_rows > 0 { 32.0 + app_rows as f32 * 36.0 } else { 0.0 };
+            (296.0, 114.0 + rows * 34.0 + app_h)
+        }
+        WidgetId::PowerPlan => (272.0, 174.0),
+        WidgetId::BluetoothBattery => {
+            let rows = data.telemetry.bt_devices.len().clamp(1, 5) as f32;
+            (284.0, 96.0 + rows * 36.0)
+        }
+        WidgetId::Ping => (278.0, 186.0),
+        WidgetId::ColorPicker => {
+            let rows = if data.recent_colors.is_empty() { 0.0 } else { data.recent_colors.len().div_ceil(4) as f32 * 40.0 + 26.0 };
+            (276.0, 108.0 + rows)
+        }
+        WidgetId::Clipboard => {
+            let clips = data.recent_clips.len().min(4) as f32;
+            let snips = data.snippets.len().min(4) as f32;
+            let rows = (clips + snips).max(1.0);
+            (300.0, 152.0 + rows * 28.0)
         }
         WidgetId::Storage => {
             let rows = data.telemetry.disks.len().clamp(1, 6) as f32;
@@ -183,6 +209,7 @@ pub fn paint_popover(
     widget: WidgetId,
     data: &WidgetData,
     outputs: &[Output],
+    apps: &[crate::controls::audio::AppVolume],
     theme: &Theme,
     hits: &mut Vec<(RectF, PopoverAction)>,
 ) {
@@ -203,7 +230,12 @@ pub fn paint_popover(
         WidgetId::Brightness => paint_brightness(p, full, data, theme, hits),
         WidgetId::DayProgress | WidgetId::MonthProgress | WidgetId::YearProgress => paint_progress(p, full, theme),
         WidgetId::Media | WidgetId::MediaCompact | WidgetId::MediaMini | WidgetId::MediaBar => paint_media(p, full, data, theme, hits),
-        WidgetId::Audio => paint_audio(p, full, data, outputs, theme, hits),
+        WidgetId::Audio => paint_audio(p, full, data, outputs, apps, theme, hits),
+        WidgetId::PowerPlan => paint_power_plan(p, full, data, theme, hits),
+        WidgetId::BluetoothBattery => paint_bt_battery(p, full, data, theme, hits),
+        WidgetId::Ping => paint_ping(p, full, data, theme, hits),
+        WidgetId::ColorPicker => paint_color_picker(p, full, data, theme, hits),
+        WidgetId::Clipboard => paint_clipboard_pop(p, full, data, theme, hits),
         WidgetId::Storage => paint_storage(p, full, data, theme, hits),
         WidgetId::RecycleBin => paint_recycle(p, full, data, theme, hits),
         WidgetId::Recent => paint_recent(p, full, data, theme, hits),
@@ -266,15 +298,15 @@ fn draw_button(p: &mut Painter, r: RectF, glyph: Option<char>, label: &str, acce
     };
     p.round_rect(r, BTN_R, fill);
     p.round_rect_stroke(r, BTN_R, 0.75, rim);
-    let st = TextStyle { size: 12.0, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() };
+    let st = TextStyle { size: 12.0, weight: 600, color: theme.text, align: Align::Center, ellipsis: true, ..TextStyle::default() };
     match glyph {
         Some(g) if !label.is_empty() => {
             let icon_w = 16.0;
-            let text_w = p.text_width(label, &st).min(r.w - icon_w - 16.0);
-            let total = icon_w + 6.0 + text_w;
+            let text_w = p.text_width(label, &st).min((r.w - icon_w - 14.0).max(0.0));
+            let total = icon_w + 5.0 + text_w;
             let x0 = r.x + (r.w - total) / 2.0;
             p.icon(g, RectF { x: x0, y: r.y, w: icon_w, h: r.h }, 12.5, if accent_fill { theme.accent } else { theme.text });
-            p.text(label, RectF { x: x0 + icon_w + 6.0, y: r.y, w: text_w + 4.0, h: r.h }, &st);
+            p.text(label, RectF { x: x0 + icon_w + 5.0, y: r.y, w: text_w + 2.0, h: r.h }, &st);
         }
         Some(g) => p.icon(g, r, 14.0, if accent_fill { theme.accent } else { theme.text }),
         None => p.text(label, r, &st),
@@ -282,10 +314,12 @@ fn draw_button(p: &mut Painter, r: RectF, glyph: Option<char>, label: &str, acce
 }
 
 fn draw_bar_row(p: &mut Painter, x: f32, y: f32, w: f32, title: &str, value: &str, frac: f32, color: Rgba, theme: &Theme) {
-    let label_st = TextStyle { size: 12.0, weight: 500, color: theme.subtext, align: Align::Left, ..TextStyle::default() };
-    let val_st = TextStyle { size: 12.0, weight: 600, color: theme.text, align: Align::Right, mono: true, ..TextStyle::default() };
-    p.text(title, RectF { x, y, w: w * 0.55, h: 16.0 }, &label_st);
-    p.text(value, RectF { x: x + w * 0.45, y, w: w * 0.55, h: 16.0 }, &val_st);
+    let label_st = TextStyle { size: 12.0, weight: 500, color: theme.subtext, align: Align::Left, ellipsis: true, ..TextStyle::default() };
+    let val_st = TextStyle { size: 12.0, weight: 600, color: theme.text, align: Align::Right, mono: true, ellipsis: true, ..TextStyle::default() };
+    let val_w = (p.text_width(value, &val_st).ceil() + 8.0).min(w * 0.65);
+    let title_w = (w - val_w - 6.0).max(0.0);
+    p.text(title, RectF { x, y, w: title_w, h: 16.0 }, &label_st);
+    p.text(value, RectF { x: x + w - val_w, y, w: val_w, h: 16.0 }, &val_st);
     let track = RectF { x, y: y + 20.0, w, h: 6.0 };
     p.round_rect(track, 3.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x1A));
     let fill_w = (w * frac.clamp(0.0, 1.0)).max(if frac > 0.0 { 4.0 } else { 0.0 });
@@ -505,6 +539,7 @@ fn paint_audio(
     full: RectF,
     data: &WidgetData,
     outputs: &[Output],
+    apps: &[crate::controls::audio::AppVolume],
     theme: &Theme,
     hits: &mut Vec<(RectF, PopoverAction)>,
 ) {
@@ -537,24 +572,216 @@ fn paint_audio(
     if outputs.is_empty() {
         let st = TextStyle { size: 12.0, color: theme.subtext, align: Align::Left, ..TextStyle::default() };
         p.text(tr("No audio devices"), RectF { x: PAD, y, w, h: 26.0 }, &st);
-        return;
+    } else {
+        for out in outputs.iter().take(5) {
+            let row = RectF { x: PAD, y, w, h: 30.0 };
+            if out.default {
+                p.round_rect(row, BTN_R, Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x24));
+                p.round_rect_stroke(row, BTN_R, 0.75, Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x55));
+            } else {
+                p.round_rect(row, BTN_R, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x0A));
+            }
+            let check_r = RectF { x: row.x + 8.0, y: row.y, w: 16.0, h: row.h };
+            p.icon(if out.default { '\u{E73E}' } else { '\u{E7F5}' }, check_r, 12.0, if out.default { theme.accent } else { theme.subtext });
+            let st = TextStyle { size: 12.0, weight: if out.default { 600 } else { 400 }, color: theme.text, align: Align::Left, ellipsis: true, ..TextStyle::default() };
+            p.text(&out.name, RectF { x: row.x + 30.0, y: row.y, w: row.w - 38.0, h: row.h }, &st);
+            hits.push((row, PopoverAction::SelectOutput(out.id.clone())));
+            y += 34.0;
+        }
     }
 
-    for out in outputs.iter().take(6) {
-        let row = RectF { x: PAD, y, w, h: 30.0 };
-        if out.default {
-            p.round_rect(row, BTN_R, Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x24));
-            p.round_rect_stroke(row, BTN_R, 0.75, Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x55));
-        } else {
-            p.round_rect(row, BTN_R, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x0A));
+    if !apps.is_empty() {
+        y += 4.0;
+        p.round_rect(RectF { x: PAD, y, w, h: 1.0 }, 0.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x1A));
+        y += 8.0;
+        let hdr_st = TextStyle { size: 10.5, weight: 700, color: theme.subtext, align: Align::Left, ..TextStyle::default() };
+        p.text(tr("App volume mixer"), RectF { x: PAD, y, w, h: 16.0 }, &hdr_st);
+        y += 20.0;
+        for app in apps.iter().take(4) {
+            let ap_pct = if app.muted { 0 } else { (app.level * 100.0).round().clamp(0.0, 100.0) as u8 };
+            let m_btn = RectF { x: PAD, y: y + 4.0, w: 24.0, h: 24.0 };
+            draw_button(p, m_btn, Some(if app.muted || ap_pct == 0 { '\u{E74F}' } else { '\u{E994}' }), "", app.muted, theme);
+            hits.push((m_btn, PopoverAction::ToggleAppMute(app.key.clone())));
+
+            let sx = m_btn.x + m_btn.w + 8.0;
+            let sw = (w - m_btn.w - 8.0).max(40.0);
+            let name_st = TextStyle { size: 11.0, weight: 500, color: theme.text, align: Align::Left, ellipsis: true, ..TextStyle::default() };
+            let pct_st = TextStyle { size: 10.5, weight: 600, color: theme.subtext, align: Align::Right, mono: true, ..TextStyle::default() };
+            p.text(&app.name, RectF { x: sx, y, w: (sw - 38.0).max(20.0), h: 14.0 }, &name_st);
+            p.text(&format!("{ap_pct}%"), RectF { x: sx + sw - 36.0, y, w: 36.0, h: 14.0 }, &pct_st);
+
+            let th = RectF { x: sx, y: y + 14.0, w: sw, h: 16.0 };
+            let trk = RectF { x: sx, y: y + 20.0, w: sw, h: 4.5 };
+            p.round_rect(trk, 2.25, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x1E));
+            let fw = trk.w * if app.muted { 0.0 } else { app.level.clamp(0.0, 1.0) };
+            if fw > 0.0 {
+                p.round_rect(RectF { w: fw, ..trk }, 2.25, theme.accent);
+            }
+            p.circle((trk.x + fw).clamp(trk.x + 4.0, trk.x + trk.w - 4.0), trk.y + 2.25, 4.5, theme.text);
+            hits.push((th, PopoverAction::AppVolumeTrack(app.key.clone(), trk)));
+            y += 36.0;
         }
-        let check_r = RectF { x: row.x + 8.0, y: row.y, w: 16.0, h: row.h };
-        p.icon(if out.default { '\u{E73E}' } else { '\u{E7F5}' }, check_r, 12.0, if out.default { theme.accent } else { theme.subtext });
-        let st = TextStyle { size: 12.0, weight: if out.default { 600 } else { 400 }, color: theme.text, align: Align::Left, ..TextStyle::default() };
-        p.text(&out.name, RectF { x: row.x + 30.0, y: row.y, w: row.w - 38.0, h: row.h }, &st);
-        hits.push((row, PopoverAction::SelectOutput(out.id.clone())));
-        y += 34.0;
     }
+}
+
+fn paint_power_plan(p: &mut Painter, full: RectF, data: &WidgetData, theme: &Theme, hits: &mut Vec<(RectF, PopoverAction)>) {
+    use super::metrics::PowerPlanKind;
+    let mut y = draw_header(p, full, '\u{E945}', tr("Power plan"), None, theme);
+    let w = full.w - 2.0 * PAD;
+    let plans = [
+        (PowerPlanKind::PowerSaver, '\u{EC0A}', tr("Power saver"), Rgba(0x52, 0xD1, 0x7A, 0xFF)),
+        (PowerPlanKind::Balanced, '\u{E945}', tr("Balanced"), theme.accent),
+        (PowerPlanKind::HighPerformance, '\u{E945}', tr("High performance"), Rgba(0xFF, 0x8A, 0x4C, 0xFF)),
+    ];
+    for (kind, glyph, label, col) in plans {
+        let on = data.telemetry.power_plan == kind;
+        let row = RectF { x: PAD, y, w, h: 36.0 };
+        p.round_rect(row, BTN_R, if on { Rgba(col.0, col.1, col.2, 0x26) } else { Rgba(theme.text.0, theme.text.1, theme.text.2, 0x0C) });
+        p.round_rect_stroke(row, BTN_R, if on { 1.1 } else { 0.75 }, if on { col } else { Rgba(theme.text.0, theme.text.1, theme.text.2, 0x16) });
+        p.icon(glyph, RectF { x: row.x + 10.0, y: row.y, w: 18.0, h: row.h }, 14.0, if on { col } else { theme.subtext });
+        let st = TextStyle { size: 12.5, weight: if on { 700 } else { 500 }, color: theme.text, align: Align::Left, ellipsis: true, ..TextStyle::default() };
+        p.text(label, RectF { x: row.x + 34.0, y: row.y, w: row.w - 64.0, h: row.h }, &st);
+        if on {
+            p.icon('\u{E73E}', RectF { x: row.x + row.w - 26.0, y: row.y, w: 18.0, h: row.h }, 12.0, col);
+        }
+        hits.push((row, PopoverAction::SetPowerPlan(kind)));
+        y += 42.0;
+    }
+}
+
+fn paint_bt_battery(p: &mut Painter, full: RectF, data: &WidgetData, theme: &Theme, hits: &mut Vec<(RectF, PopoverAction)>) {
+    let mut y = draw_header(p, full, '\u{E702}', tr("Bluetooth battery"), None, theme);
+    let w = full.w - 2.0 * PAD;
+    if data.telemetry.bt_devices.is_empty() {
+        let st = TextStyle { size: 12.0, color: theme.subtext, align: Align::Left, ellipsis: true, ..TextStyle::default() };
+        p.text(tr("No connected Bluetooth devices"), RectF { x: PAD, y, w, h: 28.0 }, &st);
+        y += 38.0;
+    } else {
+        for dev in data.telemetry.bt_devices.iter().take(5) {
+            let val = dev.battery.map_or_else(|| "--".into(), |b| format!("{b}%"));
+            let frac = dev.battery.map_or(0.0, |b| b as f32 / 100.0);
+            let col = match dev.battery {
+                Some(b) if b <= 20 => Rgba(0xFF, 0x5C, 0x5C, 0xFF),
+                Some(b) if b <= 40 => Rgba(0xFF, 0xB8, 0x4D, 0xFF),
+                Some(_) => Rgba(0x52, 0xD1, 0x7A, 0xFF),
+                None => theme.subtext,
+            };
+            draw_bar_row(p, PAD, y, w, &dev.name, &val, frac, col, theme);
+            y += 36.0;
+        }
+    }
+    let btn = RectF { x: PAD, y, w, h: 30.0 };
+    draw_button(p, btn, Some('\u{E702}'), tr("Bluetooth settings"), false, theme);
+    hits.push((btn, PopoverAction::OpenTarget("ms-settings:bluetooth".into())));
+}
+
+fn paint_ping(p: &mut Painter, full: RectF, data: &WidgetData, theme: &Theme, hits: &mut Vec<(RectF, PopoverAction)>) {
+    let badge = data.telemetry.ping_ms.map(|m| format!("{m} ms"));
+    let mut y = draw_header(p, full, '\u{E839}', tr("Ping latency"), badge.as_deref(), theme);
+    let w = full.w - 2.0 * PAD;
+    let ms = data.telemetry.ping_ms;
+    let col = match ms {
+        Some(v) if v < 45 => Rgba(0x52, 0xD1, 0x7A, 0xFF),
+        Some(v) if v < 110 => Rgba(0xFF, 0xB8, 0x4D, 0xFF),
+        Some(_) => Rgba(0xFF, 0x5C, 0x5C, 0xFF),
+        None => theme.subtext,
+    };
+    let chart = RectF { x: PAD, y, w, h: 68.0 };
+    p.round_rect(chart, CARD_R, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x0A));
+    if data.telemetry.ping_history.len() >= 2 {
+        p.area_chart(&data.telemetry.ping_history, super::metrics::NET_SPARK_CAP, chart.inset(8.0), col);
+    } else {
+        let st = TextStyle { size: 12.0, color: theme.subtext, align: Align::Center, ..TextStyle::default() };
+        p.text(tr("Measuring…"), chart, &st);
+    }
+    y += 78.0;
+    let status = match ms {
+        Some(v) if v < 45 => tr("Excellent connection"),
+        Some(v) if v < 110 => tr("Moderate latency"),
+        Some(_) => tr("High latency"),
+        None => tr("Offline or unreachable"),
+    };
+    let st_s = TextStyle { size: 11.5, weight: 600, color: col, align: Align::Center, ..TextStyle::default() };
+    p.text(status, RectF { x: PAD, y, w, h: 18.0 }, &st_s);
+    y += 24.0;
+    let btn = RectF { x: PAD, y, w, h: 30.0 };
+    draw_button(p, btn, Some('\u{E72C}'), tr("Test now"), true, theme);
+    hits.push((btn, PopoverAction::RefreshPing));
+}
+
+fn paint_color_picker(p: &mut Painter, full: RectF, data: &WidgetData, theme: &Theme, hits: &mut Vec<(RectF, PopoverAction)>) {
+    let mut y = draw_header(p, full, '\u{EF3C}', tr("Color picker"), None, theme);
+    let w = full.w - 2.0 * PAD;
+    let pick_btn = RectF { x: PAD, y, w, h: 36.0 };
+    draw_button(p, pick_btn, Some('\u{EF3C}'), tr("Pick color from screen"), true, theme);
+    hits.push((pick_btn, PopoverAction::LaunchColorPicker));
+    y += 48.0;
+
+    if !data.recent_colors.is_empty() {
+        let hdr_st = TextStyle { size: 10.5, weight: 700, color: theme.subtext, align: Align::Left, ..TextStyle::default() };
+        p.text(tr("Recent colors (click to copy)"), RectF { x: PAD, y, w, h: 16.0 }, &hdr_st);
+        y += 22.0;
+        let cols = 4;
+        let gap = 8.0;
+        let sw_w = (w - (cols - 1) as f32 * gap) / cols as f32;
+        for (i, c) in data.recent_colors.iter().take(8).enumerate() {
+            let col = i % cols;
+            let row = i / cols;
+            let r = RectF { x: PAD + col as f32 * (sw_w + gap), y: y + row as f32 * 40.0, w: sw_w, h: 34.0 };
+            p.round_rect(r, 7.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x0C));
+            p.round_rect(RectF { x: r.x + 4.0, y: r.y + 4.0, w: r.w - 8.0, h: 14.0 }, 4.0, c.rgba());
+            let st = TextStyle { size: 8.5, weight: 700, color: theme.text, align: Align::Center, mono: true, ..TextStyle::default() };
+            p.text(&c.hex, RectF { x: r.x + 2.0, y: r.y + 19.0, w: r.w - 4.0, h: 14.0 }, &st);
+            hits.push((r, PopoverAction::CopyText(c.hex.clone())));
+        }
+    }
+}
+
+fn paint_clipboard_pop(p: &mut Painter, full: RectF, data: &WidgetData, theme: &Theme, hits: &mut Vec<(RectF, PopoverAction)>) {
+    let mut y = draw_header(p, full, '\u{F0E3}', tr("Clipboard & snippets"), None, theme);
+    let w = full.w - 2.0 * PAD;
+
+    let hdr_st = TextStyle { size: 10.5, weight: 700, color: theme.subtext, align: Align::Left, ..TextStyle::default() };
+    if !data.snippets.is_empty() {
+        p.text(tr("Quick snippets"), RectF { x: PAD, y, w, h: 16.0 }, &hdr_st);
+        y += 20.0;
+        for s in data.snippets.iter().take(4) {
+            let row = RectF { x: PAD, y, w, h: 24.0 };
+            p.round_rect(row, 6.0, Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x18));
+            let st = TextStyle { size: 11.2, weight: 600, color: theme.text, align: Align::Left, ellipsis: true, ..TextStyle::default() };
+            p.text(&s.title, RectF { x: row.x + 8.0, w: row.w - 16.0, ..row }, &st);
+            hits.push((row, PopoverAction::CopyText(s.body.clone())));
+            y += 28.0;
+        }
+        y += 6.0;
+    }
+
+    p.text(tr("Recent clipboard"), RectF { x: PAD, y, w, h: 16.0 }, &hdr_st);
+    y += 20.0;
+    if data.recent_clips.is_empty() {
+        let st = TextStyle { size: 11.5, color: theme.subtext, align: Align::Left, ellipsis: true, ..TextStyle::default() };
+        p.text(tr("Nothing copied yet"), RectF { x: PAD, y, w, h: 24.0 }, &st);
+        y += 28.0;
+    } else {
+        for clip in data.recent_clips.iter().take(4) {
+            let one_line = clip.lines().next().unwrap_or(clip).trim();
+            let row = RectF { x: PAD, y, w, h: 24.0 };
+            p.round_rect(row, 6.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x0C));
+            let st = TextStyle { size: 11.2, color: theme.text, align: Align::Left, ellipsis: true, ..TextStyle::default() };
+            p.text(one_line, RectF { x: row.x + 8.0, w: row.w - 16.0, ..row }, &st);
+            hits.push((row, PopoverAction::CopyText(clip.clone())));
+            y += 28.0;
+        }
+    }
+
+    let gap = 8.0;
+    let half = (w - gap) / 2.0;
+    let b1 = RectF { x: PAD, y: (full.h - 42.0).max(y + 6.0), w: half, h: 30.0 };
+    let b2 = RectF { x: PAD + half + gap, y: b1.y, w: half, h: 30.0 };
+    draw_button(p, b1, Some('\u{E710}'), tr("Save snippet"), true, theme);
+    draw_button(p, b2, Some('\u{F0E3}'), tr("Open clipboard"), false, theme);
+    hits.push((b1, PopoverAction::SaveClipboardSnippet));
+    hits.push((b2, PopoverAction::OpenTab(PanelId::Clipboard)));
 }
 
 fn paint_storage(p: &mut Painter, full: RectF, data: &WidgetData, theme: &Theme, hits: &mut Vec<(RectF, PopoverAction)>) {
@@ -1166,7 +1393,7 @@ mod tests {
     #[test]
     fn popover_size_grows_with_audio_outputs_and_disks() {
         let data = WidgetData::default();
-        let one = popover_size(WidgetId::Audio, &data, &[Output { id: "1".into(), name: "A".into(), default: true }]);
+        let one = popover_size(WidgetId::Audio, &data, &[Output { id: "1".into(), name: "A".into(), default: true }], &[]);
         let three = popover_size(
             WidgetId::Audio,
             &data,
@@ -1175,6 +1402,7 @@ mod tests {
                 Output { id: "2".into(), name: "B".into(), default: false },
                 Output { id: "3".into(), name: "C".into(), default: false },
             ],
+            &[],
         );
         assert!(three.1 > one.1);
     }

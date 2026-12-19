@@ -54,6 +54,7 @@ pub enum AppEvent {
     Volume { level: f32, muted: bool },
     MicMuted(bool),
     CapsLock(bool),
+    NumLock(bool),
     Brightness(u8),
     BluetoothConnected { name: String, battery: Option<u8> },
     /// A Bluetooth device that was connected went away (#74).
@@ -108,6 +109,16 @@ pub enum AppEvent {
     VaultChanged,
     /// Expand button requested opening the standalone Vault Studio / Explorer target.
     OpenVaultStudio { rel_path: Option<String> },
+    /// Picked color history changed (`data\colors.json`).
+    ColorsChanged,
+    /// Saved quick text snippets changed (`data\snippets.json`).
+    SnippetsChanged,
+    /// Open the fullscreen Color Picker (eyedropper) overlay.
+    OpenColorPicker,
+    /// Open the fullscreen Pixel Ruler overlay.
+    OpenPixelRuler,
+    /// Open or toggle the Raycast-style instant Command Palette.
+    OpenPalette,
     /// Open the guided Welcome wizard.
     OpenWelcome,
     /// Open the post-update "What's New" dialog.

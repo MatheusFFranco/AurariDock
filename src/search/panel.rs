@@ -10,6 +10,7 @@ use super::index::Files;
 use super::recent::Recent;
 use super::shell::{Shell, show_in_folder};
 use super::{AppItem, Found, News, Target, rank};
+use crate::clipboard::snippets::{self, Snippet};
 use crate::clipboard::watch::{Payload, write};
 use crate::config::{Rgba, data_dir};
 use crate::controls::system;
@@ -91,6 +92,7 @@ pub struct SearchPanel {
     icons_asked: HashSet<String>,
     shell: Option<Shell>,
     index: Option<Files>,
+    snippets: Vec<Snippet>,
 }
 
 fn faint(c: Rgba, a: u8) -> Rgba {
@@ -217,7 +219,27 @@ impl SearchPanel {
         self.failed = false;
         // The same result stays selected when better ones come in above it.
         let was = self.found.get(self.selected).filter(|_| self.selected > 0).cloned();
-        self.found = if self.shows_recent() { self.recent.list().to_vec() } else { rank(&self.apps, &self.files, &self.field.text) };
+        self.found = if self.shows_recent() {
+            self.recent.list().to_vec()
+        } else {
+            let mut list = rank(&self.apps, &self.files, &self.field.text);
+            let q = self.field.text.trim();
+            if q.chars().count() >= 2 && !self.snippets.is_empty() {
+                let mut at = list.iter().position(|f| matches!(f.target, Target::Web(_))).unwrap_or(list.len());
+                for s in snippets::search(&self.snippets, q).into_iter().take(3) {
+                    list.insert(
+                        at,
+                        Found {
+                            name: s.title.clone(),
+                            detail: "Snippet".into(),
+                            target: Target::Answer(s.body.clone()),
+                        },
+                    );
+                    at += 1;
+                }
+            }
+            list
+        };
         self.selected = was.and_then(|w| self.found.iter().position(|f| *f == w)).unwrap_or(0);
         // Draw brings the selected one into view.
         self.seen = usize::MAX;
@@ -374,6 +396,7 @@ impl Panel for SearchPanel {
         if !self.recent.is_loaded() {
             self.recent = Recent::load(data_dir().join("search.json"));
         }
+        self.snippets = snippets::load();
         self.refresh();
     }
 
@@ -514,6 +537,11 @@ impl Panel for SearchPanel {
     }
 
     fn on_event(&mut self, e: &AppEvent, ctx: &mut Ctx) -> bool {
+        if matches!(e, AppEvent::SnippetsChanged) {
+            self.snippets = snippets::load();
+            self.refresh();
+            return true;
+        }
         let AppEvent::Search(news) = e else { return false };
         match news {
             News::Apps(list) => {

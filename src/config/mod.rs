@@ -333,6 +333,7 @@ pub struct PopupsCfg {
     pub volume: bool,
     pub mic: bool,
     pub caps_lock: bool,
+    pub num_lock: bool,
     pub brightness: bool,
     pub bluetooth: bool,
     /// A Bluetooth device went away (#74). Off at first: devices leave on
@@ -347,7 +348,7 @@ pub struct PopupsCfg {
 
 impl Default for PopupsCfg {
     fn default() -> Self {
-        Self { volume: true, mic: true, caps_lock: true, brightness: true, bluetooth: true, bluetooth_gone: false, notifications: true, wifi: false, duration_ms: 1500 }
+        Self { volume: true, mic: true, caps_lock: true, num_lock: true, brightness: true, bluetooth: true, bluetooth_gone: false, notifications: true, wifi: false, duration_ms: 1500 }
     }
 }
 
@@ -784,6 +785,27 @@ impl Default for ScreenshotsCfg {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct HotkeysCfg {
+    /// Opens Aurari Studio from any app.
+    pub studio: Hotkey,
+    /// Opens the fullscreen Color Picker from any app.
+    pub color_picker: Hotkey,
+    /// Opens the fullscreen Pixel Ruler from any app.
+    pub pixel_ruler: Hotkey,
+}
+
+impl Default for HotkeysCfg {
+    fn default() -> Self {
+        Self {
+            studio: Hotkey::parse("ctrl+alt+n").unwrap_or_default(),
+            color_picker: Hotkey::parse("ctrl+alt+c").unwrap_or_default(),
+            pixel_ruler: Hotkey::parse("ctrl+alt+r").unwrap_or_default(),
+        }
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum ProfileMode {
@@ -873,6 +895,7 @@ pub struct Config {
     pub search: SearchCfg,
     pub preview: PreviewCfg,
     pub screenshots: ScreenshotsCfg,
+    pub hotkeys: HotkeysCfg,
 }
 
 impl Default for Config {
@@ -896,6 +919,7 @@ impl Default for Config {
             search: SearchCfg::default(),
             preview: PreviewCfg::default(),
             screenshots: ScreenshotsCfg::default(),
+            hotkeys: HotkeysCfg::default(),
         };
         c.add_builtin_themes();
         c

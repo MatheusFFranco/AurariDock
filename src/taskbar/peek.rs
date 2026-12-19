@@ -280,6 +280,11 @@ impl Peek {
     }
 
     pub fn show(&self) {
+        let origin = windows::Foundation::Numerics::Vector2 {
+            x: self.rect.width() as f32 / 2.0,
+            y: self.rect.height() as f32,
+        };
+        let _ = self.visual.pop(origin, true);
         unsafe {
             let _ = SetWindowPos(self.hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_SHOWWINDOW | SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         }

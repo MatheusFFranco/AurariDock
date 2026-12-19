@@ -1,5 +1,7 @@
++Weather	+Thời tiết
 +{} more	+{} nữa
 1 event	1 sự kiện
+10 new native widgets & tools	10 tiện ích và công cụ gốc mới
 7 days	7 ngày
 A note before events	Nhắc nhở trước sự kiện
 A thin strip at the end of the dock	Một dải mỏng ở cuối dock
@@ -8,7 +10,10 @@ About & licenses	About & licenses
 About this PC	Thông tin về PC này
 Accent colour	Màu nhấn
 Accessibility	Hỗ trợ tiếp cận
+Action	Thao tác
+Action available	Cần thao tác
 Activation	Kích hoạt
+Active	Đang bật
 Active profile	Active profile
 Active session	Phiên đang hoạt động
 Add a task, e.g. Pay rent friday	Thêm việc, ví dụ: Trả tiền nhà 18:00
@@ -26,10 +31,12 @@ All-day event on selected date	All-day event on selected date
 Allow it in Windows Settings › Privacy & security › Notifications	Cho phép trong Cài đặt Windows › Quyền riêng tư & bảo mật › Thông báo
 Alt+Space	Alt+Space
 Always	Luôn luôn
+Analog	Kim
 Analog minimal	Đồng hồ kim
 Animation speed	Tốc độ hoạt ảnh
 App	Ứng dụng
 App Passwords	App Passwords
+App volume mixer	Bộ trộn âm lượng theo ứng dụng
 Appearance	Giao diện
 Apps & files	Apps & files
 Apps listed in the Task Manager tab	Ứng dụng hiển thị trong tab Trình quản lý tác vụ
@@ -54,7 +61,6 @@ Aurari Dock's controls on the island, or Windows' quick settings	Các điều kh
 Aurari Dock's own dock	Dock riêng của Aurari Dock
 Aurari Studio	Aurari Studio
 Aurari Studio (Ctrl+Alt+N)	Aurari Studio (Ctrl+Alt+N)
-Aurari Studio: Notes, Canvas & Graph	Aurari Studio: Ghi chú, Canvas & Đồ thị
 Auto	Tự động
 Auto-hide	Tự động ẩn
 Auto-switch profiles	Auto-switch profiles
@@ -64,21 +70,27 @@ Automatically pauses the dock and island during fullscreen games	Tự động t�
 Back	Quay lại
 Background	Nền
 Backlinks ({})	Backlinks ({})
+Backup & reset	Sao lưu & đặt lại
+Balanced	Cân bằng
+Bar	Thanh
 Battery	Pin
 Battery core	Battery core
 Battery dots	Battery dots
 Battery gauge	Battery gauge
+Battery level of connected headphones, mice or controllers	Mức pin của tai nghe, chuột hoặc tay cầm đang kết nối
 Battery opens	Nhấp vào pin để mở
+Battery percentage and charging status in 5 styles	Phần trăm pin và trạng thái sạc với 5 kiểu
 Battery percentage and charging status pill	Battery percentage and charging status pill
 Battery ring	Battery ring
 Behaviour	Hành vi
 Black	Đen
 Bluetooth	Bluetooth
 Bluetooth and devices	Bluetooth & thiết bị
+Bluetooth battery	Pin Bluetooth
 Bluetooth devices	Thiết bị Bluetooth
 Bluetooth devices disconnecting	Thiết bị Bluetooth ngắt kết nối
 Bluetooth is off	Bluetooth đang tắt
-Bold	In đậm
+Bluetooth settings	Cài đặt Bluetooth
 Bottom	Dưới
 Break finished — ready to focus	Break finished — ready to focus
 Brightness	Độ sáng
@@ -87,14 +99,15 @@ Built-in screen	Màn hình tích hợp
 Busy	Bận
 CPU	CPU
 CPU usage	Mức dùng CPU
+Calculator	Máy tính
 Calendar	Lịch
+Calendar date pill, tear-off day, today or 7-day strip	Ngày gọn, lịch xé, hôm nay hoặc 7 ngày
 Calendar tear-off badge showing today's day number	Calendar tear-off badge showing today's day number
 Calm	Êm dịu
 Camera	Máy ảnh
 Can't be read	Không đọc được
 Cancel	Hủy
 Canvas	Canvas
-Canvas right-click menu & Ctrl+Z	Menu chuột phải Canvas & Ctrl+Z
 Caps Lock	Caps Lock
 Capture a region or full screen from the dock	Capture a region or full screen from the dock
 Card color	Màu thẻ
@@ -111,17 +124,22 @@ Choose files	Chọn tệp
 Choose how Aurari Dock starts and stays up to date.	Chọn cách Aurari Dock khởi động và cập nhật.
 Choose your theme	Chọn giao diện
 Circular battery ring indicator	Circular battery ring indicator
+City name (blank = Auto)…	Tên thành phố (trống = Tự động)…
 Clear	Xóa
 Clear all	Xóa tất cả
 Clear all?	Xóa tất cả?
 Clear sky	Trời quang
 Clear unpinned?	Xóa các mục chưa ghim?
+Click again to confirm	Nhấp lần nữa để xác nhận
 Click another card to connect · Esc to cancel	Nhấp vào thẻ khác để nối · Esc để hủy
+Click any shortcut to rebind it live · Space previews files · Win+1..9 opens Dock apps	Nhấp phím tắt để đổi · Space xem trước · Win+1..9 mở ứng dụng
 Click any visual widget card to add or remove it from the Smart Dock	Click any visual widget card to add or remove it from the Smart Dock
+Click: HEX · Shift: RGB · Esc	Nhấp: HEX · Shift: RGB · Esc
 Clicking an item also pastes it where you were typing	Nhấp vào một mục cũng sẽ dán nó vào nơi bạn đang gõ
 Client JSON updated (DPAPI).	Client JSON updated (DPAPI).
 Client credentials saved (DPAPI).	Client credentials saved (DPAPI).
 Clipboard	Bảng nhớ tạm
+Clipboard & snippets	Bảng nhớ tạm & đoạn mẫu
 Clipboard history	Lịch sử bảng nhớ tạm
 Clipboard history, screenshots and wallpapers	Lịch sử bảng nhớ tạm, ảnh chụp màn hình và hình nền
 Clipboard settings	Cài đặt bảng nhớ tạm
@@ -139,10 +157,14 @@ Closed height	Chiều cao khi đóng
 Closed width	Chiều rộng khi đóng
 Closing…	Đang đóng…
 Cloudy	Nhiều mây
+Color Picker (Ctrl+Alt+C), Pixel Ruler, Keep Awake, Power Plan, Bluetooth battery, Ping, and per-app audio mixer.	Chọn màu (Ctrl+Alt+C), thước pixel, giữ sáng, nguồn, pin Bluetooth, Ping và bộ trộn âm.
 Color filters	Bộ lọc màu
+Color picker	Bộ chọn màu
 Colors	Màu sắc
 Colours of the island	Màu sắc của island
+Command	Lệnh
 Commands	Lệnh nhanh
+Compact	Gọn
 Compact weekday and calendar date pill	Compact weekday and calendar date pill
 Connect	Kết nối
 Connect with Google	Connect with Google
@@ -162,6 +184,7 @@ Copy the ICS link, then press Paste link.	Sao chép liên kết ICS, rồi nhấ
 Copy the link, then press Paste link.	Sao chép liên kết, rồi nhấn Dán liên kết.
 Copy your email and Google App Password, then click Paste email & password.	Sao chép email và mật khẩu ứng dụng Google rồi nhấn Dán.
 Copy “Secret address in iCal format”, then press Paste link.	Sao chép “Địa chỉ bí mật ở định dạng iCal” (“Secret address in iCal format”), rồi nhấn Dán liên kết.
+Core	Lõi
 Couldn't be opened	Không thể mở
 Couldn't check for updates	Không thể kiểm tra cập nhật
 Couldn't delete event — reconnect Google Calendar	Couldn't delete event — reconnect Google Calendar
@@ -188,12 +211,18 @@ Day number	Day number
 Day progress	Tiến độ ngày
 Dec	Th12
 Default apps	Ứng dụng mặc định
+Defaults restored (backup saved as config.toml.bak).	Đã khôi phục mặc định (sao lưu tại config.toml.bak).
 Delete	Xóa
 Delete it?	Xóa mục này?
 Delete settings and history too	Xóa cả cài đặt và lịch sử
+Designer	Thiết kế
 Desktop PCs only	Chỉ máy tính để bàn
+Details	Chi tiết
+Dials	Mặt số
+Digital	Số
 Digital UTC clock with world time zones panel	Đồng hồ UTC kỹ thuật số với bảng múi giờ
 Digital clock	Đồng hồ số
+Disabled	Đã tắt
 Disconnect	Ngắt kết nối
 Disconnected	Đã ngắt kết nối
 Disconnected from Google Calendar.	Disconnected from Google Calendar.
@@ -202,17 +231,18 @@ Display brightness level with interactive slider panel	Độ sáng màn hình v�
 Divider	Đường phân cách
 Do Not Disturb	Không làm phiền
 Dock widgets	Tiện ích Dock
+Dots	Chấm
 Down and up beside the icon, every second	Tốc độ tải xuống và tải lên cạnh biểu tượng được cập nhật mỗi giây
 Download	Tải xuống
 Drag all	Kéo tất cả
 Drag out again anywhere	Drag out again anywhere
 Drag over an area, or click a window  ·  Enter takes everything  ·  Esc	Kéo chọn một vùng, hoặc nhấp vào cửa sổ  ·  Enter chụp toàn bộ  ·  Esc
+Drag to measure pixels · Shift snaps axis · Esc	Kéo để đo pixel · Shift khóa trục · Esc
 Drag widget pills directly on the dock to reorder them	Drag widget pills directly on the dock to reorder them
 Drive {}	Ổ đĩa {}
 Drives	Ổ đĩa
 Drizzle	Mưa phùn
 Drop files here	Thả tệp vào đây
-Drop images, PDFs, or notes onto the Island to save them straight to your notes folder with inline previews.	Kéo ảnh, PDF hoặc ghi chú vào Đảo để lưu thẳng vào thư mục ghi chú.
 Drop pictures, videos or documents here	Thả ảnh, video hoặc tài liệu vào đây
 Duplicate	Lặp lại
 Dynamic Island and dock	Dynamic Island và dock
@@ -220,6 +250,7 @@ Edit	Edit
 Edit card text…	Edit card text…
 Edit text	Sửa văn bản
 Empty	Dọn sạch
+Empty Recycle Bin	Dọn Thùng rác
 Empty pill	Dạng con nhộng trống
 End	Kết thúc
 End task	Kết thúc tác vụ
@@ -228,10 +259,16 @@ Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes	Enter để mở  �
 Event title…	Event title…
 Events from the calendars you use	Sự kiện từ các lịch bạn dùng
 Every screen	Mọi màn hình
+Excellent connection	Kết nối tuyệt vời
 Expand	Expand
+Export failed: {}	Xuất thất bại: {}
+Export settings	Xuất cài đặt
+Export your config.toml before switching PCs or trying new layouts.	Xuất config.toml trước khi đổi máy hoặc thử bố cục mới.
+Export, import or restore default settings	Xuất, nhập hoặc khôi phục mặc định
 Extend	Mở rộng
 Feb	Th2
 Feels like	Cảm giác
+File	Tệp
 File shelf	Ngăn tệp
 Files	Tệp
 Filled vertical power core meter	Filled vertical power core meter
@@ -240,8 +277,10 @@ Find “Calendar Subscription URL” (or a project's “Project calendar feed”
 Fit	Vừa khít
 Fitted to its apps, or along the whole edge like Windows' taskbar	Vừa với các ứng dụng, hoặc trải dài cả cạnh như thanh tác vụ của Windows
 Five-dot segmented battery level	Five-dot segmented battery level
+Flip	Lật
 Flip clock	Flip clock
 Floating	Nổi
+Floating search for apps, files, notes, snippets, calculator, and quick commands from any screen.	Tìm ứng dụng, tệp, ghi chú, đoạn mẫu, máy tính và lệnh nhanh từ mọi màn hình.
 Floating shape only	Chỉ dạng nổi
 Focus	Focus
 Focus session complete — time for a break	Focus session complete — time for a break
@@ -256,14 +295,14 @@ Follow mouse	Theo chuột
 Fonts	Phông chữ
 For the weather in the Widgets tab	Dùng để xem thời tiết trong tab Tiện ích
 Force end	Buộc kết thúc
+Forecast	Dự báo
 Forest	Rừng
-Format cards, connect arrows, change colors, undo/redo, and collapse the sidebar in one click.	Định dạng thẻ, nối mũi tên, đổi màu, hoàn tác/làm lại và thu gọn thanh bên.
 Found 1 event in {} ✓	Tìm thấy 1 sự kiện trong {} ✓
 Found {} events in {} ✓	Tìm thấy {} sự kiện trong {} ✓
 Free	Free
 Frequent	Thường dùng
 Fri	T6
-Full Markdown editor, visual Canvas boards, and graph view compatible with Obsidian. Press Ctrl+Alt+N.	Trình soạn thảo Markdown, bảng Canvas và đồ thị tương thích Obsidian. Nhấn Ctrl+Alt+N.
+Full	Đầy đủ
 Full now playing pill with playback controls panel	Bài đang phát đầy đủ với bảng điều khiển
 Full over maximised windows	Toàn bộ khi có cửa sổ phóng to
 Full screen	Toàn màn hình
@@ -275,11 +314,14 @@ Gamer	Gamer
 Games and videos get the whole screen	Trò chơi và video chiếm toàn màn hình
 Gap from edge	Khoảng cách từ cạnh
 Gap from top	Khoảng cách từ trên
+Gauge	Đồng hồ
 General	Chung
 Get LibreOffice	Tải LibreOffice
 Get started	Bắt đầu
 Glass	Kính
 Global	Global
+Global keys available from any app	Phím tắt toàn hệ thống dùng từ mọi ứng dụng
+Global time zones as mini dials or digital UTC clock	Múi giờ thế giới dạng đồng hồ nhỏ hoặc UTC
 Gmail	Gmail
 Gmail connected · {}	Đã kết nối Gmail · {}
 Google Calendar	Google Calendar
@@ -287,11 +329,10 @@ Google Calendar, Outlook or Todoist, by their secret link	Google Calendar, Outlo
 Google Cloud	Google Cloud
 Graph	Graph
 Graphite	Than chì
-Guided welcome & simpler text	Hướng dẫn chào mừng và ngôn ngữ đơn giản
 Hang from the edge like the notch, or float above it	Treo từ cạnh như notch, hoặc nổi phía trên
 Hanging	Treo
 Hanging joins the top edge like a laptop notch	Dạng treo nối liền cạnh trên như notch của laptop
-Heading	Tiêu đề
+Health & permissions	Trạng thái & quyền
 Heavy rain	Mưa lớn
 Hidden	Ẩn
 Hidden (password). Click to copy it again.	Đã ẩn (mật khẩu). Nhấp để sao chép lại.
@@ -299,8 +340,11 @@ Hidden on screen and encrypted for your Windows account	Được ẩn trên màn
 Hide in fullscreen	Ẩn khi toàn màn hình
 Hide the dock	Ẩn dock
 Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.	Ẩn thanh tác vụ của Windows khi bật. Nhấp chuột phải vào dock để chọn Hiện thanh tác vụ Windows.
+High latency	Độ trễ cao
+High performance	Hiệu năng cao
 Hold it down and drag	Giữ và kéo
 Hottest running app by CPU with quick End task panel	Ứng dụng tốn CPU nhất với bảng đóng nhanh
+Hourly	Theo giờ
 Hourly weather	Hourly weather
 Hover the top edge to access music, weather, calendar, notifications, files, and quick notes.	Di chuột lên mép trên để mở nhạc, thời tiết, lịch, thông báo, tệp và ghi chú.
 How fast the dock moves	Tốc độ di chuyển của dock
@@ -316,20 +360,24 @@ Icons grow under the pointer	Biểu tượng phóng to dưới con trỏ
 Images	Ảnh
 Import JSON	Import JSON
 Import JSON & connect	Import JSON & connect
+Import failed: {}	Nhập thất bại: {}
+Import settings	Nhập cài đặt
 Import your Google sign-in file to connect your calendar.	Nhập tệp đăng nhập Google để kết nối lịch của bạn.
 In Explorer and on the desktop; arrow keys go on, Space or Esc closes	Trong Explorer và trên màn hình nền; phím mũi tên để chuyển tiếp, Space hoặc Esc để đóng
 In {} days	Sau {} ngày
 Inbox zero	Inbox zero
 Independent fork of PixelPerch (MIT) © 2026 Rover1218 · Built with Rust & windows-rs	Independent fork of PixelPerch (MIT) © 2026 Rover1218 · Built with Rust & windows-rs
-Inline images & drop to notes folder	Ảnh nội tuyến và thả vào thư mục ghi chú
 Install	Cài đặt
 Install and restart	Cài đặt và khởi động lại
 Install update	Cài đặt bản cập nhật
 Installed apps	Ứng dụng đã cài đặt
 Installing. Windows asks for your permission for notifications…	Đang cài đặt. Windows sẽ xin phép bạn cho thông báo…
 Installing…	Đang cài đặt…
+Instant Search Palette (Alt+Space)	Thanh tìm kiếm nhanh (Alt+Space)
+Instant search, Active tab, grouped style cards, and one-click presets (Minimalist, Work, Designer, Gamer).	Tìm nhanh, thẻ Đang bật, nhóm kiểu dáng và mẫu bố cục một chạm.
 Into Word it needs Office or LibreOffice	Để chuyển sang Word cần có Office hoặc LibreOffice
 Into another format	Sang định dạng khác
+Invalid backup file: {}	Tệp sao lưu không hợp lệ: {}
 Island	Island
 Island (top of screen)	Đảo (trên cùng)
 Island in the music's colour	Đổi màu island theo nhạc
@@ -338,7 +386,6 @@ It couldn't be saved	Không thể lưu
 It couldn't be started: {}	Không thể khởi động: {}
 It is in {}	Nó ở trong {}
 It starts with Windows, for this account only.	Chạy cùng Windows, chỉ cho tài khoản này.
-Italic	In nghiêng
 Items to keep	Số mục lưu giữ
 Its level; a click opens the volume, the wheel over it turns it	Hiện mức âm lượng; nhấp để mở, lăn chuột trên biểu tượng để chỉnh
 Its settings and history are gone too.	Cài đặt và lịch sử của nó cũng đã bị xóa.
@@ -348,6 +395,7 @@ JSON saved (DPAPI) — opening browser for Google sign-in…	JSON saved (DPAPI) 
 Jan	Th1
 Jul	Th7
 Jun	Th6
+Keep awake	Giữ màn hình sáng
 Keep on the shelf	Giữ trên ngăn tệp
 Keep password copies	Lưu các bản sao mật khẩu
 Keep pill	Giữ dạng con nhộng
@@ -369,12 +417,13 @@ LibreOffice took too long	LibreOffice mất quá nhiều thời gian
 Line on Show desktop	Đường kẻ khi Hiện màn hình nền
 Link notes with [[Inbox]] or organize ideas with #aurari #design	Liên kết ghi chú bằng [[Inbox]] hoặc gắn thẻ #aurari #design
 Links	Liên kết
-List	Danh sách
 Live RAM ring and gigabytes used	Live RAM ring and gigabytes used
 Live USD/EUR/GBP to BRL exchange rates	Tỷ giá USD/EUR/GBP sang BRL trực tiếp
 Live captions	Phụ đề trực tiếp
 Live download and upload throughput with sparkline	Live download and upload throughput with sparkline
+Live network latency pill with history graph	Hiển thị độ trễ mạng kèm biểu đồ lịch sử
 Live processor load ring with Task Manager panel	Vòng tải CPU trực tiếp với bảng Trình quản lý tác vụ
+Live temperature, details, forecast, hourly or sun times	Nhiệt độ, chi tiết, dự báo, theo giờ hoặc mặt trời
 Live weather (optional)	Thời tiết trực tiếp (tùy chọn)
 Loading controls…	Đang tải các điều khiển…
 Local	Local
@@ -397,6 +446,7 @@ Make them… (one PDF for all)	Chuyển sang… (gộp thành một tệp PDF)
 Mar	Th3
 Maximised and snapped windows stop below it	Cửa sổ phóng to và cửa sổ gắn cạnh sẽ dừng bên dưới nó
 May	Th5
+Measure distances and boxes in pixels across the screen	Đo khoảng cách và vùng theo pixel trên màn hình
 Measuring…	Đang đo…
 Media	Phương tiện
 Media & audio	Media & audio
@@ -410,10 +460,13 @@ Microphone mute	Tắt tiếng micrô
 Microphone on the dock	Micrô trên dock
 Microphone toggle	Microphone toggle
 Midnight	Nửa đêm
+Mini	Nhỏ
 Minimal vector watch face with live hands	Minimal vector watch face with live hands
+Minimalist	Tối giản
 Mirror Windows notifications in the island	Phản chiếu thông báo Windows trong island
 Mobile hotspot	Điểm phát sóng di động
 Mobile hotspot isn't available on this connection	Điểm phát sóng di động không khả dụng trên kết nối này
+Moderate latency	Độ trễ trung bình
 Mon	T2
 Mono	Đơn sắc
 Mono audio	Âm thanh đơn âm
@@ -444,10 +497,11 @@ Network on the dock	Mạng trên dock
 Network speed	Tốc độ mạng
 Network speed always shown	Luôn hiện tốc độ mạng
 Never	Không bao giờ
+New Canvas board	Bảng Canvas mới
 New canvas	New canvas
 New event	New event
-New first-time setup guide, clearer everyday language in Settings, and the Aurari theme as default.	Hướng dẫn thiết lập mới, văn bản dễ hiểu hơn và giao diện Aurari mặc định.
 New note	Ghi chú mới
+New note in Vault	Ghi chú mới
 New notifications drop down from the island	Thông báo mới trượt xuống từ island
 New notifications from your apps show up here	Thông báo mới từ ứng dụng của bạn sẽ hiện ở đây
 Next	Tiếp theo
@@ -463,9 +517,12 @@ No Wi-Fi adapter	Không có bộ điều hợp Wi-Fi
 No app is playing sound	Không có ứng dụng nào đang phát âm thanh
 No app matches	Không có ứng dụng nào khớp
 No audio devices	Không có thiết bị âm thanh
+No connected Bluetooth devices	Không có thiết bị Bluetooth nào đang kết nối
 No linked notes or cards found yet	No linked notes or cards found yet
 No lyrics for this track	Không có lời cho bài hát này
 No matches	Không có kết quả khớp
+No matching settings found.	Không tìm thấy cài đặt phù hợp.
+No matching widgets	Không có tiện ích phù hợp
 No networks found	Không tìm thấy mạng nào
 No notes yet	No notes yet
 No output device	Không có thiết bị đầu ra
@@ -493,6 +550,7 @@ Not set up	Chưa thiết lập
 Not supported on this Windows build	Không được hỗ trợ trên bản dựng Windows này
 Not there now	Hiện không còn ở đó
 Notch	Notch
+Note	Ghi chú
 Notes	Ghi chú
 Notes are saved as standard Markdown files on your PC. Connect an Obsidian folder anytime.	Ghi chú được lưu dưới dạng tệp Markdown trên máy. Có thể kết nối Obsidian bất cứ lúc nào.
 Nothing came out of that file	Không lấy được gì từ tệp đó
@@ -501,6 +559,7 @@ Nothing on this day	Không có gì trong ngày này
 Nothing playing	Không có gì đang phát
 Nothing to do	Không có việc gì
 Notification access is off	Quyền truy cập thông báo đang tắt
+Notification settings	Cài đặt thông báo
 Notifications	Thông báo
 Notifications aren't set up: {}. You can do it later in the Notifications tab.	Thông báo chưa được thiết lập: {}. Bạn có thể làm sau trong tab Thông báo.
 Notifications couldn't be set up: {}	Không thể thiết lập thông báo: {}
@@ -515,6 +574,8 @@ Now playing	Đang phát
 Now playing bar	Now playing bar
 Now playing compact	Now playing compact
 Now playing mini	Now playing mini
+Num Lock	Num Lock
+ON	BẬT
 Ocean	Đại dương
 Oct	Th10
 Of the words in the island, the dock and Settings	Ngôn ngữ của island, dock và Cài đặt
@@ -523,6 +584,7 @@ Off: the Windows key still opens Start	Tắt: phím Windows vẫn mở Start
 Office couldn't be started	Không thể khởi động Office
 Office couldn't convert that file	Office không thể chuyển đổi tệp đó
 Office took too long	Office mất quá nhiều thời gian
+Offline or unreachable	Ngoại tuyến hoặc không thể kết nối
 On	Bật
 On GitHub, every 10 minutes; they are installed when you say so	Kiểm tra trên GitHub mỗi 10 phút. Chỉ cài đặt khi bạn đồng ý
 On battery	On battery
@@ -537,6 +599,7 @@ Only that screen's	Chỉ của màn hình đó
 Opacity	Độ mờ đục
 Open	Mở
 Open Aurari Dock Search directly from the dock	Open Aurari Dock Search directly from the dock
+Open Aurari Dock Settings	Mở Cài đặt Aurari Dock
 Open Aurari Dock when you sign in	Mở Aurari Dock khi bạn đăng nhập
 Open Aurari Studio	Mở Aurari Studio
 Open Calendar	Open Calendar
@@ -550,6 +613,7 @@ Open Todoist's integration settings with the button below.	Mở cài đặt tíc
 Open Widgets	Open Widgets
 Open Windows on-screen touch keyboard in one click	Open Windows on-screen touch keyboard in one click
 Open after hovering	Mở sau khi di chuột
+Open clipboard	Mở bảng nhớ tạm
 Open config file	Mở tệp cấu hình
 Open corners	Góc khi mở
 Open data folder	Mở thư mục dữ liệu
@@ -564,6 +628,7 @@ Open-source attribution and MIT license	Open-source attribution and MIT license
 Opening browser for Google Calendar sign-in…	Opening browser for Google Calendar sign-in…
 Opens Windows' search	Mở tìm kiếm của Windows
 Opens the Search tab from any app	Mở tab Tìm kiếm từ mọi ứng dụng
+Optional	Tùy chọn
 Over maximised windows	Trên cửa sổ phóng to
 PC screen only	Chỉ màn hình PC
 Paired	Đã ghép nối
@@ -578,24 +643,45 @@ Pause island	Tạm dừng Đảo
 Paused	Đã tạm dừng
 Permission wasn't given	chưa được cấp quyền
 Pick an area or a window, from any app	Chọn một vùng hoặc cửa sổ, từ bất kỳ ứng dụng nào
+Pick any screen pixel as HEX/RGB with magnifier loupe	Lấy mã màu HEX/RGB từ màn hình bằng kính lúp
+Pick color from screen	Lấy màu từ màn hình
+Pill	Viên
 Pin to taskbar	Ghim vào thanh tác vụ
 Pin your favorite apps and add live widgets. Drag widgets directly on the Dock to reorder them.	Ghim ứng dụng yêu thích và thêm tiện ích trực tiếp. Kéo ngay trên Dock để sắp xếp.
+Ping latency	Độ trễ (Ping)
 Pinned	Đã ghim
 Pinned items are always kept	Các mục đã ghim luôn được giữ lại
+Pixel ruler	Thước đo pixel
 Play/pause icon pill with full media panel	Biểu tượng phát/tạm dừng với bảng đa phương tiện
+Playback status and controls in 4 compact styles	Trạng thái và điều khiển phát nhạc với 4 kiểu
 Player to follow	Trình phát ưu tiên
 Pomodoro	Pomodoro
 Pop up when Windows' banners are off	Vẫn bật lên khi biểu ngữ của Windows đã tắt
 Popup time	Thời gian hiện popup
 Popups	Popup
 Power and battery	Nguồn & pin
+Power plan	Chế độ nguồn
+Power plan: Balanced	Nguồn: Cân bằng
+Power plan: High performance	Nguồn: Hiệu năng cao
+Power plan: Power saver	Nguồn: Tiết kiệm pin
+Power saver	Tiết kiệm pin
 Precision stopwatch with lap history panel	Đồng hồ bấm giờ chính xác với bảng vòng chạy
+Presets:	Mẫu sẵn:
+Press Ctrl/Alt/Win + key to save · Backspace disables · Esc cancels	Ctrl/Alt/Win + phím để lưu · Backspace tắt · Esc hủy
+Press Enter to copy	Nhấn Enter để sao chép
 Press Enter to save	Nhấn Enter để lưu
+Press keys…	Nhấn phím…
+Prevent sleep and display dimming in one click	Ngăn ngủ máy và tắt màn hình bằng một nhấp chuột
 Preview files with Space	Xem trước tệp bằng Space
+Preview mode	Chế độ xem trước
 Printers and scanners	Máy in & máy quét
 Privacy and security	Quyền riêng tư & bảo mật
+Privacy: all data stays on this PC, credentials use Windows DPAPI, zero telemetry.	Quyền riêng tư: dữ liệu lưu cục bộ, mã hóa DPAPI, không theo dõi.
 Productivity	Productivity
 Profile	Profile
+Profile: Gamer	Hồ sơ: Chơi game
+Profile: Normal	Hồ sơ: Thường
+Profile: Work	Hồ sơ: Công việc
 Profile: {}	Profile: {}
 Project	Chiếu
 Push the pointer against the edge to bring the dock back	Đẩy con trỏ vào cạnh màn hình để hiện lại dock
@@ -603,12 +689,14 @@ Quick	Nhanh
 Quick Controls	Quick controls
 Quick controls	Quick controls
 Quick countdown presets (5, 15, 25, 60 min) in one click	Quick countdown presets (5, 15, 25, 60 min) in one click
+Quick launcher for notes, Canvas boards and Graph view	Mở nhanh ghi chú, bảng Canvas và chế độ đồ thị
 Quick microphone mute button with live in-use indicator	Quick microphone mute button with live in-use indicator
 Quick notes preview shared with the Island Notes tab	Quick notes preview shared with the Island Notes tab
 Quick panel listing recently opened files	Bảng nhanh các tệp mở gần đây
 Quick search	Quick search
 Quick settings	Cài đặt nhanh
 Quick settings button	Nút cài đặt nhanh
+Quick snippets	Đoạn mẫu nhanh
 Quick system actions launcher (Lock, Sleep, Settings…)	Quick system actions launcher (Lock, Sleep, Settings…)
 Quick toggles	Quick toggles
 Quit	Thoát
@@ -618,6 +706,9 @@ Read	Read
 Reading drives…	Đang đọc ổ đĩa…
 Ready to paste; each one is saved in your Screenshots folder too	Sẵn sàng để dán; mỗi ảnh cũng được lưu vào thư mục Ảnh chụp màn hình
 Recent	Gần đây
+Recent clipboard	Sao chép gần đây
+Recent colors (click to copy)	Màu gần đây (nhấp để sao chép)
+Recent copies and reusable text snippets on the dock	Bản sao gần đây và đoạn văn bản mẫu trên Dock
 Recently opened	Recently opened
 Reconnect	Reconnect
 Recovery	Khôi phục
@@ -633,17 +724,22 @@ Remove Aurari Dock from this PC?	Gỡ Aurari Dock khỏi máy này?
 Remove arrows	Xóa mũi tên
 Removing. Windows may ask for your permission…	Đang gỡ. Windows có thể xin phép bạn…
 Replace Windows taskbar with the Dock	Thay thế thanh tác vụ Windows bằng Dock
+Replacing Windows taskbar	Đang thay thanh tác vụ Windows
 Reset	Reset
+Reset failed: {}	Đặt lại thất bại: {}
 Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.	Đặt con trỏ lên island ở đầu màn hình để mở nó. Nó chạy cùng Windows; điều đó và mọi thứ khác đều nằm trong Cài đặt của nó.
 Restart	Khởi động lại
+Restore defaults	Khôi phục mặc định
 Retro split-flap dark tiles for hours and minutes	Retro split-flap dark tiles for hours and minutes
 Reverted to Windows notifications mode.	Reverted to Windows notifications mode.
 Right	Phải
+Ring	Vòng
 Rose	Hồng
 Same as Windows	Giống Windows
 Sampling processes…	Sampling processes…
 Sat	T7
 Save	Save
+Save snippet	Lưu đoạn mẫu
 Save to Vault	Save to Vault
 Saved as {}	Đã lưu thành {}
 Saved just now	Vừa lưu xong
@@ -659,11 +755,16 @@ Screenshot key	Phím chụp màn hình
 Screenshot taken	Đã chụp màn hình
 Scroll over the dock to turn the volume	Cuộn trên dock để chỉnh âm lượng
 Search	Tìm kiếm
+Search apps, notes, files, or type > for commands…	Tìm ứng dụng, ghi chú, tệp hoặc > để gõ lệnh…
 Search key	Phím tìm kiếm
 Search on the dock	Tìm kiếm trên thanh dock
+Search results	Kết quả tìm kiếm
+Search settings…	Tìm cài đặt…
 Search the web for “{}”	Tìm “{}” trên web
+Search widgets…	Tìm tiện ích…
 Second screen only	Chỉ màn hình thứ hai
 Secured	Có bảo mật
+Segment	Đoạn
 Segment clock	Segment clock
 Select or create a Markdown note	Select or create a Markdown note
 Semicircular arc battery gauge	Semicircular arc battery gauge
@@ -673,12 +774,17 @@ Set up	Thiết lập
 Set up IMAP App Password in Settings for live inbox sync	Set up IMAP App Password in Settings for live inbox sync
 Setting up	Đang thiết lập
 Settings	Cài đặt
+Settings 2.0 & Multi-DPI polish	Cài đặt 2.0 & tối ưu Multi-DPI
 Settings and clipboard history live here	Cài đặt và lịch sử bảng nhớ tạm được lưu ở đây
 Settings error	Lỗi cài đặt
+Settings exported successfully.	Đã xuất cài đặt thành công.
+Settings imported successfully.	Đã nhập cài đặt thành công.
+Setup	Cài đặt
 Seven-day week strip highlighting today	Seven-day week strip highlighting today
 Seven-segment digital clock display	Seven-segment digital clock display
 Shape	Hình dạng
 Short break	Short break
+Shortcuts guide	Hướng dẫn phím tắt
 Shorter track pill for tighter docks	Shorter track pill for tighter docks
 Show Windows taskbar	Hiện thanh tác vụ Windows
 Show Windows' taskbar	Hiện thanh tác vụ của Windows
@@ -695,6 +801,7 @@ Shows item count with quick open and empty actions	Hiển thị số mục kèm 
 Shows when it's muted or in use; a click opens its settings	Hiện khi micrô bị tắt tiếng hoặc đang được dùng. Nhấp để mở cài đặt micrô
 Shrink to a thin line so it never covers tabs	Thu nhỏ thành đường mỏng để không bao giờ che các tab
 Side	Cạnh
+Sidebar search, visible scrollbar, Esc to close, Weather city, Shortcuts guide, Backup/Reset, and smoother animations.	Tìm bên trái, thanh cuộn, Esc, thành phố thời tiết, phím tắt, sao lưu và chuyển động mượt hơn.
 Sign in securely with Google to view, create, and edit events.	Đăng nhập Google an toàn để xem, tạo và sửa sự kiện.
 Sign-in options	Tùy chọn đăng nhập
 Silence Windows notification toasts in one click	Silence Windows notification toasts in one click
@@ -702,6 +809,7 @@ Size	Kích thước
 Skip	Bỏ qua
 Sky icon paired with current weather condition	Sky icon paired with current weather condition
 Sleep	Ngủ
+Sleep PC	Ngủ máy
 Snow	Tuyết
 Solid when closed	Không trong suốt khi đóng
 Some files are still in use: {}	Một số tệp vẫn đang được sử dụng: {}
@@ -719,6 +827,8 @@ Start settings	Cài đặt Bắt đầu
 Start with Windows	Chạy cùng Windows
 Startup apps	Ứng dụng khởi động
 Startup, updates and where the island shows	Khởi động, cập nhật và nơi island hiển thị
+Status	Trạng thái
+Status of Windows integration and local privacy	Trạng thái tích hợp Windows và quyền riêng tư
 Stay up to date with new features and fixes from GitHub	Cập nhật tính năng mới và bản sửa lỗi từ GitHub
 Sticky keys	Phím cố định
 Sticky keys aren't available	Phím cố định không khả dụng
@@ -729,6 +839,7 @@ Sun	CN
 Sunrise & sunset	Sunrise & sunset
 Sunset	Hoàng hôn
 Switch Windows between Dark and Light mode in one click	Switch Windows between Dark and Light mode in one click
+Switch between Power saver, Balanced and High performance	Chuyển đổi giữa Tiết kiệm, Cân bằng và Hiệu năng cao
 Switch to Work or Gamer automatically when matching apps are focused	Switch to Work or Gamer automatically when matching apps are focused
 Switch widget presets (also in the Dock right-click menu)	Chuyển cấu hình tiện ích (cũng có trong menu chuột phải Dock)
 Sync now	Sync now
@@ -746,6 +857,7 @@ Taskbar settings	Cài đặt thanh tác vụ
 Tasks	Tác vụ
 Temperature	Nhiệt độ
 Temperature alongside humidity and wind speed	Temperature alongside humidity and wind speed
+Test now	Kiểm tra ngay
 Text	Văn bản
 Text size	Cỡ chữ
 That PDF can't be read	Không đọc được PDF đó
@@ -788,6 +900,8 @@ These never pop up	Những mục này không bao giờ hiện lên
 Thin line	Đường mỏng
 Thin line thickness	Độ dày đường mỏng
 Thin line while music plays	Đường mỏng khi đang phát nhạc
+Thin visual separator line between dock widgets	Đường phân cách mảnh giữa các tiện ích trên Dock
+This backs up your current config.toml to config.toml.bak and resets all settings.	Sao lưu config.toml sang config.toml.bak rồi đặt lại toàn bộ.
 This file can't be made into that format	Không thể chuyển tệp này sang định dạng đó
 This file can't be read: {}	Không đọc được tệp này: {}
 This file couldn't be converted	Không thể chuyển đổi tệp này
@@ -799,6 +913,7 @@ Three integrated tools designed to stay fast and out of your way.	Ba công cụ 
 Three mini analog dials for global time zones	Three mini analog dials for global time zones
 Thu	T5
 Thunderstorm	Dông
+Time display in Digital, Flip, Analog, Segment or +Weather	Hiển thị giờ dạng Số, Lật, Kim, Đoạn hoặc +Thời tiết
 Time progress	Time progress
 Time's up	Hết giờ
 Timer	Hẹn giờ
@@ -811,6 +926,8 @@ Today {} to {}	Hôm nay {} đến {}
 Today's high and low temperatures with 3-day outlook	Today's high and low temperatures with 3-day outlook
 Today's sunrise and sunset times	Today's sunrise and sunset times
 Todo	Việc cần làm
+Toggle Dark / Light mode	Đổi chế độ Tối / Sáng
+Toggle Do Not Disturb	Bật/tắt Không làm phiền
 Tomorrow	Ngày mai
 Tools	Công cụ
 Top	Trên
@@ -832,6 +949,7 @@ Turn on the color filter shortcut in Settings once	Hãy bật phím tắt bộ l
 Type your city to show the forecast in the Island and Dock, or skip for now.	Nhập thành phố để xem dự báo thời tiết, hoặc bỏ qua lúc này.
 Type your town to see it here	Nhập tên thành phố để xem thời tiết
 Typing	Nhập liệu
+UTC	UTC
 Unavailable	Không khả dụng
 Under the record: the apps' icons, without their names	Dưới đĩa: biểu tượng của các ứng dụng, không có tên
 Under “Publish a calendar”, pick a calendar and “Can view all details”, then Publish.	Dưới “Xuất bản lịch” (“Publish a calendar”), chọn một lịch và “Có thể xem tất cả chi tiết” (“Can view all details”), rồi nhấn Xuất bản (Publish).
@@ -843,6 +961,8 @@ Unread badges	Huy hiệu chưa đọc
 Unread count and inbox preview from notifications or Gmail	Số thư chưa đọc và xem trước từ thông báo hoặc Gmail
 Unread notification count; click opens Notifications	Unread notification count; click opens Notifications
 Until {}	Đến {}
+Untitled canvas	Canvas chưa đặt tên
+Untitled note	Ghi chú chưa đặt tên
 Untitled window	Cửa sổ không có tiêu đề
 Up to 8 calendars can be followed.	Có thể theo dõi tối đa 8 lịch.
 Upcoming hours temperature strip	Upcoming hours temperature strip
@@ -854,11 +974,13 @@ Updates come from the Microsoft Store	Bản cập nhật đến từ Microsoft S
 Upload	Tải lên
 Use Aurari Dock's taskbar	Dùng thanh tác vụ của Aurari Dock
 Use default folder	Dùng thư mục mặc định
+Used by the Weather widgets on the Island and the Dock	Dùng cho tiện ích Thời tiết trên Đảo và Dock
 Using Windows notifications (no sign-in needed). Optional: connect Gmail directly.	Đang dùng thông báo Windows (không cần đăng nhập). Tùy chọn: kết nối Gmail.
 VPN	VPN
 Vault	Vault
 Version {}	Phiên bản {}
 Violet	Tím
+Visual dot progress for the day, month or year	Tiến trình trực quan của ngày, tháng hoặc năm
 Visual dot progress of the current day	Visual dot progress of the current day
 Visual dot progress of the current month	Visual dot progress of the current month
 Visual dot progress of the current year	Visual dot progress of the current year
@@ -872,8 +994,10 @@ Volume, Wi-Fi and more in one click	Âm lượng, Wi-Fi và hơn thế trong m�
 Wait for this one first	Hãy đợi mục này xong trước
 Waiting for sign-in in your browser…	Waiting for sign-in in your browser…
 Weather	Thời tiết
+Weather city	Thành phố thời tiết
 Weather details	Weather details
 Weather status	Weather status
+Web	Web
 Wed	T4
 Welcome to Aurari Dock	Chào mừng đến với Aurari Dock
 Welcome to Aurari Studio	Chào mừng đến với Aurari Studio
@@ -899,10 +1023,13 @@ Wi-Fi is off	Wi-Fi đang tắt
 Wi-Fi or cable; a click shows how fast it is	Wi-Fi hoặc cáp; nhấp để xem tốc độ
 Wider while music plays, with the title and artist beside the cover	Rộng hơn khi phát nhạc, có tên bài và nghệ sĩ cạnh ảnh bìa
 Widget	Widget
+Widget Gallery 2.0 & Presets	Thư viện Tiện ích 2.0 & Mẫu sẵn
 Widget gallery	Widget gallery
 Widgets	Tiện ích
 Windows	Windows
+Windows Notifications	Thông báo Windows
 Windows Security	Bảo mật Windows
+Windows Taskbar	Thanh tác vụ Windows
 Windows Update	Windows Update
 Windows accent colour	Màu nhấn của Windows
 Windows asks for your permission once	Windows chỉ xin phép bạn một lần
@@ -940,6 +1067,7 @@ World time	World time
 Write Markdown here…	Write Markdown here…
 Write Markdown notes, build visual Canvas boards, and explore your Graph — Obsidian-compatible.	Viết ghi chú Markdown, dựng bảng Canvas và khám phá đồ thị — tương thích Obsidian.
 W{}	Tuần {}
+Year	Năm
 Year progress	Year progress
 Yesterday	Hôm qua
 You can change your city anytime in the Island's Widgets tab.	Bạn có thể đổi thành phố bất cứ lúc nào trong tab Tiện ích trên Đảo.
@@ -961,6 +1089,7 @@ now	bây giờ
 permission wasn't given	chưa được cấp quyền
 there is no app to update	không có ứng dụng để cập nhật
 {} PDFs	{} PDF
+{} active	{} đang bật
 {} bytes	{} byte
 {} days ago	{} ngày trước
 {} documents	{} tài liệu
@@ -972,6 +1101,7 @@ there is no app to update	không có ứng dụng để cập nhật
 {} is ready	{} đã sẵn sàng
 {} is taken by another app. Pick other keys in Settings, Tabs.	{} đang được ứng dụng khác sử dụng. Hãy chọn phím khác trong Cài đặt, Tab.
 {} items · {}	{} mục · {}
+{} matching settings	{} cài đặt phù hợp
 {} more, scroll here	{} mục nữa, cuộn ở đây
 {} on the shelf	{} trên ngăn tệp
 {} pictures	{} ảnh
@@ -981,10 +1111,10 @@ there is no app to update	không có ứng dụng để cập nhật
 {} spreadsheets	{} bảng tính
 {} unread	{} unread
 {} videos	{} video
-{} · {} active	{} · {} active
 {} — {} windows	{} — {} cửa sổ
 {}, feels like {}	{}, cảm giác như {}
 {}: open the island and click Update	{}: mở island và nhấp Cập nhật
 {}d	{}ng
 {}h	{}g
 {}m	{}p
+↑↓ Navigate  ·  Enter Run  ·  > Commands  ·  Ctrl+Enter Folder  ·  Esc Close	↑↓ Chọn  ·  Enter Mở  ·  > Lệnh  ·  Ctrl+Enter Thư mục  ·  Esc Đóng

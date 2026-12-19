@@ -1,6 +1,6 @@
 [package]
 name = "aurari-dock"
-version = "0.1.0"
+version = "1.2.0"
 authors = ["Aurari Dock"]
 description = "Aurari Dock — Lightweight Smart Dock and Dynamic Island for Windows 11"
 license = "MIT"

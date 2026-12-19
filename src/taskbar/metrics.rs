@@ -48,6 +48,9 @@ impl ServiceMask {
     pub const BRIGHTNESS: ServiceMask = ServiceMask(1 << 7);
     pub const RECENT: ServiceMask = ServiceMask(1 << 8);
     pub const SYSTEM_FLAGS: ServiceMask = ServiceMask(1 << 9);
+    pub const POWER_PLAN: ServiceMask = ServiceMask(1 << 10);
+    pub const BT_BATTERY: ServiceMask = ServiceMask(1 << 11);
+    pub const PING: ServiceMask = ServiceMask(1 << 12);
 
     pub const fn or(self, other: ServiceMask) -> ServiceMask {
         ServiceMask(self.0 | other.0)
@@ -101,6 +104,25 @@ pub struct RecentFile {
     pub path: String,
 }
 
+/// Active Windows power plan.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum PowerPlanKind {
+    PowerSaver,
+    #[default]
+    Balanced,
+    HighPerformance,
+    Custom,
+}
+
+/// Connected Bluetooth device battery reading for the BT Battery widget.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct BtBatteryStat {
+    pub name: String,
+    pub address: String,
+    pub connected: bool,
+    pub battery: Option<u8>,
+}
+
 /// Snapshot of Smart Dock system metrics collected off the UI thread.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct DockTelemetry {
@@ -131,6 +153,13 @@ pub struct DockTelemetry {
     pub dark_mode: bool,
     /// Windows Do Not Disturb / quiet notifications flag.
     pub dnd: bool,
+    /// Active Windows power plan.
+    pub power_plan: PowerPlanKind,
+    /// Connected Bluetooth devices + battery levels (only populated when `BT_BATTERY` is active).
+    pub bt_devices: Vec<BtBatteryStat>,
+    /// Latest TCP ping latency in ms + normalized sparkline history (only when `PING` is active).
+    pub ping_ms: Option<u32>,
+    pub ping_history: Vec<f32>,
 }
 
 /// Polling interval while active and not paused in a fullscreen game.
@@ -281,6 +310,10 @@ fn run_worker(shared: Arc<Shared>, tx: EventSender) {
     let mut cached_dnd = read_dnd();
     let mut cached_brightness: Option<u8> = None;
     let mut cached_screens: usize = 0;
+    let mut cached_power_plan = active_power_plan();
+    let mut cached_bt: Vec<BtBatteryStat> = Vec::new();
+    let mut cached_ping;
+    let mut ping_history: Vec<f32> = Vec::with_capacity(NET_SPARK_CAP);
     let mut tick: u32 = 0;
 
     loop {
@@ -435,6 +468,25 @@ fn run_worker(shared: Arc<Shared>, tx: EventSender) {
                 cached_screens = d.screens().len();
                 cached_brightness = d.brightness().map(|v| (v * 100.0).round().clamp(0.0, 100.0) as u8);
             }
+            if mask.has(ServiceMask::POWER_PLAN) {
+                cached_power_plan = active_power_plan();
+            }
+            if mask.has(ServiceMask::BT_BATTERY) {
+                cached_bt = read_bt_batteries();
+            }
+        }
+
+        if mask.has(ServiceMask::PING) {
+            cached_ping = measure_ping_ms();
+            if let Some(ms) = cached_ping {
+                if ping_history.len() >= NET_SPARK_CAP {
+                    ping_history.remove(0);
+                }
+                ping_history.push((ms as f32 / 150.0).clamp(0.05, 1.0));
+            }
+        } else {
+            cached_ping = None;
+            ping_history.clear();
         }
 
         let snapshot = DockTelemetry {
@@ -456,6 +508,10 @@ fn run_worker(shared: Arc<Shared>, tx: EventSender) {
             recent_files: if mask.has(ServiceMask::RECENT) { cached_recent.clone() } else { Vec::new() },
             dark_mode: cached_dark,
             dnd: cached_dnd,
+            power_plan: cached_power_plan,
+            bt_devices: if mask.has(ServiceMask::BT_BATTERY) { cached_bt.clone() } else { Vec::new() },
+            ping_ms: cached_ping,
+            ping_history: ping_history.clone(),
         };
         tx.send(AppEvent::DockTelemetry(snapshot));
 
@@ -657,6 +713,86 @@ pub fn open_drive(letter: &str) {
     unsafe {
         ShellExecuteW(None, w!("open"), &HSTRING::from(path), None, None, SW_SHOWNORMAL);
     }
+}
+
+/// Prevents Windows and the display from sleeping while `on` is true (0% idle CPU).
+pub fn set_awake(on: bool) -> bool {
+    use windows::Win32::System::Power::{ES_CONTINUOUS, ES_DISPLAY_REQUIRED, ES_SYSTEM_REQUIRED, SetThreadExecutionState};
+    let flags = if on {
+        ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED
+    } else {
+        ES_CONTINUOUS
+    };
+    unsafe { SetThreadExecutionState(flags) }.0 != 0
+}
+
+const GUID_POWER_SAVER: windows::core::GUID = windows::core::GUID::from_u128(0xa1841308_3541_4fab_bc81_f71556f20b4a);
+const GUID_BALANCED: windows::core::GUID = windows::core::GUID::from_u128(0x381b4222_f694_41f0_9685_ff5bb260df2e);
+const GUID_HIGH_PERF: windows::core::GUID = windows::core::GUID::from_u128(0x8c5e7fda_e8bf_4a96_9a85_a6e23a8c635c);
+
+/// Reads the currently active Windows power scheme GUID without spawning a process.
+pub fn active_power_plan() -> PowerPlanKind {
+    use windows::Win32::Foundation::{HLOCAL, LocalFree};
+    use windows::Win32::System::Power::PowerGetActiveScheme;
+    let mut ptr: *mut windows::core::GUID = std::ptr::null_mut();
+    let res = unsafe { PowerGetActiveScheme(None, &mut ptr) };
+    if res.is_err() || ptr.is_null() {
+        return PowerPlanKind::Balanced;
+    }
+    let guid = unsafe { *ptr };
+    unsafe {
+        let _ = LocalFree(Some(HLOCAL(ptr as *mut _)));
+    }
+    if guid == GUID_POWER_SAVER {
+        PowerPlanKind::PowerSaver
+    } else if guid == GUID_BALANCED {
+        PowerPlanKind::Balanced
+    } else if guid == GUID_HIGH_PERF {
+        PowerPlanKind::HighPerformance
+    } else {
+        PowerPlanKind::Custom
+    }
+}
+
+/// Switches the active Windows power scheme.
+pub fn set_power_plan(plan: PowerPlanKind) -> bool {
+    use windows::Win32::System::Power::PowerSetActiveScheme;
+    let guid = match plan {
+        PowerPlanKind::PowerSaver => &GUID_POWER_SAVER,
+        PowerPlanKind::Balanced => &GUID_BALANCED,
+        PowerPlanKind::HighPerformance => &GUID_HIGH_PERF,
+        PowerPlanKind::Custom => return false,
+    };
+    unsafe { PowerSetActiveScheme(None, Some(guid)) }.is_ok()
+}
+
+/// Reads connected Bluetooth devices and their reported battery percentages.
+pub fn read_bt_batteries() -> Vec<BtBatteryStat> {
+    let devs = crate::controls::bluetooth::devices();
+    let mut out = Vec::new();
+    for d in devs.into_iter().filter(|d| d.connected).take(6) {
+        let battery = crate::controls::bluetooth::battery_of(&d.address);
+        out.push(BtBatteryStat {
+            name: d.name,
+            address: d.address,
+            connected: d.connected,
+            battery,
+        });
+    }
+    out
+}
+
+/// Measures TCP connect latency (ms) to Cloudflare/Google DNS with a short timeout.
+pub fn measure_ping_ms() -> Option<u32> {
+    use std::net::{SocketAddr, TcpStream};
+    for addr_str in ["1.1.1.1:443", "8.8.8.8:53"] {
+        let Ok(addr) = addr_str.parse::<SocketAddr>() else { continue };
+        let start = Instant::now();
+        if TcpStream::connect_timeout(&addr, Duration::from_millis(750)).is_ok() {
+            return Some(start.elapsed().as_millis().max(1) as u32);
+        }
+    }
+    None
 }
 
 /// Empties the Recycle Bin silently on a worker thread and invokes `on_done` when finished.

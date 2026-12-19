@@ -1,5 +1,7 @@
++Weather	+מזג אוויר
 +{} more	+{} נוספים
 1 event	אירוע אחד
+10 new native widgets & tools	10 ווידג׳טים וכלים מובנים חדשים
 7 days	7 ימים
 A note before events	תזכורת לפני אירועים
 A thin strip at the end of the dock	פס דק בקצה תחנת העגינה
@@ -8,7 +10,10 @@ About & licenses	About & licenses
 About this PC	אודות
 Accent colour	צבע הדגשה
 Accessibility	נגישות
+Action	פעולה
+Action available	נדרשת פעולה
 Activation	הפעלה
+Active	פעילים
 Active profile	Active profile
 Active session	הפעלה פעילה
 Add a task, e.g. Pay rent friday	הוסף משימה, לדוגמה Pay rent friday
@@ -26,10 +31,12 @@ All-day event on selected date	All-day event on selected date
 Allow it in Windows Settings › Privacy & security › Notifications	אפשר זאת בהגדרות Windows › פרטיות ואבטחה › הודעות
 Alt+Space	Alt+רווח
 Always	תמיד
+Analog	אנלוגי
 Analog minimal	שעון מחוגים
 Animation speed	מהירות הנפשה
 App	יישום
 App Passwords	App Passwords
+App volume mixer	מערבל עוצמה לפי אפליקציה
 Appearance	מראה
 Apps & files	Apps & files
 Apps listed in the Task Manager tab	היישומים שמוצגים בכרטיסיית מנהל המשימות
@@ -54,7 +61,6 @@ Aurari Dock's controls on the island, or Windows' quick settings	הפקדים ש
 Aurari Dock's own dock	תחנת העגינה של Aurari Dock
 Aurari Studio	Aurari Studio
 Aurari Studio (Ctrl+Alt+N)	Aurari Studio (Ctrl+Alt+N)
-Aurari Studio: Notes, Canvas & Graph	Aurari Studio: הערות, קנבס וגרף
 Auto	אוטומטי
 Auto-hide	הסתרה אוטומטית
 Auto-switch profiles	Auto-switch profiles
@@ -64,21 +70,27 @@ Automatically pauses the dock and island during fullscreen games	משהה את �
 Back	חזור
 Background	רקע
 Backlinks ({})	Backlinks ({})
+Backup & reset	גיבוי ואיפוס
+Balanced	מאוזן
+Bar	סרגל
 Battery	סוללה
 Battery core	Battery core
 Battery dots	Battery dots
 Battery gauge	Battery gauge
+Battery level of connected headphones, mice or controllers	רמת סוללה של אוזניות, עכברים או בקרים מחוברים
 Battery opens	לחיצה על הסוללה פותחת
+Battery percentage and charging status in 5 styles	אחוזי סוללה ומצב טעינה ב-5 סגנונות
 Battery percentage and charging status pill	Battery percentage and charging status pill
 Battery ring	Battery ring
 Behaviour	התנהגות
 Black	שחור
 Bluetooth	Bluetooth
 Bluetooth and devices	Bluetooth והתקנים
+Bluetooth battery	סוללת Bluetooth
 Bluetooth devices	התקני Bluetooth
 Bluetooth devices disconnecting	ניתוק התקני Bluetooth
 Bluetooth is off	Bluetooth כבוי
-Bold	מודגש
+Bluetooth settings	הגדרות Bluetooth
 Bottom	למטה
 Break finished — ready to focus	Break finished — ready to focus
 Brightness	בהירות
@@ -87,14 +99,15 @@ Built-in screen	מסך מובנה
 Busy	תפוס
 CPU	CPU
 CPU usage	שימוש ב-CPU
+Calculator	מחשבון
 Calendar	לוח שנה
+Calendar date pill, tear-off day, today or 7-day strip	תאריך, יום, היום או רצועת 7 ימים
 Calendar tear-off badge showing today's day number	Calendar tear-off badge showing today's day number
 Calm	רגוע
 Camera	מצלמה
 Can't be read	לא ניתן לקרוא
 Cancel	ביטול
 Canvas	Canvas
-Canvas right-click menu & Ctrl+Z	תפריט לחצן ימני ו-Ctrl+Z
 Caps Lock	Caps Lock
 Capture a region or full screen from the dock	Capture a region or full screen from the dock
 Card color	צבע כרטיס
@@ -111,17 +124,22 @@ Choose files	בחר קבצים
 Choose how Aurari Dock starts and stays up to date.	בחר כיצד Aurari Dock נפתח ומתעדכן.
 Choose your theme	בחר ערכת נושא
 Circular battery ring indicator	Circular battery ring indicator
+City name (blank = Auto)…	שם עיר (ריק = אוטומטי)…
 Clear	נקה
 Clear all	נקה הכול
 Clear all?	לנקות הכול?
 Clear sky	שמיים בהירים
 Clear unpinned?	לנקות את מה שלא הוצמד?
+Click again to confirm	לחץ שוב לאישור
 Click another card to connect · Esc to cancel	לחץ על כרטיס אחר כדי לחבר · Esc לביטול
+Click any shortcut to rebind it live · Space previews files · Win+1..9 opens Dock apps	לחץ על קיצור לעריכה · רווח תצוגה מקדימה · Win+1..9 פותח אפליקציות
 Click any visual widget card to add or remove it from the Smart Dock	Click any visual widget card to add or remove it from the Smart Dock
+Click: HEX · Shift: RGB · Esc	לחיצה: HEX · Shift: RGB · Esc
 Clicking an item also pastes it where you were typing	לחיצה על פריט גם מדביקה אותו במקום שבו הקלדת
 Client JSON updated (DPAPI).	Client JSON updated (DPAPI).
 Client credentials saved (DPAPI).	Client credentials saved (DPAPI).
 Clipboard	לוח העתקה
+Clipboard & snippets	לוח העתקה וקטעים
 Clipboard history	היסטוריית לוח ההעתקה
 Clipboard history, screenshots and wallpapers	היסטוריית לוח ההעתקה, צילומי מסך ותמונות רקע
 Clipboard settings	הגדרות לוח ההעתקה
@@ -139,10 +157,14 @@ Closed height	גובה במצב סגור
 Closed width	רוחב במצב סגור
 Closing…	סוגר…
 Cloudy	מעונן
+Color Picker (Ctrl+Alt+C), Pixel Ruler, Keep Awake, Power Plan, Bluetooth battery, Ping, and per-app audio mixer.	דוגם צבע (Ctrl+Alt+C), סרגל פיקסלים, השאר ער, חשמל, סוללת Bluetooth, פינג ומערבל שמע.
 Color filters	מסנני צבע
+Color picker	דוגם צבע
 Colors	צבעים
 Colours of the island	צבעי האי
+Command	פקודה
 Commands	פקודות
+Compact	קומפקטי
 Compact weekday and calendar date pill	Compact weekday and calendar date pill
 Connect	התחבר
 Connect with Google	Connect with Google
@@ -162,6 +184,7 @@ Copy the ICS link, then press Paste link.	העתק את קישור ה-ICS ולא
 Copy the link, then press Paste link.	העתק את הקישור ולאחר מכן לחץ על "הדבק קישור".
 Copy your email and Google App Password, then click Paste email & password.	העתק את האימייל וסיסמת האפליקציה של Google ולחץ הדבק.
 Copy “Secret address in iCal format”, then press Paste link.	העתק את "כתובת סודית בפורמט iCal" ולאחר מכן לחץ על "הדבק קישור".
+Core	ליבה
 Couldn't be opened	לא ניתן היה לפתוח
 Couldn't check for updates	לא ניתן לבדוק עדכונים
 Couldn't delete event — reconnect Google Calendar	Couldn't delete event — reconnect Google Calendar
@@ -188,12 +211,18 @@ Day number	Day number
 Day progress	התקדמות היום
 Dec	דצמ
 Default apps	יישומי ברירת מחדל
+Defaults restored (backup saved as config.toml.bak).	ברירות המחדל שוחזרו (גיבוי נשמר ב-config.toml.bak).
 Delete	מחק
 Delete it?	למחוק?
 Delete settings and history too	מחק גם הגדרות והיסטוריה
+Designer	מעצב
 Desktop PCs only	למחשבים שולחניים בלבד
+Details	פרטים
+Dials	שעונים
+Digital	דיגיטלי
 Digital UTC clock with world time zones panel	שעון UTC דיגיטלי עם חלונית אזורי זמן
 Digital clock	שעון דיגיטלי
+Disabled	כבוי
 Disconnect	התנתק
 Disconnected	מנותק
 Disconnected from Google Calendar.	Disconnected from Google Calendar.
@@ -202,17 +231,18 @@ Display brightness level with interactive slider panel	בהירות מסך עם 
 Divider	מפריד
 Do Not Disturb	נא לא להפריע
 Dock widgets	וידג'טים בעגינה
+Dots	נקודות
 Down and up beside the icon, every second	הורדה והעלאה ליד הסמל, בכל שנייה
 Download	הורדה
 Drag all	גרור הכול
 Drag out again anywhere	Drag out again anywhere
 Drag over an area, or click a window  ·  Enter takes everything  ·  Esc	גרור על אזור או לחץ על חלון  ·  Enter מצלם הכול  ·  Esc
+Drag to measure pixels · Shift snaps axis · Esc	גרור למדידת פיקסלים · Shift נועל ציר · Esc
 Drag widget pills directly on the dock to reorder them	Drag widget pills directly on the dock to reorder them
 Drive {}	כונן {}
 Drives	כוננים
 Drizzle	טפטוף
 Drop files here	שחרר קבצים כאן
-Drop images, PDFs, or notes onto the Island to save them straight to your notes folder with inline previews.	גרור תמונות, קובצי PDF או הערות אל האי לשמירה ישירה עם תצוגה מקדימה.
 Drop pictures, videos or documents here	שחרר כאן תמונות, סרטונים או מסמכים
 Duplicate	שכפל
 Dynamic Island and dock	אי דינמי ותחנת עגינה
@@ -220,6 +250,7 @@ Edit	Edit
 Edit card text…	Edit card text…
 Edit text	ערוך טקסט
 Empty	רוקן
+Empty Recycle Bin	רוקן סל מיחזור
 Empty pill	גלולה ריקה
 End	סיים
 End task	סיים משימה
@@ -228,10 +259,16 @@ Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes	Enter פותח  · 
 Event title…	Event title…
 Events from the calendars you use	אירועים מלוחות השנה שבהם אתה משתמש
 Every screen	כל המסכים
+Excellent connection	חיבור מצוין
 Expand	Expand
+Export failed: {}	הייצוא נכשל: {}
+Export settings	ייצוא הגדרות
+Export your config.toml before switching PCs or trying new layouts.	ייצא את config.toml לפני החלפת מחשב או פריסה.
+Export, import or restore default settings	ייצוא, ייבוא או שחזור ברירות מחדל
 Extend	הרחב
 Feb	פבר
 Feels like	מרגיש כמו
+File	קובץ
 File shelf	מדף קבצים
 Files	קבצים
 Filled vertical power core meter	Filled vertical power core meter
@@ -240,8 +277,10 @@ Find “Calendar Subscription URL” (or a project's “Project calendar feed”
 Fit	מותאם
 Fitted to its apps, or along the whole edge like Windows' taskbar	לפי היישומים, או לאורך כל הקצה כמו ב-Windows
 Five-dot segmented battery level	Five-dot segmented battery level
+Flip	פליפ
 Flip clock	Flip clock
 Floating	צף
+Floating search for apps, files, notes, snippets, calculator, and quick commands from any screen.	חיפוש מהיר לאפליקציות, קבצים, הערות, קטעים, מחשבון ופקודות מכל מסך.
 Floating shape only	בצורה צפה בלבד
 Focus	Focus
 Focus session complete — time for a break	Focus session complete — time for a break
@@ -256,14 +295,14 @@ Follow mouse	עקוב אחר העכבר
 Fonts	גופנים
 For the weather in the Widgets tab	למזג האוויר בכרטיסיית הווידג'טים
 Force end	סיים בכוח
+Forecast	תחזית
 Forest	יער
-Format cards, connect arrows, change colors, undo/redo, and collapse the sidebar in one click.	עצב כרטיסים, חבר חצים, שנה צבעים, בטל/בצע שוב וקפל את סרגל הצד.
 Found 1 event in {} ✓	נמצא אירוע אחד ב-{} ✓
 Found {} events in {} ✓	נמצאו {} אירועים ב-{} ✓
 Free	Free
 Frequent	תכופים
 Fri	ו
-Full Markdown editor, visual Canvas boards, and graph view compatible with Obsidian. Press Ctrl+Alt+N.	עורך Markdown מלא, לוחות קנבס וגרף תואם Obsidian. לחץ Ctrl+Alt+N.
+Full	מלא
 Full now playing pill with playback controls panel	נגן מלא עם חלונית שליטה
 Full over maximised windows	מלא מעל חלונות מוגדלים
 Full screen	מסך מלא
@@ -275,11 +314,14 @@ Gamer	Gamer
 Games and videos get the whole screen	משחקים וסרטונים מקבלים את כל המסך
 Gap from edge	מרווח מהקצה
 Gap from top	מרווח מלמעלה
+Gauge	מד
 General	כללי
 Get LibreOffice	הורד את LibreOffice
 Get started	התחל
 Glass	זכוכית
 Global	Global
+Global keys available from any app	קיצורים גלובליים מכל אפליקציה
+Global time zones as mini dials or digital UTC clock	אזורי זמן כשעונים קטנים או שעון UTC
 Gmail	Gmail
 Gmail connected · {}	Gmail מחובר · {}
 Google Calendar	Google Calendar
@@ -287,11 +329,10 @@ Google Calendar, Outlook or Todoist, by their secret link	Google Calendar, ‏Ou
 Google Cloud	Google Cloud
 Graph	Graph
 Graphite	גרפיט
-Guided welcome & simpler text	הדרכת פתיחה וטקסטים פשוטים
 Hang from the edge like the notch, or float above it	תלויה מהקצה כמו האי, או צפה מעליו
 Hanging	תלוי
 Hanging joins the top edge like a laptop notch	תלוי מתחבר לקצה העליון כמו מגרעת במסך של מחשב נייד
-Heading	כותרת
+Health & permissions	תקינות והרשאות
 Heavy rain	גשם כבד
 Hidden	מוסתר
 Hidden (password). Click to copy it again.	מוסתר (סיסמה). לחץ כדי להעתיק שוב.
@@ -299,8 +340,11 @@ Hidden on screen and encrypted for your Windows account	מוסתרים במסך 
 Hide in fullscreen	הסתר במסך מלא
 Hide the dock	הסתר את תחנת העגינה
 Hides Windows' taskbar while on. Right-click the dock for Show Windows taskbar.	מסתיר את שורת המשימות של Windows. לחיצה ימנית על תחנת העגינה מציגה אותה.
+High latency	השהיה גבוהה
+High performance	ביצועים גבוהים
 Hold it down and drag	החזק לחוץ וגרור
 Hottest running app by CPU with quick End task panel	היישום הפעיל ביותר ב-CPU עם חלונית סיום
+Hourly	שעתי
 Hourly weather	Hourly weather
 Hover the top edge to access music, weather, calendar, notifications, files, and quick notes.	רחף בקצה העליון למוזיקה, מזג אוויר, יומן, התראות, קבצים והערות.
 How fast the dock moves	באיזו מהירות תחנת העגינה זזה
@@ -316,20 +360,24 @@ Icons grow under the pointer	סמלים גדלים מתחת למצביע
 Images	תמונות
 Import JSON	Import JSON
 Import JSON & connect	Import JSON & connect
+Import failed: {}	הייבוא נכשל: {}
+Import settings	ייבוא הגדרות
 Import your Google sign-in file to connect your calendar.	ייבא את קובץ ההתחברות של Google כדי לחבר את היומן.
 In Explorer and on the desktop; arrow keys go on, Space or Esc closes	בסייר הקבצים ובשולחן העבודה; מקשי החצים עוברים הלאה, רווח או Esc סוגרים
 In {} days	בעוד {} ימים
 Inbox zero	Inbox zero
 Independent fork of PixelPerch (MIT) © 2026 Rover1218 · Built with Rust & windows-rs	Independent fork of PixelPerch (MIT) © 2026 Rover1218 · Built with Rust & windows-rs
-Inline images & drop to notes folder	תמונות מוטבעות ושמירה בהערות
 Install	התקן
 Install and restart	התקן והפעל מחדש
 Install update	התקן עדכון
 Installed apps	יישומים מותקנים
 Installing. Windows asks for your permission for notifications…	מתקין. Windows מבקש את הרשאתך להודעות…
 Installing…	מתקין…
+Instant Search Palette (Alt+Space)	חיפוש מיידי צף (Alt+Space)
+Instant search, Active tab, grouped style cards, and one-click presets (Minimalist, Work, Designer, Gamer).	חיפוש מיידי, לשונית פעילים, כרטיסי סגנון מקובצים ותבניות בלחיצה אחת.
 Into Word it needs Office or LibreOffice	להמרה ל-Word נדרש Office או LibreOffice
 Into another format	לפורמט אחר
+Invalid backup file: {}	קובץ גיבוי לא תקין: {}
 Island	אי
 Island (top of screen)	האי (למעלה)
 Island in the music's colour	האי בצבע המוזיקה
@@ -338,7 +386,6 @@ It couldn't be saved	לא ניתן היה לשמור
 It couldn't be started: {}	לא ניתן היה להפעיל: {}
 It is in {}	הוא נמצא ב-{}
 It starts with Windows, for this account only.	הוא מופעל עם Windows, בחשבון זה בלבד.
-Italic	נטוי
 Items to keep	פריטים לשמירה
 Its level; a click opens the volume, the wheel over it turns it	העוצמה; לחיצה פותחת את עוצמת הקול, גלגלת העכבר מעליו משנה אותה
 Its settings and history are gone too.	גם ההגדרות וההיסטוריה שלו נמחקו.
@@ -348,6 +395,7 @@ JSON saved (DPAPI) — opening browser for Google sign-in…	JSON saved (DPAPI) 
 Jan	ינו
 Jul	יול
 Jun	יונ
+Keep awake	השאר ער
 Keep on the shelf	שמור על המדף
 Keep password copies	שמור העתקות של סיסמאות
 Keep pill	השאר גלולה
@@ -369,12 +417,13 @@ LibreOffice took too long	LibreOffice לקח יותר מדי זמן
 Line on Show desktop	קו ב"הצג את שולחן העבודה"
 Link notes with [[Inbox]] or organize ideas with #aurari #design	קשר הערות עם [[Inbox]] או ארגן עם #aurari #design
 Links	קישורים
-List	רשימה
 Live RAM ring and gigabytes used	Live RAM ring and gigabytes used
 Live USD/EUR/GBP to BRL exchange rates	שערי חליפין חיים USD/EUR/GBP ל-BRL
 Live captions	כתוביות חיות
 Live download and upload throughput with sparkline	Live download and upload throughput with sparkline
+Live network latency pill with history graph	מד השהיית רשת חי עם גרף היסטוריה
 Live processor load ring with Task Manager panel	טבעת עומס מעבד עם חלונית מנהל המשימות
+Live temperature, details, forecast, hourly or sun times	טמפרטורה, פרטים, תחזית, שעתי או זריחה/שקיעה
 Live weather (optional)	מזג אוויר חי (אופציונלי)
 Loading controls…	טוען פקדים…
 Local	Local
@@ -397,6 +446,7 @@ Make them… (one PDF for all)	המר ל… (PDF אחד לכולם)
 Mar	מרץ
 Maximised and snapped windows stop below it	חלונות מוגדלים ומוצמדים נעצרים מתחתיו
 May	מאי
+Measure distances and boxes in pixels across the screen	מדוד מרחקים ואזורים בפיקסלים על המסך
 Measuring…	מודד…
 Media	מדיה
 Media & audio	Media & audio
@@ -410,10 +460,13 @@ Microphone mute	השתקת מיקרופון
 Microphone on the dock	מיקרופון בתחנת העגינה
 Microphone toggle	Microphone toggle
 Midnight	חצות
+Mini	מיני
 Minimal vector watch face with live hands	Minimal vector watch face with live hands
+Minimalist	מינימליסטי
 Mirror Windows notifications in the island	שיקוף הודעות Windows באי
 Mobile hotspot	נקודה חמה לנייד
 Mobile hotspot isn't available on this connection	נקודה חמה לנייד אינה זמינה בחיבור זה
+Moderate latency	השהיה בינונית
 Mon	ב
 Mono	מונוכרום
 Mono audio	שמע מונו
@@ -444,10 +497,11 @@ Network on the dock	רשת בתחנת העגינה
 Network speed	מהירות רשת
 Network speed always shown	מהירות הרשת מוצגת תמיד
 Never	אף פעם
+New Canvas board	לוח Canvas חדש
 New canvas	New canvas
 New event	New event
-New first-time setup guide, clearer everyday language in Settings, and the Aurari theme as default.	אשף פתיחה חדש, שפה פשוטה יותר וערכת Aurari כברירת מחדל.
 New note	פתק חדש
+New note in Vault	הערה חדשה
 New notifications drop down from the island	הודעות חדשות יורדות מהאי
 New notifications from your apps show up here	הודעות חדשות מהיישומים שלך יופיעו כאן
 Next	הבא
@@ -463,9 +517,12 @@ No Wi-Fi adapter	אין מתאם Wi-Fi
 No app is playing sound	אף יישום לא משמיע קול
 No app matches	אין יישום מתאים
 No audio devices	אין התקני שמע
+No connected Bluetooth devices	אין מכשירי Bluetooth מחוברים
 No linked notes or cards found yet	No linked notes or cards found yet
 No lyrics for this track	אין מילים לשיר הזה
 No matches	אין תוצאות
+No matching settings found.	לא נמצאו הגדרות תואמות.
+No matching widgets	אין ווידג׳טים תואמים
 No networks found	לא נמצאו רשתות
 No notes yet	No notes yet
 No output device	אין התקן פלט
@@ -493,6 +550,7 @@ Not set up	לא הוגדר
 Not supported on this Windows build	לא נתמך בגרסת Windows זו
 Not there now	לא נמצא כרגע
 Notch	מגרעת
+Note	הערה
 Notes	פתקים
 Notes are saved as standard Markdown files on your PC. Connect an Obsidian folder anytime.	ההערות נשמרות כקבצי Markdown רגילים במחשב שלך. ניתן לחבר Obsidian בכל עת.
 Nothing came out of that file	לא התקבל דבר מהקובץ
@@ -501,6 +559,7 @@ Nothing on this day	אין דבר ביום זה
 Nothing playing	שום דבר לא מתנגן
 Nothing to do	אין מה לעשות
 Notification access is off	הגישה להודעות כבויה
+Notification settings	הגדרות התראות
 Notifications	הודעות
 Notifications aren't set up: {}. You can do it later in the Notifications tab.	ההודעות לא הוגדרו: {}. אפשר לעשות זאת מאוחר יותר בכרטיסיית ההודעות.
 Notifications couldn't be set up: {}	לא ניתן היה להגדיר הודעות: {}
@@ -515,6 +574,8 @@ Now playing	מתנגן כעת
 Now playing bar	Now playing bar
 Now playing compact	Now playing compact
 Now playing mini	Now playing mini
+Num Lock	Num Lock
+ON	פעיל
 Ocean	אוקיינוס
 Oct	אוק
 Of the words in the island, the dock and Settings	של המילים באי, בתחנת העגינה ובהגדרות
@@ -523,6 +584,7 @@ Off: the Windows key still opens Start	כבוי: מקש Windows ממשיך לפ�
 Office couldn't be started	לא ניתן היה להפעיל את Office
 Office couldn't convert that file	Office לא הצליח להמיר את הקובץ
 Office took too long	Office לקח יותר מדי זמן
+Offline or unreachable	לא מקוון או לא זמין
 On	מופעל
 On GitHub, every 10 minutes; they are installed when you say so	ב-GitHub, כל 10 דקות; הם מותקנים רק כשתבקש
 On battery	On battery
@@ -537,6 +599,7 @@ Only that screen's	רק של אותו מסך
 Opacity	אטימות
 Open	פתח
 Open Aurari Dock Search directly from the dock	Open Aurari Dock Search directly from the dock
+Open Aurari Dock Settings	פתח הגדרות Aurari Dock
 Open Aurari Dock when you sign in	פתח את Aurari Dock בעת הכניסה
 Open Aurari Studio	פתח את Aurari Studio
 Open Calendar	Open Calendar
@@ -550,6 +613,7 @@ Open Todoist's integration settings with the button below.	פתח את הגדר�
 Open Widgets	Open Widgets
 Open Windows on-screen touch keyboard in one click	Open Windows on-screen touch keyboard in one click
 Open after hovering	פתיחה אחרי ריחוף
+Open clipboard	פתח לוח העתקה
 Open config file	פתח את קובץ התצורה
 Open corners	פינות במצב פתוח
 Open data folder	פתח את תיקיית הנתונים
@@ -564,6 +628,7 @@ Open-source attribution and MIT license	Open-source attribution and MIT license
 Opening browser for Google Calendar sign-in…	Opening browser for Google Calendar sign-in…
 Opens Windows' search	פותח את החיפוש של Windows
 Opens the Search tab from any app	פותח את כרטיסיית החיפוש מכל יישום
+Optional	אופציונלי
 Over maximised windows	מעל חלונות מוגדלים
 PC screen only	מסך המחשב בלבד
 Paired	מותאם
@@ -578,24 +643,45 @@ Pause island	השהה אי
 Paused	מושהה
 Permission wasn't given	ההרשאה לא ניתנה
 Pick an area or a window, from any app	בחר אזור או חלון, מכל יישום
+Pick any screen pixel as HEX/RGB with magnifier loupe	דגום כל פיקסל כ-HEX/RGB עם זכוכית מגדלת
+Pick color from screen	דגום צבע מהמסך
+Pill	גלולה
 Pin to taskbar	הצמד לשורת המשימות
 Pin your favorite apps and add live widgets. Drag widgets directly on the Dock to reorder them.	הצמד יישומים והוסף וידג'טים חיים. גרור כדי לסדר מחדש ב-Dock.
+Ping latency	השהיה (Ping)
 Pinned	מוצמד
 Pinned items are always kept	פריטים מוצמדים נשמרים תמיד
+Pixel ruler	סרגל פיקסלים
 Play/pause icon pill with full media panel	כפתור ניגון/השהיה עם חלונית מדיה מלאה
+Playback status and controls in 4 compact styles	מצב ניגון ופקדים ב-4 סגנונות קומפקטיים
 Player to follow	נגן למעקב
 Pomodoro	Pomodoro
 Pop up when Windows' banners are off	הצג גם כשהבאנרים של Windows כבויים
 Popup time	משך החלון הקופץ
 Popups	חלונות קופצים
 Power and battery	צריכת חשמל וסוללה
+Power plan	תוכנית צריכת חשמל
+Power plan: Balanced	חשמל: מאוזן
+Power plan: High performance	חשמל: ביצועים גבוהים
+Power plan: Power saver	חשמל: חיסכון בחשמל
+Power saver	חיסכון בחשמל
 Precision stopwatch with lap history panel	שעון עצר מדויק עם חלונית הקפות
+Presets:	תבניות:
+Press Ctrl/Alt/Win + key to save · Backspace disables · Esc cancels	Ctrl/Alt/Win + מקש לשמירה · Backspace משבית · Esc מבטל
+Press Enter to copy	לחץ Enter להעתקה
 Press Enter to save	הקש Enter כדי לשמור
+Press keys…	לחץ מקשים…
+Prevent sleep and display dimming in one click	מונע שינה ועמעום מסך בלחיצה אחת
 Preview files with Space	תצוגה מקדימה של קבצים עם רווח
+Preview mode	מצב תצוגה מקדימה
 Printers and scanners	מדפסות וסורקים
 Privacy and security	פרטיות ואבטחה
+Privacy: all data stays on this PC, credentials use Windows DPAPI, zero telemetry.	פרטיות: הכל נשמר מקומית, הצפנת DPAPI, ללא טלמטריה.
 Productivity	Productivity
 Profile	Profile
+Profile: Gamer	פרופיל: גיימר
+Profile: Normal	פרופיל: רגיל
+Profile: Work	פרופיל: עבודה
 Profile: {}	Profile: {}
 Project	הקרנה
 Push the pointer against the edge to bring the dock back	דחוף את המצביע אל הקצה כדי להחזיר את תחנת העגינה
@@ -603,12 +689,14 @@ Quick	מהיר
 Quick Controls	Quick controls
 Quick controls	Quick controls
 Quick countdown presets (5, 15, 25, 60 min) in one click	Quick countdown presets (5, 15, 25, 60 min) in one click
+Quick launcher for notes, Canvas boards and Graph view	גישה מהירה להערות, Canvas ותצוגת גרף
 Quick microphone mute button with live in-use indicator	Quick microphone mute button with live in-use indicator
 Quick notes preview shared with the Island Notes tab	Quick notes preview shared with the Island Notes tab
 Quick panel listing recently opened files	חלונית מהירה של קבצים אחרונים
 Quick search	Quick search
 Quick settings	הגדרות מהירות
 Quick settings button	לחצן ההגדרות המהירות
+Quick snippets	קטעים מהירים
 Quick system actions launcher (Lock, Sleep, Settings…)	Quick system actions launcher (Lock, Sleep, Settings…)
 Quick toggles	Quick toggles
 Quit	יציאה
@@ -618,6 +706,9 @@ Read	Read
 Reading drives…	קורא כוננים…
 Ready to paste; each one is saved in your Screenshots folder too	מוכן להדבקה; כל אחד נשמר גם בתיקיית צילומי המסך שלך
 Recent	אחרונים
+Recent clipboard	לוח אחרון
+Recent colors (click to copy)	צבעים אחרונים (לחץ להעתקה)
+Recent copies and reusable text snippets on the dock	העתקות אחרונות וקטעי טקסט ב-Dock
 Recently opened	Recently opened
 Reconnect	Reconnect
 Recovery	שחזור
@@ -633,17 +724,22 @@ Remove Aurari Dock from this PC?	להסיר את Aurari Dock ממחשב זה?
 Remove arrows	הסר חצים
 Removing. Windows may ask for your permission…	מסיר. ייתכן ש-Windows יבקש את הרשאתך…
 Replace Windows taskbar with the Dock	החלף את שורת המשימות ב-Dock
+Replacing Windows taskbar	מחליף את שורת המשימות
 Reset	Reset
+Reset failed: {}	האיפוס נכשל: {}
 Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.	השאר את המצביע על האי בראש המסך כדי לפתוח אותו. הוא מופעל עם Windows; את זה ואת כל השאר אפשר לשנות בהגדרות שלו.
 Restart	הפעל מחדש
+Restore defaults	שחזר ברירות מחדל
 Retro split-flap dark tiles for hours and minutes	Retro split-flap dark tiles for hours and minutes
 Reverted to Windows notifications mode.	Reverted to Windows notifications mode.
 Right	ימין
+Ring	טבעת
 Rose	ורד
 Same as Windows	כמו ב-Windows
 Sampling processes…	Sampling processes…
 Sat	ש
 Save	Save
+Save snippet	שמור קטע
 Save to Vault	Save to Vault
 Saved as {}	נשמר בשם {}
 Saved just now	נשמר כרגע
@@ -659,11 +755,16 @@ Screenshot key	מקש צילום מסך
 Screenshot taken	צילום המסך בוצע
 Scroll over the dock to turn the volume	גלול מעל תחנת העגינה כדי לשנות את עוצמת הקול
 Search	חיפוש
+Search apps, notes, files, or type > for commands…	חפש אפליקציות, הערות, קבצים או > לפקודות…
 Search key	מקש חיפוש
 Search on the dock	חיפוש בתחנת העגינה
+Search results	תוצאות חיפוש
+Search settings…	חיפוש הגדרות…
 Search the web for “{}”	חפש באינטרנט את "{}"
+Search widgets…	חיפוש ווידג׳טים…
 Second screen only	מסך שני בלבד
 Secured	מאובטח
+Segment	מקטעים
 Segment clock	Segment clock
 Select or create a Markdown note	Select or create a Markdown note
 Semicircular arc battery gauge	Semicircular arc battery gauge
@@ -673,12 +774,17 @@ Set up	הגדר
 Set up IMAP App Password in Settings for live inbox sync	Set up IMAP App Password in Settings for live inbox sync
 Setting up	מגדיר
 Settings	הגדרות
+Settings 2.0 & Multi-DPI polish	הגדרות 2.0 וליטוש Multi-DPI
 Settings and clipboard history live here	ההגדרות והיסטוריית לוח ההעתקה נשמרות כאן
 Settings error	שגיאה בהגדרות
+Settings exported successfully.	ההגדרות יוצאו בהצלחה.
+Settings imported successfully.	ההגדרות יובאו בהצלחה.
+Setup	הגדרה
 Seven-day week strip highlighting today	Seven-day week strip highlighting today
 Seven-segment digital clock display	Seven-segment digital clock display
 Shape	צורה
 Short break	Short break
+Shortcuts guide	מדריך קיצורים
 Shorter track pill for tighter docks	Shorter track pill for tighter docks
 Show Windows taskbar	הצג את שורת המשימות של Windows
 Show Windows' taskbar	הצג את שורת המשימות של Windows
@@ -695,6 +801,7 @@ Shows item count with quick open and empty actions	מציג מספר פריטי�
 Shows when it's muted or in use; a click opens its settings	מוצג כשהוא מושתק או בשימוש; לחיצה פותחת את ההגדרות שלו
 Shrink to a thin line so it never covers tabs	התכווץ לקו דק כדי לא להסתיר כרטיסיות
 Side	צד
+Sidebar search, visible scrollbar, Esc to close, Weather city, Shortcuts guide, Backup/Reset, and smoother animations.	חיפוש בצד, פס גלילה, Esc, עיר למזג אוויר, מדריך קיצורים, גיבוי ואנימציות חלקות.
 Sign in securely with Google to view, create, and edit events.	התחבר עם Google כדי לצפות, ליצור ולערוך אירועים.
 Sign-in options	אפשרויות כניסה
 Silence Windows notification toasts in one click	Silence Windows notification toasts in one click
@@ -702,6 +809,7 @@ Size	גודל
 Skip	דלג
 Sky icon paired with current weather condition	Sky icon paired with current weather condition
 Sleep	שינה
+Sleep PC	מצב שינה
 Snow	שלג
 Solid when closed	אטום במצב סגור
 Some files are still in use: {}	חלק מהקבצים עדיין בשימוש: {}
@@ -719,6 +827,8 @@ Start settings	הגדרות התחל
 Start with Windows	הפעל עם Windows
 Startup apps	יישומי אתחול
 Startup, updates and where the island shows	הפעלה, עדכונים והמקום שבו האי מוצג
+Status	מצב
+Status of Windows integration and local privacy	מצב שילוב Windows ופרטיות מקומית
 Stay up to date with new features and fixes from GitHub	הישאר מעודכן עם תכונות חדשות ותיקונים
 Sticky keys	מקשים דביקים
 Sticky keys aren't available	מקשים דביקים אינם זמינים
@@ -729,6 +839,7 @@ Sun	א
 Sunrise & sunset	Sunrise & sunset
 Sunset	שקיעה
 Switch Windows between Dark and Light mode in one click	Switch Windows between Dark and Light mode in one click
+Switch between Power saver, Balanced and High performance	החלף בין חיסכון, מאוזן וביצועים גבוהים
 Switch to Work or Gamer automatically when matching apps are focused	Switch to Work or Gamer automatically when matching apps are focused
 Switch widget presets (also in the Dock right-click menu)	החלף פרופילי וידג'טים (גם בתפריט ה-Dock)
 Sync now	Sync now
@@ -746,6 +857,7 @@ Taskbar settings	הגדרות שורת המשימות
 Tasks	משימות
 Temperature	טמפרטורה
 Temperature alongside humidity and wind speed	Temperature alongside humidity and wind speed
+Test now	בדוק עכשיו
 Text	טקסט
 Text size	גודל טקסט
 That PDF can't be read	לא ניתן לקרוא את קובץ ה-PDF
@@ -788,6 +900,8 @@ These never pop up	אלה לעולם לא קופצים
 Thin line	קו דק
 Thin line thickness	עובי הקו הדק
 Thin line while music plays	קו דק בזמן נגינת מוזיקה
+Thin visual separator line between dock widgets	קו הפרדה דק בין ווידג’טים ב-Dock
+This backs up your current config.toml to config.toml.bak and resets all settings.	שומר גיבוי ב-config.toml.bak ומאפס את כל ההגדרות.
 This file can't be made into that format	לא ניתן להמיר את הקובץ לפורמט הזה
 This file can't be read: {}	לא ניתן לקרוא את הקובץ: {}
 This file couldn't be converted	לא ניתן היה להמיר את הקובץ
@@ -799,6 +913,7 @@ Three integrated tools designed to stay fast and out of your way.	שלושה כ�
 Three mini analog dials for global time zones	Three mini analog dials for global time zones
 Thu	ה
 Thunderstorm	סופת רעמים
+Time display in Digital, Flip, Analog, Segment or +Weather	שעה בדיגיטלי, פליפ, אנלוגי, מקטעים או +מזג אוויר
 Time progress	Time progress
 Time's up	הזמן נגמר
 Timer	טיימר
@@ -811,6 +926,8 @@ Today {} to {}	היום {} עד {}
 Today's high and low temperatures with 3-day outlook	Today's high and low temperatures with 3-day outlook
 Today's sunrise and sunset times	Today's sunrise and sunset times
 Todo	מטלות
+Toggle Dark / Light mode	החלף מצב כהה / בהיר
+Toggle Do Not Disturb	הפעל / כבה נא לא להפריע
 Tomorrow	מחר
 Tools	כלים
 Top	למעלה
@@ -832,6 +949,7 @@ Turn on the color filter shortcut in Settings once	הפעל פעם אחת את �
 Type your city to show the forecast in the Island and Dock, or skip for now.	הקלד את העיר שלך להצגת התחזית, או דלג כעת.
 Type your town to see it here	הקלד את שם היישוב שלך כדי לראות אותו כאן
 Typing	הקלדה
+UTC	UTC
 Unavailable	לא זמין
 Under the record: the apps' icons, without their names	מתחת לתקליט: סמלי היישומים, ללא שמותיהם
 Under “Publish a calendar”, pick a calendar and “Can view all details”, then Publish.	תחת "Publish a calendar", בחר לוח שנה ואת "Can view all details", ולאחר מכן Publish.
@@ -843,6 +961,8 @@ Unread badges	סימוני הודעות שלא נקראו
 Unread count and inbox preview from notifications or Gmail	מונה שלא נקראו ותצוגה מקדימה מ-Gmail או התראות
 Unread notification count; click opens Notifications	Unread notification count; click opens Notifications
 Until {}	עד {}
+Untitled canvas	Canvas ללא שם
+Untitled note	הערה ללא שם
 Untitled window	חלון ללא כותרת
 Up to 8 calendars can be followed.	ניתן לעקוב אחר עד 8 לוחות שנה.
 Upcoming hours temperature strip	Upcoming hours temperature strip
@@ -854,11 +974,13 @@ Updates come from the Microsoft Store	העדכונים מגיעים מ-Microsoft
 Upload	העלאה
 Use Aurari Dock's taskbar	השתמש בשורת המשימות של Aurari Dock
 Use default folder	השתמש בתיקיית ברירת המחדל
+Used by the Weather widgets on the Island and the Dock	בשימוש ווידג׳טים של מזג אוויר
 Using Windows notifications (no sign-in needed). Optional: connect Gmail directly.	משתמש בהתראות Windows (ללא התחברות). אופציונלי: חיבור ישיר ל-Gmail.
 VPN	VPN
 Vault	Vault
 Version {}	גרסה {}
 Violet	סגול
+Visual dot progress for the day, month or year	התקדמות חזותית של יום, חודש או שנה
 Visual dot progress of the current day	Visual dot progress of the current day
 Visual dot progress of the current month	Visual dot progress of the current month
 Visual dot progress of the current year	Visual dot progress of the current year
@@ -872,8 +994,10 @@ Volume, Wi-Fi and more in one click	עוצמת קול, Wi-Fi ועוד בלחיצ
 Wait for this one first	המתן קודם לזה
 Waiting for sign-in in your browser…	Waiting for sign-in in your browser…
 Weather	מזג אוויר
+Weather city	עיר למזג אוויר
 Weather details	Weather details
 Weather status	Weather status
+Web	אינטרנט
 Wed	ד
 Welcome to Aurari Dock	ברוכים הבאים ל-Aurari Dock
 Welcome to Aurari Studio	ברוכים הבאים ל-Aurari Studio
@@ -899,10 +1023,13 @@ Wi-Fi is off	Wi-Fi כבוי
 Wi-Fi or cable; a click shows how fast it is	Wi-Fi או כבל; לחיצה מציגה את המהירות
 Wider while music plays, with the title and artist beside the cover	רחב יותר בזמן נגינת מוזיקה, עם שם השיר והאמן ליד העטיפה
 Widget	Widget
+Widget Gallery 2.0 & Presets	גלריית ווידג׳טים 2.0 ותבניות
 Widget gallery	Widget gallery
 Widgets	ווידג'טים
 Windows	Windows
+Windows Notifications	התראות Windows
 Windows Security	אבטחת Windows
+Windows Taskbar	שורת המשימות של Windows
 Windows Update	Windows Update
 Windows accent colour	צבע ההדגשה של Windows
 Windows asks for your permission once	Windows מבקש את הרשאתך פעם אחת
@@ -940,6 +1067,7 @@ World time	World time
 Write Markdown here…	Write Markdown here…
 Write Markdown notes, build visual Canvas boards, and explore your Graph — Obsidian-compatible.	כתוב הערות Markdown, בנה לוחות קנבס וחקור את הגרף — תואם Obsidian.
 W{}	שבוע {}
+Year	שנה
 Year progress	Year progress
 Yesterday	אתמול
 You can change your city anytime in the Island's Widgets tab.	ניתן לשנות את העיר בכל עת בלשונית Widgets באי.
@@ -961,6 +1089,7 @@ now	עכשיו
 permission wasn't given	ההרשאה לא ניתנה
 there is no app to update	אין יישום לעדכן
 {} PDFs	{} קובצי PDF
+{} active	{} פעילים
 {} bytes	{} בתים
 {} days ago	לפני {} ימים
 {} documents	{} מסמכים
@@ -972,6 +1101,7 @@ there is no app to update	אין יישום לעדכן
 {} is ready	{} מוכן
 {} is taken by another app. Pick other keys in Settings, Tabs.	{} תפוס על ידי יישום אחר. בחר מקשים אחרים בהגדרות, כרטיסיות.
 {} items · {}	{} פריטים · {}
+{} matching settings	{} הגדרות תואמות
 {} more, scroll here	עוד {}, גלול כאן
 {} on the shelf	{} על המדף
 {} pictures	{} תמונות
@@ -981,10 +1111,10 @@ there is no app to update	אין יישום לעדכן
 {} spreadsheets	{} גיליונות אלקטרוניים
 {} unread	{} unread
 {} videos	{} סרטונים
-{} · {} active	{} · {} active
 {} — {} windows	{} — {} חלונות
 {}, feels like {}	{}, מרגיש כמו {}
 {}: open the island and click Update	{}: פתח את האי ולחץ על "עדכן"
 {}d	{} ימ'
 {}h	{} שע'
 {}m	{} דק'
+↑↓ Navigate  ·  Enter Run  ·  > Commands  ·  Ctrl+Enter Folder  ·  Esc Close	↑↓ ניווט  ·  Enter הפעלה  ·  > פקודות  ·  Ctrl+Enter תיקייה  ·  Esc סגירה

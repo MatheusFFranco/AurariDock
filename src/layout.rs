@@ -111,9 +111,22 @@ pub fn island_size_dip(cfg: &IslandCfg, size: SizeClass) -> (f32, f32) {
     }
 }
 
+/// Island size in DIPs clamped to fit inside `monitor` at `scale`.
+pub fn island_size_for(monitor: RectI, scale: f32, cfg: &IslandCfg, size: SizeClass) -> (f32, f32) {
+    let s = scale.max(0.5);
+    let (w, h) = island_size_dip(cfg, size);
+    let max_w = (monitor.width() as f32 / s - 16.0).max(260.0);
+    let max_h = (monitor.height() as f32 / s * 0.85).max(160.0);
+    let top_pad = match (cfg.shape, size) {
+        (_, SizeClass::Slim) | (Shape::Hanging, _) => 0.0,
+        (Shape::Floating, _) => cfg.top_offset,
+    };
+    (w.min(max_w), h.min((max_h - top_pad).max(32.0)))
+}
+
 /// The island's screen rectangle: horizontally centred on the monitor, at the top.
 pub fn island_rect(monitor: RectI, scale: f32, cfg: &IslandCfg, size: SizeClass) -> RectI {
-    let (w_dip, h_dip) = island_size_dip(cfg, size);
+    let (w_dip, h_dip) = island_size_for(monitor, scale, cfg, size);
     let w = (w_dip * scale).round() as i32;
     let h = (h_dip * scale).round() as i32;
     let top = match (cfg.shape, size) {
@@ -357,5 +370,17 @@ mod tests {
     fn the_open_island_is_never_too_narrow_for_its_tabs() {
         let width = |w| island_size_dip(&IslandCfg { expanded_w: w, ..IslandCfg::default() }, SizeClass::Expanded).0;
         assert_eq!((width(440.0), width(560.0), width(800.0)), (OPEN_WIDTH_MIN, 560.0, 800.0));
+    }
+
+    #[test]
+    fn island_size_for_clamps_to_narrow_and_portrait_monitors() {
+        let cfg = IslandCfg { expanded_w: 800.0, expanded_h: 400.0, ..IslandCfg::default() };
+        let portrait = RectI { left: 0, top: 0, right: 1080, bottom: 1920 };
+        let (pw, _) = island_size_for(portrait, 2.0, &cfg, SizeClass::Expanded);
+        assert!(pw <= 524.0, "portrait 1080@200% must clamp width, got {pw}");
+
+        let laptop = RectI { left: 0, top: 0, right: 1366, bottom: 768 };
+        let (_, lh) = island_size_for(laptop, 1.5, &cfg, SizeClass::Expanded);
+        assert!(lh <= 512.0 * 0.85, "laptop 1366x768@150% must clamp height, got {lh}");
     }
 }
