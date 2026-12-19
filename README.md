@@ -4,7 +4,7 @@
 
 ### Lightweight native Smart Dock, Dynamic Island & Aurari Studio for Windows 11
 
-**Written in Rust · Direct2D & Windows.UI.Composition · ~3.3 MB single binary · No Electron, no WebView2**
+**Written in Rust · Direct2D & Windows.UI.Composition · ~3.57 MB single binary · No Electron, no WebView2**
 
 [![Latest Release](https://img.shields.io/github/v/release/MatheusFFranco/AurariDock)](https://github.com/MatheusFFranco/AurariDock/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
@@ -16,19 +16,21 @@
 
 ---
 
-**Aurari Dock** brings together three native desktop tools in one lightweight binary: a hardware-accelerated **Smart Dock** with **62 built-in widgets**, a top **Dynamic Island**, and **Aurari Studio** (an Obsidian-compatible Markdown, Canvas & Graph workspace) — built with Rust 2024, `windows-rs`, `Direct2D`, `DirectWrite`, and `Windows.UI.Composition`.
+**Aurari Dock** brings together three native desktop tools in one lightweight binary: a hardware-accelerated **Smart Dock** with **67 catalog widgets**, a top **Dynamic Island**, and **Aurari Studio** (an Obsidian-compatible Markdown, Canvas & Graph workspace) — plus a Raycast-style **Instant Search Palette** (`Alt+Space`) — built with Rust 2024, `windows-rs`, `Direct2D`, `DirectWrite`, and `Windows.UI.Composition`.
 
 ## Highlights
 
-- **Ultra-lightweight (~3.3 MB binary):** Native Win32/Direct2D rendering with idle GPU/working-set trimming and automatic pause during fullscreen games.
+- **Ultra-lightweight (~3.57 MB binary):** Native Win32/Direct2D rendering with idle GPU/working-set trimming, multi-DPI responsiveness, smooth spring animations, and automatic pause during fullscreen games.
 - **Aurari Studio (`Ctrl+Alt+N`):** Standalone Obsidian-compatible workspace with:
   - **Notes (Read / Edit / Split):** Inline images (`![[image.png]]` and `![alt](image.png)` even mid-paragraph), clickable `[[wikilinks]]`, `#tags`, PDF cards, and Backlinks.
   - **Canvas (`.canvas` JSON 1.0):** Infinite pan/zoom dot grid, zoom-invariant crisp borders, opaque app-themed cards with live Markdown formatting, right-click menu (Heading, Bold, Italic, List, Add/Remove arrows, Colors, Duplicate, Delete), `Ctrl+Z` / `Ctrl+Y` undo/redo, and collapsible sidebar (`Ctrl+B`).
   - **Graph View:** Local & Global force-directed graph with `#tag` filtering and auto-sleep physics.
   - **Drop to Notes Folder:** Drag images, PDFs, or `.md`/`.canvas` files onto the Island File Shelf to save them directly into your active notes folder or existing Obsidian vault.
-- **Smart Dock with 62 built-in widgets:** System telemetry (CPU, GPU, RAM, Disk, Network, Battery), Media & Audio controls, Apps & Recent Files, Clocks & World Time, Productivity (customizable Pomodoro with automatic Focus ↔ Break switching, Timer, Stopwatch, Todo, Notes, WhatsApp, Currency, Calendar), Weather, and Gmail unread badge.
-- **Visual Widget Gallery & Profiles:** Browse, filter by category, and toggle widgets visually — with `Normal`, `Work`, and `Gamer` profiles (auto-switchable by focused app), drag-and-drop reordering directly on the dock, and DPI-aware Start Menu alignment above the dock.
-- **Dynamic Island:** Top-edge pill that expands into Music (with synced lyrics), Search (`Alt+Space`), Calendar & Reminders, Notes (synced with your vault), File Shelf, Widgets (Weather, Drives, Timer), Tools (Screenshots & File Converter), Task Manager, Clipboard History, Notifications, Quick Controls, and Todo.
+- **Smart Dock with 67 catalog widgets & native utilities:** System telemetry (CPU, GPU, RAM, Disk, Network, Battery, Keep Awake, Power Plan, Bluetooth Battery, Ping Latency), Media & Audio controls with **per-app volume mixer**, Apps & Tools (**Color Picker `Ctrl+Alt+C`**, **Pixel Ruler `Ctrl+Alt+R`**, Screenshot, Aurari Studio launcher, Divider), Clocks & World Time, Productivity (Pomodoro, Timer, Stopwatch, Todo, Notes, WhatsApp, Currency, Calendar, **Clipboard & Snippets**), Weather, and Gmail unread badge.
+- **Widget Gallery 2.0 & Presets:** Browse **45 grouped cards** covering all 67 catalog widgets with inline style pickers (Battery, Media, Clock, Date, World Time, Weather, Time Progress), instant search, **Active** filter tab, `Normal` / `Work` / `Gamer` profile switcher, one-click **Presets** (*Minimalist, Work, Designer, Gamer*), setup-needed badges, and drag-and-drop reordering directly on the dock.
+- **Instant Search Palette (`Alt+Space`):** Floating Raycast-style overlay centered on the active monitor searching apps, Windows settings, files, Vault notes & canvases, saved snippets, live calculator sums, and quick system/Studio commands (type `>` to list all commands).
+- **Settings 2.0:** Sidebar search bar with unified results view, visible draggable scrollbar, `Esc` to close, inline **Weather city** setting, **interactive Shortcuts guide** (click any shortcut to rebind live), **Backup / Import / Restore defaults** (`.toml` export/import + 2-step reset with `.bak`), and **Health & permissions** panel.
+- **Dynamic Island:** Top-edge pill with Caps Lock & **Num Lock** notices that expands into Music (with synced lyrics), Search, Calendar & Reminders, Notes (synced with your vault), File Shelf, Widgets (Weather, Drives, Timer), Tools (Screenshots & File Converter), Task Manager, Clipboard History, Notifications, Quick Controls, and Todo.
 - **Guided Welcome & What's New:** 5-step first-run setup wizard (live theme picker, taskbar toggle, optional weather city, optional Obsidian folder, startup & updates) plus a post-update **What's New** summary on every upgrade (Setup, Portable, or Store). Re-open both anytime in **Settings → Data & about**.
 - **13 Languages & Clear Copy:** Localized across 13 languages with clean, jargon-free wording — English, Portuguese (BR), Spanish, French, German, Chinese (Simplified), Japanese, Korean, Hindi, Russian, Vietnamese, Turkish, and Hebrew.
 - **Signature "Aurari" Theme:** Enabled by default with layered glass effects on the Island and Dock, solid theme-matched surfaces in Aurari Studio, smooth spring animations, and customizable accents.
@@ -37,10 +39,14 @@
 
 ## Keyboard Shortcuts
 
-| Shortcut | Action |
+All 5 global shortcuts can be customized live in **Settings → Data & about → Shortcuts guide** (or in `config.toml` under `[search]`, `[screenshots]`, and `[hotkeys]`).
+
+| Shortcut (default) | Action |
 | --- | --- |
+| `Alt+Space` | Toggle the **Instant Search Palette** |
 | `Ctrl+Alt+N` | Open **Aurari Studio** (Notes, Canvas & Graph) |
-| `Alt+Space` | Toggle quick Search in the Island |
+| `Ctrl+Alt+C` | Open the **Color Picker** (HEX / Shift: RGB) |
+| `Ctrl+Alt+R` | Open the **Pixel Ruler** |
 | `Ctrl+Print Screen` | Capture a region or window screenshot |
 | `Space` | Quick file preview in Windows Explorer / Desktop |
 | `Win+1..9` | Switch or launch pinned apps on the Dock |
