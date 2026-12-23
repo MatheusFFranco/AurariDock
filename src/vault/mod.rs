@@ -6,6 +6,7 @@
 
 pub mod canvas;
 pub mod graph;
+pub mod groups;
 pub mod markdown;
 pub mod render_canvas;
 pub mod render_md;
@@ -457,22 +458,78 @@ pub fn write_note(root: &Path, rel_path: &str, content: &str) -> Result<PathBuf,
     Ok(path)
 }
 
-/// Appends a timestamped quick-capture block to `Inbox.md` inside `root`.
+/// Creates or returns today's Daily Note (`Diário/YYYY-MM-DD.md`) with a light template.
+pub fn ensure_daily_note(root: &Path) -> Result<(PathBuf, String), String> {
+    let date = Local::now().format("%Y-%m-%d").to_string();
+    let dir = root.join("Diário");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let path = dir.join(format!("{date}.md"));
+    let rel = format!("Diário/{date}.md");
+    if !path.exists() {
+        let template = format!(
+            "# {date}\n\n## Tarefas\n- [ ] \n\n## Notas\n\n## Capturas\n"
+        );
+        std::fs::write(&path, template).map_err(|e| e.to_string())?;
+    }
+    Ok((path, rel))
+}
+
+/// Appends a timestamped quick-capture bullet under `## Capturas` in today's Daily Note.
 pub fn append_quick_capture(root: &Path, text: &str) -> Result<PathBuf, String> {
     let body = text.trim();
     if body.is_empty() {
         return Err("Nothing to capture".into());
     }
-    std::fs::create_dir_all(root).map_err(|e| e.to_string())?;
-    let inbox = root.join("Inbox.md");
-    let stamp = Local::now().format("%Y-%m-%d %H:%M").to_string();
-    let mut existing = std::fs::read_to_string(&inbox).unwrap_or_else(|_| "# Inbox\n".to_string());
-    if !existing.ends_with('\n') {
-        existing.push('\n');
+    let (daily, _) = ensure_daily_note(root)?;
+    let time = Local::now().format("%H:%M").to_string();
+    let bullet = format!("- **{time}** — {body}\n");
+    let mut existing = std::fs::read_to_string(&daily).unwrap_or_default();
+    if let Some(pos) = existing.find("## Capturas") {
+        let after = pos + "## Capturas".len();
+        let insert_at = existing[after..].find('\n').map_or(existing.len(), |n| after + n + 1);
+        let prefix_nl = if insert_at > 0 && !existing[..insert_at].ends_with('\n') { "\n" } else { "" };
+        existing.insert_str(insert_at, &format!("{prefix_nl}{bullet}"));
+    } else {
+        if !existing.is_empty() && !existing.ends_with('\n') {
+            existing.push('\n');
+        }
+        existing.push_str(&format!("\n## Capturas\n{bullet}"));
     }
-    existing.push_str(&format!("\n- **{stamp}** — {body}\n"));
-    std::fs::write(&inbox, existing).map_err(|e| e.to_string())?;
-    Ok(inbox)
+    std::fs::write(&daily, existing).map_err(|e| e.to_string())?;
+    Ok(daily)
+}
+
+/// Creates or returns a Meeting Note (`Reuniões/YYYY-MM-DD - <Title>.md`).
+pub fn ensure_meeting_note(
+    root: &Path,
+    title: &str,
+    when: &str,
+    meeting_url: Option<&str>,
+) -> Result<(PathBuf, String), String> {
+    let date = Local::now().format("%Y-%m-%d").to_string();
+    let clean_title: String = title
+        .chars()
+        .filter(|c| !matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|'))
+        .collect();
+    let trimmed = clean_title.trim().chars().take(60).collect::<String>();
+    let safe_title = if trimmed.is_empty() { "Reunião".to_string() } else { trimmed };
+    let dir = root.join("Reuniões");
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let file_name = format!("{date} - {safe_title}.md");
+    let path = dir.join(&file_name);
+    let rel = format!("Reuniões/{file_name}");
+    if !path.exists() {
+        let display_title = if title.trim().is_empty() { "Reunião" } else { title.trim() };
+        let link_line = match meeting_url.map(str::trim).filter(|u| !u.is_empty()) {
+            Some(url) => format!("- **Link:** {url}\n"),
+            None => String::new(),
+        };
+        let template = format!(
+            "# {display_title}\n\n- **Data:** {date} ({when})\n{link_line}\n## Pauta\n\n## Notas\n\n## Próximos passos\n- [ ] \n"
+        );
+        std::fs::write(&path, template).map_err(|e| e.to_string())?;
+    }
+    Ok((path, rel))
 }
 
 /// Saves a pasted image or dropped file into `attachments/` inside `root` without overwriting.
@@ -689,11 +746,12 @@ mod tests {
 
         let backs = idx.backlinks("design/Grid.md");
         let back_paths: Vec<&str> = backs.iter().map(|e| e.rel_path.as_str()).collect();
+        let expected_daily = format!("Diário/{}.md", Local::now().format("%Y-%m-%d"));
         assert!(back_paths.contains(&"Color.md"));
-        assert!(back_paths.contains(&"Inbox.md"));
+        assert!(back_paths.contains(&expected_daily.as_str()));
 
         let local = idx.graph_local("design/Grid.md", 1);
-        assert_eq!(local.nodes.len(), 4); // Grid, Color, Inbox, ref.png
+        assert_eq!(local.nodes.len(), 4); // Grid, Color, Daily note, ref.png
         assert!(local.edges.len() >= 3);
 
         let filtered = idx.graph_global(Some("#design/color"), None);
@@ -708,7 +766,7 @@ mod tests {
         assert_eq!(unique_note_name(&dir, "# Color: Study? / UI"), "Color Study UI.md");
         assert_eq!(unique_note_name(&dir, "# Color"), "Color 2.md");
 
-        // Import external files (.md to root, image to attachments + Inbox.md)
+        // Import external files (.md to root, image to attachments + Daily Note)
         let ext_src = dir.join("_src");
         std::fs::create_dir_all(&ext_src).unwrap();
         let src_md = ext_src.join("Imported.md");
@@ -718,11 +776,42 @@ mod tests {
         let added = import_files_into_vault(&dir, &[src_md.to_string_lossy().into(), src_img.to_string_lossy().into()]).unwrap();
         assert!(added.iter().any(|p| p == "Imported.md"));
         assert!(added.iter().any(|p| p == "attachments/mood.png"));
-        let inbox = std::fs::read_to_string(dir.join("Inbox.md")).unwrap();
-        assert!(inbox.contains("![[attachments/mood.png]]"));
+        let daily = std::fs::read_to_string(dir.join(&expected_daily)).unwrap();
+        assert!(daily.contains("![[attachments/mood.png]]"));
 
         delete_note(&dir, "Imported.md").unwrap();
         assert!(!dir.join("Imported.md").exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn daily_note_quick_capture_and_meeting_note() {
+        let dir = std::env::temp_dir().join(format!("aurari-daily-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+
+        let (daily_path, daily_rel) = ensure_daily_note(&dir).unwrap();
+        assert!(daily_rel.starts_with("Diário/") && daily_rel.ends_with(".md"));
+        let first = std::fs::read_to_string(&daily_path).unwrap();
+        assert!(first.contains("## Tarefas") && first.contains("## Capturas"));
+
+        // Idempotent second call preserves edits
+        append_quick_capture(&dir, "ligar pro dentista").unwrap();
+        let after = std::fs::read_to_string(&daily_path).unwrap();
+        assert!(after.contains("ligar pro dentista"));
+        let (again_path, _) = ensure_daily_note(&dir).unwrap();
+        assert_eq!(again_path, daily_path);
+        assert!(std::fs::read_to_string(&again_path).unwrap().contains("ligar pro dentista"));
+
+        // Meeting note sanitizes filename & includes link
+        let (meet_path, meet_rel) = ensure_meeting_note(&dir, "Daily: Design / Q1?", "14:30", Some("https://meet.google.com/abc-defg-hij")).unwrap();
+        assert!(meet_rel.starts_with("Reuniões/"));
+        assert!(!meet_rel.contains(':'));
+        let mbody = std::fs::read_to_string(&meet_path).unwrap();
+        assert!(mbody.contains("# Daily: Design / Q1?"));
+        assert!(mbody.contains("https://meet.google.com/abc-defg-hij"));
+        assert!(mbody.contains("## Pauta") && mbody.contains("## Próximos passos"));
+
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

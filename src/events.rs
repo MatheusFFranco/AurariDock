@@ -111,6 +111,12 @@ pub enum AppEvent {
     OpenVaultStudio { rel_path: Option<String> },
     /// Picked color history changed (`data\colors.json`).
     ColorsChanged,
+    /// Paste the next item from the Clipboard sequential queue.
+    ClipPasteNext,
+    /// Open or toggle the global floating Clips popup (`Alt+V`).
+    OpenClipsPopup,
+    /// Restore focus to `target` HWND and optionally send `Ctrl+V` after a short settle delay.
+    DeferredPaste { target: isize, paste: bool },
     /// Saved quick text snippets changed (`data\snippets.json`).
     SnippetsChanged,
     /// Open the fullscreen Color Picker (eyedropper) overlay.
@@ -119,6 +125,8 @@ pub enum AppEvent {
     OpenPixelRuler,
     /// Open or toggle the Raycast-style instant Command Palette.
     OpenPalette,
+    /// Add a local file or folder straight onto the Dynamic Island Shelf.
+    AddToShelf(std::path::PathBuf),
     /// Open the guided Welcome wizard.
     OpenWelcome,
     /// Open the post-update "What's New" dialog.
@@ -129,12 +137,18 @@ pub enum AppEvent {
     Search(crate::search::News),
     /// A file was loaded for the preview.
     Preview(crate::preview::News),
+    /// Open the quick preview overlay directly on a file path (Shelf / `Alt+Space`).
+    PreviewFile(String),
+    /// Inspect which processes are locking a file or folder (`Restart Manager`).
+    CheckFileLock(std::path::PathBuf),
     /// For the Tools tab.
     Tool(crate::tools::News),
     Shelf(crate::shelf::News),
     /// Take a screenshot once the island is out of the way: of the whole
     /// screen, or of what is picked.
     Screenshot { whole: bool },
+    /// Start an interactive screen capture for OCR or floating Pin-to-Screen.
+    Capture(crate::tools::CaptureMode),
     /// The open tab is done (something was opened from it).
     CloseIsland,
     /// What looking for an update has found.

@@ -32,6 +32,34 @@ pub struct Event {
     pub end: i64,
     /// All day long: `start` is the day's midnight.
     pub all_day: bool,
+    /// Optional video meeting link (Google Meet, Zoom, Teams, etc.).
+    pub meeting_url: Option<Arc<str>>,
+}
+
+/// Scans `text` for the first supported online meeting URL (no regex crate).
+pub fn extract_meeting_url(text: &str) -> Option<String> {
+    const HOSTS: &[&str] = &[
+        "meet.google.com",
+        "zoom.us",
+        "teams.microsoft.com",
+        "teams.live.com",
+        "whereby.com",
+        "meet.jit.si",
+        "discord.gg",
+    ];
+    let mut rest = text;
+    while let Some(pos) = rest.find("https://") {
+        let cand = &rest[pos..];
+        let end = cand.find(|c: char| c.is_whitespace() || matches!(c, '<' | '>' | '"' | '\'' | ')' | ']')).unwrap_or(cand.len());
+        let url = cand[..end].trim_end_matches(['.', ',', ';', ')']);
+        let after_scheme = url.strip_prefix("https://").unwrap_or("");
+        let host = after_scheme.split(['/', '?', '#']).next().unwrap_or("").to_ascii_lowercase();
+        if HOSTS.iter().any(|h| host == *h || host.ends_with(&format!(".{h}"))) {
+            return Some(url.to_string());
+        }
+        rest = &cand[8.min(cand.len())..];
+    }
+    None
 }
 
 /// The events of `text` that touch `from..to` (local minutes), first ones
@@ -188,6 +216,7 @@ struct Raw {
     /// Which planned time of a repeating event this one replaces.
     recurrence_id: Option<When>,
     cancelled: bool,
+    meeting_url: Option<Arc<str>>,
 }
 
 /// The events of the file, alarms and time zones left out.
@@ -218,6 +247,11 @@ impl Raw {
     fn of(props: Vec<Prop>) -> Option<Raw> {
         let find = |name: &str| props.iter().find(|p| p.name == name);
         let first = |name: &str| find(name).and_then(|p| p.times().into_iter().next());
+        let meeting_url = ["X-GOOGLE-CONFERENCE", "LOCATION", "URL", "DESCRIPTION"]
+            .into_iter()
+            .filter_map(|k| find(k).map(|p| unescape(&p.value)))
+            .find_map(|txt| extract_meeting_url(&txt))
+            .map(Arc::from);
         Some(Raw {
             uid: find("UID").map(|p| p.value.clone()).unwrap_or_default(),
             title: find("SUMMARY").map(|p| unescape(&p.value)).filter(|t| !t.trim().is_empty()).map(Arc::from).unwrap_or_else(|| crate::i18n::tr(NAMELESS).into()),
@@ -228,6 +262,7 @@ impl Raw {
             skipped: props.iter().filter(|p| p.name == "EXDATE").flat_map(Prop::times).collect(),
             recurrence_id: first("RECURRENCE-ID"),
             cancelled: find("STATUS").is_some_and(|p| p.value.trim().eq_ignore_ascii_case("CANCELLED")),
+            meeting_url,
         })
     }
 
@@ -242,7 +277,7 @@ impl Raw {
         let length = self.length(local);
         let event = |w: When| {
             let start = w.local(local)?;
-            Some(Event { title: self.title.clone(), start, end: start.saturating_add(length), all_day: w.date })
+            Some(Event { title: self.title.clone(), start, end: start.saturating_add(length), all_day: w.date, meeting_url: self.meeting_url.clone() })
         };
         let starts = self.rule.as_deref().filter(|_| self.recurrence_id.is_none()).and_then(|r| self.repeats(r, from - length, to));
         match starts {
@@ -353,7 +388,7 @@ mod tests {
     #[test]
     fn a_meeting_comes_out_in_local_time() {
         let e = all(&cal("BEGIN:VEVENT\r\nUID:a\r\nSUMMARY:Stand-up\r\nDTSTART:20261210T093000Z\r\nDTEND:20261210T100000Z\r\nEND:VEVENT\r\n"));
-        assert_eq!(e, vec![Event { title: "Stand-up".into(), start: day(2026, 12, 10) + 9 * 60 + 30, end: day(2026, 12, 10) + 10 * 60, all_day: false }]);
+        assert_eq!(e, vec![Event { title: "Stand-up".into(), start: day(2026, 12, 10) + 9 * 60 + 30, end: day(2026, 12, 10) + 10 * 60, all_day: false, meeting_url: None }]);
         // In India it is five and a half hours later.
         let ist = |t: DateTime<Utc>| t.naive_utc() + chrono::Duration::minutes(330);
         let e = read(&cal("BEGIN:VEVENT\r\nUID:a\r\nSUMMARY:x\r\nDTSTART:20261210T093000Z\r\nEND:VEVENT\r\n"), 0, day(2030, 1, 1), &ist).unwrap();
@@ -383,7 +418,7 @@ mod tests {
     #[test]
     fn an_all_day_event_takes_its_day() {
         let e = all(&cal("BEGIN:VEVENT\r\nUID:a\r\nSUMMARY:Holiday\r\nDTSTART;VALUE=DATE:20261225\r\nEND:VEVENT\r\n"));
-        assert_eq!(e, vec![Event { title: "Holiday".into(), start: day(2026, 12, 25), end: day(2026, 12, 26), all_day: true }]);
+        assert_eq!(e, vec![Event { title: "Holiday".into(), start: day(2026, 12, 25), end: day(2026, 12, 26), all_day: true, meeting_url: None }]);
         let two = all(&cal("BEGIN:VEVENT\r\nUID:a\r\nSUMMARY:Trip\r\nDTSTART;VALUE=DATE:20261224\r\nDTEND;VALUE=DATE:20261226\r\nEND:VEVENT\r\n"));
         assert_eq!((two[0].start, two[0].end), (day(2026, 12, 24), day(2026, 12, 26)));
     }
@@ -500,3 +535,4 @@ mod tests {
         assert_eq!(e.len(), 1);
     }
 }
+

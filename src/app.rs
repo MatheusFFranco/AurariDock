@@ -93,6 +93,9 @@ const ACCENT_WAIT_MS: u32 = 300;
 /// One-shot memory trim shortly after startup once initial icon/WinRT init settles.
 const TIMER_MEM_TRIM: usize = 16;
 const MEM_TRIM_MS: u32 = 8_000;
+/// Short settle delay before sending Ctrl+V after restoring focus from the `Alt+V` popup.
+const TIMER_PASTE: usize = 17;
+const PASTE_WAIT_MS: u32 = 45;
 /// The pointer moving over a scrolling tab wakes its bar this often at most (ms).
 const BAR_WAKE_MS: u64 = 500;
 const AREA_AGAIN_MS: u32 = 400;
@@ -228,6 +231,10 @@ pub struct App {
     picker: Option<Picker>,
     /// The screenshot waiting for the island to close is of the whole screen.
     shot_whole: bool,
+    /// What happens when the capture picker finishes (`Save`, `Ocr`, or `Pin`).
+    shot_mode: crate::tools::CaptureMode,
+    /// Target HWND waiting for a deferred Ctrl+V after the `Alt+V` popup closes.
+    pending_paste: Option<isize>,
     /// The calendar was opened for want of music, not picked.
     stood_in: bool,
     tray: Tray,
@@ -531,6 +538,8 @@ impl App {
             preview: None,
             picker: None,
             shot_whole: false,
+            shot_mode: crate::tools::CaptureMode::Save,
+            pending_paste: None,
             stood_in: false,
             tray,
             taskbar_created,
@@ -661,6 +670,9 @@ impl App {
                 Job::Studio => self.cfg.current.hotkeys.studio,
                 Job::ColorPicker => self.cfg.current.hotkeys.color_picker,
                 Job::PixelRuler => self.cfg.current.hotkeys.pixel_ruler,
+                Job::Ocr => self.cfg.current.hotkeys.ocr,
+                Job::Pin => self.cfg.current.hotkeys.pin,
+                Job::Clipboard => self.cfg.current.clipboard.key,
             };
             if !self.hotkeys.set(hwnd, job, key) {
                 refused.push(key);
@@ -693,18 +705,24 @@ impl App {
         }
     }
 
-    /// The screenshot key, or the Tools tab once the island has closed.
-    fn take_shot(&mut self, whole: bool) {
+    /// The screenshot key, OCR/Pin hotkeys, or the Tools tab once the island has closed.
+    fn take_shot(&mut self, whole: bool, mode: crate::tools::CaptureMode) {
         // Pressed again: never mind.
         if self.picker.take().is_some() {
             return;
         }
-        let at = if whole { self.monitor.rect } else { capture::whole() };
+        self.shot_mode = mode;
+        let at = if whole && mode == crate::tools::CaptureMode::Save { self.monitor.rect } else { capture::whole() };
+        let hint = match mode {
+            crate::tools::CaptureMode::Ocr => Some("Arraste sobre o texto para copiar (OCR)  ·  Esc"),
+            crate::tools::CaptureMode::Pin => Some("Arraste a área para fixar na tela  ·  Esc"),
+            crate::tools::CaptureMode::Save => None,
+        };
         let grabbed = capture::grab(at).and_then(|shot| {
-            if whole {
+            if whole && mode == crate::tools::CaptureMode::Save {
                 capture::save(shot, self.tx.clone());
             } else {
-                self.picker = Some(Picker::open(shot, self.hwnd(), &self.dev, &self.text, self.cfg.current.active_theme())?);
+                self.picker = Some(Picker::open(shot, self.hwnd(), &self.dev, &self.text, self.cfg.current.active_theme(), hint)?);
             }
             Ok(())
         });
@@ -719,8 +737,18 @@ impl App {
         let Some(end) = p.on_signal(s, lparam, &self.dev, &self.text, self.cfg.current.active_theme()) else { return };
         self.picker = None;
         if let Picked::Part(shot) = end {
-            capture::save(shot, self.tx.clone());
+            match self.shot_mode {
+                crate::tools::CaptureMode::Save => capture::save(shot, self.tx.clone()),
+                crate::tools::CaptureMode::Ocr => crate::tools::ocr::run_async(shot, self.tx.clone()),
+                crate::tools::CaptureMode::Pin => {
+                    if let Err(e) = crate::tools::pin::open(shot, &self.dev, self.tx.clone(), self.cfg.current.active_theme()) {
+                        log::debug(&format!("pin capture failed: {e}"));
+                        self.note(tools::panel::GLYPH_TROUBLE, "Fixar captura", "Não foi possível abrir a janela flutuante");
+                    }
+                }
+            }
         }
+        self.shot_mode = crate::tools::CaptureMode::Save;
     }
 
     fn note(&mut self, glyph: char, title: &str, detail: &str) {
@@ -748,6 +776,36 @@ impl App {
             News::Shot(Err(e)) => {
                 log::debug(&format!("screenshot not kept: {e}"));
                 self.note(tools::panel::GLYPH_TROUBLE, tr("No screenshot"), tr("It couldn't be saved"));
+            }
+            News::Ocr(Ok(text)) => {
+                use crate::clipboard::watch::{Payload, write};
+                let _ = write(self.hwnd(), Payload::Text(text));
+                let single: String = text.split_whitespace().collect::<Vec<_>>().join(" ");
+                let mut preview: String = single.chars().take(64).collect();
+                if single.chars().count() > 64 {
+                    preview.push('…');
+                }
+                self.push_popup(PopupKind::Ocr { preview, full_text: text.clone() });
+            }
+            News::Ocr(Err(msg)) => {
+                self.note(tools::panel::GLYPH_TROUBLE, "OCR", msg);
+            }
+            News::FileLocks { path, result } => {
+                let fname = path.file_name().and_then(|n| n.to_str()).unwrap_or("arquivo");
+                match result {
+                    Ok(procs) if procs.is_empty() => {
+                        let (title, detail) = crate::tools::locksmith::format_lock_summary(fname, procs);
+                        self.note('\u{E73E}', &title, &detail);
+                    }
+                    Ok(procs) => {
+                        let (title, detail) = crate::tools::locksmith::format_lock_summary(fname, procs);
+                        let pids = procs.iter().map(|p| p.pid).collect();
+                        self.push_popup(PopupKind::FileLock { title, detail, pids });
+                    }
+                    Err(msg) => {
+                        self.note(tools::panel::GLYPH_TROUBLE, "File Locksmith", msg);
+                    }
+                }
             }
             News::Shots(_) | News::Progress { .. } | News::Converted { .. } => {}
         }
@@ -825,7 +883,8 @@ impl App {
         let current = self.popups.current(now);
         // A notification can be clicked to open its app; the rest let
         // clicks through to what is under them.
-        let clickable = app_of_popup(current).is_some();
+        let clickable = app_of_popup(current).is_some()
+            || matches!(current, Some(PopupKind::Meeting { .. } | PopupKind::Ocr { .. } | PopupKind::FileLock { .. }));
         let showing = current.map(PopupKind::size);
         if self.size != SizeClass::Expanded {
             overlay::set_click_through(self.hwnd(), !clickable);
@@ -1052,7 +1111,7 @@ impl App {
                 }
                 SizeClass::Level | SizeClass::Popup if popup_kind.is_some() => {
                     if let Some(k) = &popup_kind {
-                        popup::draw(p, full, k);
+                        popup::draw_interactive(p, full, k, &mut hits);
                     }
                 }
                 SizeClass::Collapsed | SizeClass::Music if live.is_some() => {
@@ -1498,6 +1557,34 @@ impl App {
                 // Clicked to search: type at once.
                 *id == PanelId::Search && self.with_active(|p, ctx| p.on_action(&Action::Search(SearchAction::Focus), ctx))
             }
+            Action::OpenUrl(url) => {
+                crate::controls::system::open(url);
+                false
+            }
+            Action::CreateMeetingNote { title, when, url } => {
+                let root = crate::vault::VaultConfig::load().active_root();
+                if let Ok((_, rel)) = crate::vault::ensure_meeting_note(&root, title, when, url.as_deref()) {
+                    self.tx.send(AppEvent::VaultChanged);
+                    self.tx.send(AppEvent::OpenVaultStudio { rel_path: Some(rel) });
+                }
+                false
+            }
+            Action::SendToDailyNote(text) => {
+                let root = crate::vault::VaultConfig::load().active_root();
+                crate::vault::ensure_default_vault(&root);
+                if crate::vault::append_quick_capture(&root, text).is_ok() {
+                    self.tx.send(AppEvent::VaultChanged);
+                    self.note('\u{E787}', "Nota do Dia", "Texto adicionado em ## Capturas");
+                }
+                false
+            }
+            Action::KillLockingPids(pids) => {
+                for pid in pids {
+                    crate::taskbar::metrics::end_process_pid(*pid);
+                }
+                self.note('\u{E73E}', "File Locksmith", "Processo(s) encerrado(s)");
+                false
+            }
             Action::Update => {
                 self.install_update();
                 false
@@ -1544,7 +1631,38 @@ impl App {
                 self.route_to_panels(&e);
                 crate::vault::studio::refresh();
             }
+            AppEvent::AddToShelf(ref path) => {
+                self.route_to_panels(&e);
+                let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("Arquivo").to_string();
+                self.push_popup(PopupKind::Note {
+                    glyph: '\u{E7B8}',
+                    title: tr("Enviado para a Shelf").into(),
+                    detail: name,
+                });
+            }
             AppEvent::TodosChanged => self.route_to_panels(&e),
+            AppEvent::ClipPasteNext => {
+                crate::clipboard::service::with_mut(|s| s.paste_next(self.hwnd(), &self.cfg.current.clipboard, &self.tx, None));
+                crate::clipboard::popup::refresh_if_open();
+            }
+            AppEvent::OpenClipsPopup => {
+                self.collapse();
+                crate::clipboard::popup::toggle(&self.dev, self.tx.clone(), &self.cfg.current);
+            }
+            AppEvent::DeferredPaste { target, paste } => {
+                let target_hwnd = HWND(target as *mut _);
+                if !target_hwnd.is_invalid() {
+                    unsafe {
+                        let _ = windows::Win32::UI::WindowsAndMessaging::SetForegroundWindow(target_hwnd);
+                    }
+                    if paste {
+                        self.pending_paste = Some(target);
+                        unsafe {
+                            SetTimer(Some(self.hwnd()), TIMER_PASTE, PASTE_WAIT_MS, None);
+                        }
+                    }
+                }
+            }
             AppEvent::OpenVaultStudio { rel_path } => {
                 crate::vault::studio::open(&self.dev, self.tx.clone(), rel_path);
                 self.collapse();
@@ -1577,6 +1695,15 @@ impl App {
             AppEvent::Screenshot { whole } => {
                 self.collapse();
                 self.shot_whole = whole;
+                self.shot_mode = crate::tools::CaptureMode::Save;
+                unsafe {
+                    SetTimer(Some(self.hwnd()), TIMER_SHOT, SHOT_WAIT_MS, None);
+                }
+            }
+            AppEvent::Capture(mode) => {
+                self.collapse();
+                self.shot_whole = false;
+                self.shot_mode = mode;
                 unsafe {
                     SetTimer(Some(self.hwnd()), TIMER_SHOT, SHOT_WAIT_MS, None);
                 }
@@ -1585,6 +1712,17 @@ impl App {
                 if let Some(p) = &mut self.preview {
                     p.on_news(n, &self.dev, self.cfg.current.active_theme());
                 }
+            }
+            AppEvent::PreviewFile(path) => {
+                if self.preview.is_none() {
+                    self.preview = Some(Preview::start(self.tx.clone(), TIMER_PREVIEW));
+                }
+                if let Some(p) = &mut self.preview {
+                    p.open_path(path);
+                }
+            }
+            AppEvent::CheckFileLock(path) => {
+                crate::tools::locksmith::check_async(path, self.tx.clone());
             }
             AppEvent::AppIcon { aumid, size, pixels } => {
                 crate::ui::app_icons::add(&self.dev, aumid, size, &pixels);
@@ -2281,7 +2419,25 @@ impl App {
                 unsafe {
                     let _ = KillTimer(Some(self.hwnd()), TIMER_CLIP);
                 }
+                let added = crate::clipboard::service::with_mut(|s| {
+                    s.on_clipboard_update(self.hwnd(), &self.cfg.current.clipboard)
+                });
+                if added {
+                    crate::clipboard::popup::refresh_if_open();
+                }
                 self.route_to_panels(&AppEvent::ClipboardChanged);
+                Some(LRESULT(0))
+            }
+            WM_TIMER if wparam.0 == TIMER_PASTE => {
+                unsafe {
+                    let _ = KillTimer(Some(self.hwnd()), TIMER_PASTE);
+                }
+                if self.pending_paste.take().is_some() {
+                    let (fg, class) = crate::clipboard::watch::foreground();
+                    if crate::clipboard::watch::should_paste(true, class.as_deref(), fg == self.hwnd()) {
+                        crate::clipboard::watch::send_paste();
+                    }
+                }
                 Some(LRESULT(0))
             }
             WM_CHAR if self.size == SizeClass::Expanded => {
@@ -2346,7 +2502,7 @@ impl App {
                 unsafe {
                     let _ = KillTimer(Some(self.hwnd()), TIMER_SHOT);
                 }
-                self.take_shot(self.shot_whole);
+                self.take_shot(self.shot_whole, self.shot_mode);
                 Some(LRESULT(0))
             }
             WM_TIMER if wparam.0 == TIMER_PREVIEW => {
@@ -2361,7 +2517,13 @@ impl App {
                         self.collapse();
                         crate::search::palette::toggle(&self.dev, self.tx.clone(), &self.cfg.current);
                     }
-                    Some(Job::Screenshot) => self.take_shot(false),
+                    Some(Job::Screenshot) => self.take_shot(false, crate::tools::CaptureMode::Save),
+                    Some(Job::Ocr) => self.take_shot(false, crate::tools::CaptureMode::Ocr),
+                    Some(Job::Pin) => self.take_shot(false, crate::tools::CaptureMode::Pin),
+                    Some(Job::Clipboard) if self.picker.is_none() => {
+                        self.collapse();
+                        crate::clipboard::popup::toggle(&self.dev, self.tx.clone(), &self.cfg.current);
+                    }
                     Some(Job::Studio) => crate::vault::studio::open(&self.dev, self.tx.clone(), None),
                     Some(Job::ColorPicker) => crate::tools::color_picker::open(&self.dev, self.tx.clone()),
                     Some(Job::PixelRuler) => crate::tools::ruler::open(&self.dev),
@@ -2532,6 +2694,46 @@ impl App {
                 Some(LRESULT(1))
             }
             WM_LBUTTONUP if self.size.is_popup() => {
+                let (x, y) = self.island_px(lparam);
+                let s = self.monitor.scale;
+                let popup_hit = hit_test(&self.hits, x as f32 / s, y as f32 / s).map(|h| h.action.clone());
+                if let Some(act) = popup_hit {
+                    match act {
+                        Action::OpenUrl(url) => {
+                            crate::controls::system::open(&url);
+                        }
+                        Action::CreateMeetingNote { title, when, url } => {
+                            let root = crate::vault::VaultConfig::load().active_root();
+                            if let Ok((_, rel)) = crate::vault::ensure_meeting_note(&root, &title, &when, url.as_deref()) {
+                                self.tx.send(AppEvent::VaultChanged);
+                                self.tx.send(AppEvent::OpenVaultStudio { rel_path: Some(rel) });
+                            }
+                        }
+                        Action::SendToDailyNote(text) => {
+                            let root = crate::vault::VaultConfig::load().active_root();
+                            crate::vault::ensure_default_vault(&root);
+                            if crate::vault::append_quick_capture(&root, &text).is_ok() {
+                                self.tx.send(AppEvent::VaultChanged);
+                                self.note('\u{E787}', "Nota do Dia", "Texto adicionado em ## Capturas");
+                            }
+                        }
+                        Action::KillLockingPids(pids) => {
+                            for pid in &pids {
+                                crate::taskbar::metrics::end_process_pid(*pid);
+                            }
+                            self.note('\u{E73E}', "File Locksmith", "Processo(s) encerrado(s)");
+                        }
+                        _ => {}
+                    }
+                    self.waiting.extend(self.popups.clear());
+                    unsafe {
+                        let _ = KillTimer(Some(self.hwnd()), TIMER_POPUP);
+                    }
+                    overlay::set_click_through(self.hwnd(), true);
+                    self.dwell.block_until_leave();
+                    self.close_popup();
+                    return Some(LRESULT(0));
+                }
                 if let Some(id) = app_of_popup(self.popups.current(Self::now_ms())).map(str::to_owned) {
                     // Checked and opened as a shell item, never as a command line.
                     crate::taskbar::pins::launch_app(&id);
@@ -2618,6 +2820,16 @@ impl App {
             }
             // The tray icon's menu, also when that icon is hidden (#22).
             WM_RBUTTONUP => {
+                if self.size == SizeClass::Expanded {
+                    let (x, y) = self.island_px(lparam);
+                    let s = self.monitor.scale;
+                    if let Some(hit) = hit_test(&self.hits, x as f32 / s, y as f32 / s).cloned()
+                        && self.with_active(|p, ctx| p.on_right_click(&hit.action, ctx))
+                    {
+                        self.redraw();
+                        return Some(LRESULT(0));
+                    }
+                }
                 self.show_app_menu();
                 Some(LRESULT(0))
             }

@@ -67,7 +67,7 @@ use std::collections::{HashMap, VecDeque};
 use windows::Win32::Foundation::{HANDLE, HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::Power::{HPOWERNOTIFY, RegisterPowerSettingNotification, UnregisterPowerSettingNotification};
 use windows::Win32::System::SystemServices::{GUID_ACDC_POWER_SOURCE, GUID_BATTERY_PERCENTAGE_REMAINING, MK_LBUTTON};
-use windows::Win32::UI::Input::KeyboardAndMouse::{TME_HOVER, TME_LEAVE, TRACKMOUSEEVENT, TRACKMOUSEEVENT_FLAGS, TrackMouseEvent, VK_LWIN};
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, TME_HOVER, TME_LEAVE, TRACKMOUSEEVENT, TRACKMOUSEEVENT_FLAGS, TrackMouseEvent, VK_CONTROL, VK_LWIN};
 
 use windows::Win32::UI::WindowsAndMessaging::{
     DEVICE_NOTIFY_WINDOW_HANDLE, HSHELL_GETMINRECT, HWND_BROADCAST, KillTimer, PBT_POWERSETTINGCHANGE, PostMessageW, RegisterWindowMessageW, SPI_SETWORKAREA, SetTimer, WM_CLOSE, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_SETTINGCHANGE, WM_LBUTTONUP, WM_MBUTTONUP,
@@ -1910,7 +1910,12 @@ impl Host {
                 if let Some(BarHit::Task(g)) = self.bars[i].hit(x, y)
                     && let Some(group) = self.bar_groups(i).get(g).cloned()
                 {
-                    self.launch_group(&group);
+                    let ctrl = unsafe { GetKeyState(VK_CONTROL.0 as i32) } < 0;
+                    if ctrl && !group.windows.is_empty() {
+                        group.windows.iter().for_each(|w| winwatch::close(*w));
+                    } else {
+                        self.launch_group(&group);
+                    }
                 }
             }
             // Over the speaker the wheel always turns the volume, as on Windows' bar.

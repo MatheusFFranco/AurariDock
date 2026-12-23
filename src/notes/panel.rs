@@ -42,10 +42,12 @@ const GLYPH_NOTE: char = '\u{E70B}';
 const GLYPH_CANVAS: char = '\u{E8A9}';
 const GLYPH_REFRESH: char = '\u{E72C}';
 const GLYPH_EXPAND: char = '\u{E740}';
+const GLYPH_DAILY: char = '\u{E787}';
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum NoteAction {
     New,
+    DailyNote,
     Open(usize),
     /// The open one; only the second click does it.
     Delete,
@@ -285,9 +287,9 @@ impl NotesPanel {
 
     fn draw_list(&mut self, p: &mut Painter, r: RectF, hits: &mut Vec<HitRegion>) {
         let theme = p.theme.clone();
-        // Top row: Vault folder selector pill + compact New note button
+        // Top row: Vault folder selector pill + Daily Note button + compact New note button
         let add_w = TOP_H;
-        let vault_r = RectF { w: r.w - add_w - 6.0, h: TOP_H, ..r };
+        let vault_r = RectF { w: (r.w - add_w * 2.0 - 10.0).max(52.0), h: TOP_H, ..r };
         p.round_rect(vault_r, TOP_H / 2.0, faint(theme.text, 0x18));
         p.icon(GLYPH_FOLDER, RectF { x: vault_r.x + 8.0, w: 15.0, ..vault_r }, 11.5, theme.accent);
         p.text(
@@ -297,7 +299,12 @@ impl NotesPanel {
         );
         hits.push(HitRegion { rect: vault_r, action: Action::Note(NoteAction::PickVault), drag: false });
 
-        let add_r = RectF { x: vault_r.x + vault_r.w + 6.0, y: r.y, w: add_w, h: TOP_H };
+        let daily_r = RectF { x: vault_r.x + vault_r.w + 5.0, y: r.y, w: add_w, h: TOP_H };
+        p.round_rect(daily_r, TOP_H / 2.0, faint(theme.text, 0x18));
+        p.icon(GLYPH_DAILY, daily_r, 11.5, theme.accent);
+        hits.push(HitRegion { rect: daily_r, action: Action::Note(NoteAction::DailyNote), drag: false });
+
+        let add_r = RectF { x: daily_r.x + daily_r.w + 5.0, y: r.y, w: add_w, h: TOP_H };
         p.round_rect(add_r, TOP_H / 2.0, faint(theme.accent, 0x33));
         p.icon(GLYPH_NEW, add_r, 12.0, theme.text);
         hits.push(HitRegion { rect: add_r, action: Action::Note(NoteAction::New), drag: false });
@@ -432,6 +439,16 @@ impl Panel for NotesPanel {
             NoteAction::New => {
                 self.new_note();
                 self.text.keys.focus(ctx.hwnd);
+            }
+            NoteAction::DailyNote => {
+                self.save(true);
+                let root = self.root.clone().unwrap_or_else(|| VaultConfig::load().active_root());
+                ensure_default_vault(&root);
+                if let Ok((_, rel)) = vault::ensure_daily_note(&root) {
+                    self.root = Some(root);
+                    self.reload_from_disk(Some(&rel));
+                    ctx.tx.send(AppEvent::VaultChanged);
+                }
             }
             NoteAction::Open(i) => {
                 self.save(true);

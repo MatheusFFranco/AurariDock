@@ -5,7 +5,7 @@
 
 use std::cell::{Cell, RefCell};
 
-use windows::Win32::Foundation::{CloseHandle, ERROR_SUCCESS, HWND, LPARAM, PROPERTYKEY, RECT, WPARAM};
+use windows::Win32::Foundation::{COLORREF, CloseHandle, ERROR_SUCCESS, HWND, LPARAM, PROPERTYKEY, RECT, WPARAM};
 use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
 use windows::Win32::Storage::Packaging::Appx::GetApplicationUserModelId;
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
@@ -21,8 +21,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     GW_OWNER, GWL_EXSTYLE, GetAncestor, GetClassNameW, GetForegroundWindow, GetPropW, GetWindow, GetWindowLongPtrW,
     GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible, OBJID_WINDOW, PostMessageW,
     IsIconic, IsZoomed, RegisterShellHookWindow, RegisterWindowMessageW, SW_MAXIMIZE, SW_MINIMIZE, SW_RESTORE, SetForegroundWindow, ShowWindow,
-    GetWindowRect, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SetWindowPos, SwitchToThisWindow, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_CLOSE, WS_EX_APPWINDOW, WS_EX_NOACTIVATE,
-    WS_EX_TOOLWINDOW,
+    GetWindowRect, GetLayeredWindowAttributes, HWND_NOTOPMOST, HWND_TOPMOST, LWA_ALPHA, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos, SwitchToThisWindow, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_CLOSE, WS_EX_APPWINDOW, WS_EX_LAYERED, WS_EX_NOACTIVATE,
+    WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
 };
 use windows::core::{BOOL, PWSTR, w};
 
@@ -533,6 +533,63 @@ pub fn close(h: isize) {
     }
 }
 
+/// Converts a user-facing opacity percentage (`100`, `85`, `70`, `50`, ...) into a Win32 alpha byte.
+pub fn opacity_pct_to_alpha(pct: u8) -> u8 {
+    match pct {
+        100 => 255,
+        85 => 217,
+        70 => 179,
+        50 => 128,
+        other => ((other.clamp(20, 100) as f32 / 100.0) * 255.0).round() as u8,
+    }
+}
+
+/// Returns true when window `h` currently has `WS_EX_TOPMOST`.
+pub fn is_topmost(h: isize) -> bool {
+    let hwnd = HWND(h as *mut _);
+    unsafe { (GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST.0 as isize) != 0 }
+}
+
+/// Pins or unpins window `h` above normal windows without stealing focus.
+pub fn set_topmost(h: isize, on: bool) -> bool {
+    let hwnd = HWND(h as *mut _);
+    let insert = if on { HWND_TOPMOST } else { HWND_NOTOPMOST };
+    unsafe { SetWindowPos(hwnd, Some(insert), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE).is_ok() }
+}
+
+/// Reads the current layered alpha of window `h` (defaults to `255`).
+pub fn get_opacity(h: isize) -> u8 {
+    let hwnd = HWND(h as *mut _);
+    unsafe {
+        if (GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & WS_EX_LAYERED.0 as isize) == 0 {
+            return 255;
+        }
+        let mut alpha = 255u8;
+        if GetLayeredWindowAttributes(hwnd, None, Some(&mut alpha), None).is_ok() {
+            alpha
+        } else {
+            255
+        }
+    }
+}
+
+/// Applies layered transparency (`alpha` in `51..=255`) to window `h`.
+pub fn set_opacity(h: isize, alpha: u8) -> bool {
+    let hwnd = HWND(h as *mut _);
+    unsafe {
+        let ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+        if alpha == 255 {
+            let _ = SetLayeredWindowAttributes(hwnd, COLORREF(0), 255, LWA_ALPHA);
+            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex & !(WS_EX_LAYERED.0 as isize));
+            return true;
+        }
+        if (ex & WS_EX_LAYERED.0 as isize) == 0 {
+            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex | WS_EX_LAYERED.0 as isize);
+        }
+        SetLayeredWindowAttributes(hwnd, COLORREF(0), alpha.max(51), LWA_ALPHA).is_ok()
+    }
+}
+
 /// The foreground window, as a raw handle.
 pub fn foreground() -> Option<isize> {
     let h = unsafe { GetForegroundWindow() };
@@ -664,6 +721,15 @@ mod tests {
         assert_eq!(panel_of_exe(r"C:\Windows\SystemApps\Microsoft.Windows.StartMenuExperienceHost_cw5n1h2txyewy\StartMenuExperienceHost.exe"), Some(ShellPanel::Start));
         assert_eq!(panel_of_exe(r"C:\Windows\SystemApps\MicrosoftWindows.Client.CBS_cw5n1h2txyewy\SearchHost.exe"), Some(ShellPanel::Search));
         assert_eq!(panel_of_exe(r"C:\Windows\explorer.exe"), None);
+    }
+
+    #[test]
+    fn opacity_pct_maps_to_expected_alpha() {
+        assert_eq!(opacity_pct_to_alpha(100), 255);
+        assert_eq!(opacity_pct_to_alpha(85), 217);
+        assert_eq!(opacity_pct_to_alpha(70), 179);
+        assert_eq!(opacity_pct_to_alpha(50), 128);
+        assert_eq!(opacity_pct_to_alpha(0), 51);
     }
 
 }

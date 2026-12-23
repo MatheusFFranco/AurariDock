@@ -504,7 +504,7 @@ mod tests {
     }
 
     fn ev(start: i64, all_day: bool) -> Event {
-        Event { title: format!("e{start}").into(), start, end: start + 30, all_day }
+        Event { title: format!("e{start}").into(), start, end: start + 30, all_day, meeting_url: None }
     }
 
     #[test]

@@ -1,7 +1,11 @@
+pub mod caret;
 pub mod dragout;
 pub mod imaging;
 pub mod panel;
+pub mod popup;
 pub mod secret;
+pub mod service;
 pub mod snippets;
 pub mod store;
+pub mod transforms;
 pub mod watch;

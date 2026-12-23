@@ -27,6 +27,7 @@ const POPOVER_R: f32 = 12.0;
 #[derive(Clone, Debug, PartialEq)]
 pub enum PopoverAction {
     OpenTab(PanelId),
+    OpenClipsPopup,
     OpenStudio,
     OpenSettings,
     OpenTarget(String),
@@ -46,6 +47,8 @@ pub enum PopoverAction {
     LockPc,
     SleepPc,
     TakeScreenshot { whole: bool },
+    CaptureOcr,
+    CapturePin,
     EndProcess(u32),
     OpenDrive(String),
     OpenRecycleBin,
@@ -151,7 +154,7 @@ pub fn popover_size(widget: WidgetId, data: &WidgetData, outputs: &[Output], app
             (292.0, 56.0 + rows * 34.0)
         }
         WidgetId::Commands => (276.0, 194.0),
-        WidgetId::Screenshot => (264.0, 114.0),
+        WidgetId::Screenshot => (264.0, 164.0),
         WidgetId::Clock
         | WidgetId::FlipClock
         | WidgetId::AnalogClock
@@ -781,7 +784,7 @@ fn paint_clipboard_pop(p: &mut Painter, full: RectF, data: &WidgetData, theme: &
     draw_button(p, b1, Some('\u{E710}'), tr("Save snippet"), true, theme);
     draw_button(p, b2, Some('\u{F0E3}'), tr("Open clipboard"), false, theme);
     hits.push((b1, PopoverAction::SaveClipboardSnippet));
-    hits.push((b2, PopoverAction::OpenTab(PanelId::Clipboard)));
+    hits.push((b2, PopoverAction::OpenClipsPopup));
 }
 
 fn paint_storage(p: &mut Painter, full: RectF, data: &WidgetData, theme: &Theme, hits: &mut Vec<(RectF, PopoverAction)>) {
@@ -891,6 +894,13 @@ fn paint_screenshot(p: &mut Painter, full: RectF, theme: &Theme, hits: &mut Vec<
     draw_button(p, r2, Some('\u{E7F4}'), tr("Full screen"), false, theme);
     hits.push((r1, PopoverAction::TakeScreenshot { whole: false }));
     hits.push((r2, PopoverAction::TakeScreenshot { whole: true }));
+    let y2 = y + 42.0 + 8.0;
+    let r3 = RectF { x: PAD, y: y2, w: half, h: 42.0 };
+    let r4 = RectF { x: PAD + half + gap, y: y2, w: half, h: 42.0 };
+    draw_button(p, r3, Some('\u{E8C1}'), "Ler texto", false, theme);
+    draw_button(p, r4, Some('\u{E718}'), "Fixar na tela", false, theme);
+    hits.push((r3, PopoverAction::CaptureOcr));
+    hits.push((r4, PopoverAction::CapturePin));
 }
 
 fn paint_world_clocks(p: &mut Painter, full: RectF, theme: &Theme, hits: &mut Vec<(RectF, PopoverAction)>) {

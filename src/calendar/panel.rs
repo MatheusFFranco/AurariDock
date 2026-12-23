@@ -872,7 +872,16 @@ impl Panel for CalendarPanel {
             AppEvent::ReminderDue => self.say_due(remind::now()),
             AppEvent::CalendarsChanged => true,
             AppEvent::EventSoon { what, at } => {
-                self.popups.push(PopupKind::Reminder { what: what.clone(), when: when_text(*at, remind::now()) });
+                let day = Day::from_number(at.div_euclid(DAY_MIN));
+                let url = feeds::on(day)
+                    .into_iter()
+                    .find(|(_, ev)| ev.start == *at && ev.title.as_ref() == what.as_str())
+                    .and_then(|(_, ev)| ev.meeting_url.map(|u| u.to_string()));
+                self.popups.push(PopupKind::Meeting {
+                    title: what.clone(),
+                    when: when_text(*at, remind::now()),
+                    url,
+                });
                 true
             }
             _ => false,
@@ -964,7 +973,7 @@ mod tests {
     fn an_event_says_when_it_is_on_the_day_shown() {
         let d = Day { year: 2026, month: 12, day: 10 };
         let midnight = d.number() * DAY_MIN;
-        let ev = |start: i64, end: i64, all_day| Event { title: "".into(), start, end, all_day };
+        let ev = |start: i64, end: i64, all_day| Event { title: "".into(), start, end, all_day, meeting_url: None };
         assert_eq!(event_time(&ev(midnight, midnight + DAY_MIN, true), d), "All day");
         assert_eq!(event_time(&ev(midnight + 570, midnight + 600, false), d), time_of(570));
         assert_eq!(event_time(&ev(midnight - 60, midnight + 90, false), d), format!("Until {}", time_of(90)));
@@ -972,7 +981,7 @@ mod tests {
 
     #[test]
     fn a_long_event_title_goes_on_below_its_time() {
-        let e = |title: &str| Item::Event(Rgba(0, 0, 0, 0xFF), Event { title: title.into(), start: 600, end: 660, all_day: false });
+        let e = |title: &str| Item::Event(Rgba(0, 0, 0, 0xFF), Event { title: title.into(), start: 600, end: 660, all_day: false, meeting_url: None });
         let mut heights = Vec::new();
         crate::ui::painter::shot::take("event-rows", 196, 60, |p| {
             heights = ["Stand-up", "Assignment 2: compare two sorting algorithms"].map(|t| e(t).row(p, DAY_W, Day::from_number(0)).h).to_vec();
@@ -1092,7 +1101,7 @@ mod tests {
         let mut c = CalendarPanel::bare();
         let today = Day::today().number() * DAY_MIN;
         c.reminders.add("Call Mum", today + 18 * 60);
-        let ev = |title: &str, start: i64, len: i64, all_day| Event { title: title.into(), start, end: start + len, all_day };
+        let ev = |title: &str, start: i64, len: i64, all_day| Event { title: title.into(), start, end: start + len, all_day, meeting_url: None };
         feeds::pretend(
             &["Work", "Todoist"],
             vec![

@@ -88,6 +88,8 @@ pub struct Preview {
     trail: Vec<String>,
     /// The item a click went to: a double click opens it.
     clicked: Option<String>,
+    /// True when opened directly on a path (Shelf / `Alt+Space`), skipping Explorer polling.
+    standalone: bool,
 }
 
 impl Preview {
@@ -129,6 +131,22 @@ impl Preview {
             text: TextCache::default(),
             trail: Vec::new(),
             clicked: None,
+            standalone: false,
+        }
+    }
+
+    /// Opens a standalone quick preview directly for `path` (e.g. from Shelf or `Alt+Space`).
+    pub fn open_path(&mut self, path: String) {
+        let fg = unsafe { GetForegroundWindow() };
+        self.standalone = true;
+        keys::set_standalone(true);
+        self.explorer = Some(fg.0 as isize);
+        self.session += 1;
+        self.trail.clear();
+        self.clicked = None;
+        self.waiting = true;
+        if self.ask.send(Ask { session: self.session, explorer: fg.0 as isize, shown: None, go: Some(path) }).is_err() {
+            self.close();
         }
     }
 
@@ -215,6 +233,8 @@ impl Preview {
 
     fn close(&mut self) {
         keys::set_open(false);
+        keys::set_standalone(false);
+        self.standalone = false;
         self.window = None;
         self.trail.clear();
         self.clicked = None;
@@ -228,6 +248,9 @@ impl Preview {
 
     /// Follows the selection; another window in front ends the preview.
     pub fn on_timer(&mut self) {
+        if self.standalone {
+            return;
+        }
         if self.explorer != Some(unsafe { GetForegroundWindow() }.0 as isize) {
             self.close();
         } else if !self.waiting {

@@ -118,12 +118,14 @@ pub struct Picker {
     at: (i32, i32),
     /// What is bright now, and whether an area is being dragged.
     shown: Option<(RectI, bool)>,
+    /// Optional mode-specific bottom hint override.
+    hint: Option<String>,
     /// The window that had the keyboard before.
     prev: HWND,
 }
 
 impl Picker {
-    pub fn open(shot: Shot, island: HWND, dev: &RenderDevice, text: &TextCache, theme: &Theme) -> Result<Picker> {
+    pub fn open(shot: Shot, island: HWND, dev: &RenderDevice, text: &TextCache, theme: &Theme, hint: Option<&str>) -> Result<Picker> {
         register_class();
         let all = shot.at;
         let windows = open_windows();
@@ -140,8 +142,19 @@ impl Picker {
             })?;
             let prev = GetForegroundWindow();
             // From here on dropping it destroys the window.
-            let mut p =
-                Picker { hwnd, visual, shot, picture, windows, screens: monitors::enumerate(), from: None, at: (pt.x, pt.y), shown: None, prev };
+            let mut p = Picker {
+                hwnd,
+                visual,
+                shot,
+                picture,
+                windows,
+                screens: monitors::enumerate(),
+                from: None,
+                at: (pt.x, pt.y),
+                shown: None,
+                hint: hint.map(str::to_string),
+                prev,
+            };
             let size = Vector2 { x: w as f32, y: h as f32 };
             p.visual.set_theme(&Theme { backdrop: Backdrop::Solid, tint: Rgba(0, 0, 0, 0xFF), ..theme.clone() })?;
             p.visual.resize_content(dev, size.x, size.y)?;
@@ -222,10 +235,11 @@ impl Picker {
             p.round_rect(label, label.h / 2.0, PILL);
             p.text(&size, label, &st);
             if !dragging {
-                let w = p.text_width(crate::i18n::tr(HINT), &st) + 36.0 * s;
+                let hint_txt = self.hint.as_deref().unwrap_or_else(|| crate::i18n::tr(HINT));
+                let w = p.text_width(hint_txt, &st) + 36.0 * s;
                 let pill = RectF { x: sr.x + (sr.w - w) / 2.0, y: sr.y + sr.h * 0.82, w, h: PILL_H * s };
                 p.round_rect(pill, pill.h / 2.0, PILL);
-                p.text(crate::i18n::tr(HINT), pill, &st);
+                p.text(hint_txt, pill, &st);
             }
         })
     }

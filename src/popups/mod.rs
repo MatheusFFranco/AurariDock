@@ -31,6 +31,12 @@ pub enum PopupKind {
     Timer { minutes: u32 },
     /// A reminder from the Calendar tab.
     Reminder { what: String, when: String },
+    /// An upcoming online meeting with Join + Create Note actions.
+    Meeting { title: String, when: String, url: Option<String> },
+    /// Recognized OCR text already copied to clipboard, with a Daily Note button.
+    Ocr { preview: String, full_text: String },
+    /// Processes locking a file, with a one-click Kill button.
+    FileLock { title: String, detail: String, pids: Vec<u32> },
     /// `aumid`: the app it came from, opened by a click (empty: unknown).
     Notification { app: String, title: String, aumid: String },
     /// Something the Tools tab has done (or couldn't do).
@@ -40,6 +46,9 @@ pub enum PopupKind {
 const ERROR_MS: u64 = 5000;
 const TIMER_MS: u64 = 8000;
 const REMINDER_MS: u64 = 12_000;
+const MEETING_MS: u64 = 15_000;
+const OCR_MS: u64 = 10_000;
+const LOCK_MS: u64 = 12_000;
 const LONG_MS: u64 = 3000;
 
 impl PopupKind {
@@ -49,6 +58,9 @@ impl PopupKind {
             PopupKind::Error(_) => ERROR_MS,
             PopupKind::Timer { .. } => TIMER_MS,
             PopupKind::Reminder { .. } => REMINDER_MS,
+            PopupKind::Meeting { .. } => MEETING_MS,
+            PopupKind::Ocr { .. } => OCR_MS,
+            PopupKind::FileLock { .. } => LOCK_MS,
             PopupKind::Bluetooth { .. } | PopupKind::BluetoothGone { .. } | PopupKind::Wifi { .. } | PopupKind::Notification { .. } | PopupKind::Note { .. } => LONG_MS,
             _ => configured,
         }
@@ -58,7 +70,7 @@ impl PopupKind {
     pub fn size(&self) -> SizeClass {
         match self {
             PopupKind::Volume { .. } | PopupKind::Brightness(_) | PopupKind::Mic(_) | PopupKind::Caps(_) | PopupKind::Num(_) => SizeClass::Level,
-            PopupKind::Bluetooth { .. } | PopupKind::BluetoothGone { .. } | PopupKind::Wifi { .. } | PopupKind::Error(_) | PopupKind::Timer { .. } | PopupKind::Reminder { .. } | PopupKind::Notification { .. } | PopupKind::Note { .. } => {
+            PopupKind::Bluetooth { .. } | PopupKind::BluetoothGone { .. } | PopupKind::Wifi { .. } | PopupKind::Error(_) | PopupKind::Timer { .. } | PopupKind::Reminder { .. } | PopupKind::Meeting { .. } | PopupKind::Ocr { .. } | PopupKind::FileLock { .. } | PopupKind::Notification { .. } | PopupKind::Note { .. } => {
                 SizeClass::Popup
             },
         }
@@ -71,7 +83,7 @@ impl PopupKind {
 
     /// Waits until it can be seen, when the island is hidden or open.
     pub fn can_wait(&self) -> bool {
-        matches!(self, PopupKind::Reminder { .. })
+        matches!(self, PopupKind::Reminder { .. } | PopupKind::Meeting { .. } | PopupKind::Ocr { .. } | PopupKind::FileLock { .. })
     }
 
     /// `other` takes its place; two reminders both show.
@@ -183,6 +195,9 @@ pub fn popup_content(k: &PopupKind) -> PopupContent {
         PopupKind::Error(msg) => ('\u{E783}', tr("Settings error").into(), msg.clone(), None),
         PopupKind::Timer { minutes } => ('\u{E916}', tr("Time's up").into(), trf("Your {} minute timer", &[minutes]), None),
         PopupKind::Reminder { what, when } => ('\u{E787}', what.clone(), when.clone(), None),
+        PopupKind::Meeting { title, when, .. } => ('\u{E714}', title.clone(), when.clone(), None),
+        PopupKind::Ocr { preview, .. } => ('\u{E8C1}', "Texto copiado (OCR)".into(), preview.clone(), None),
+        PopupKind::FileLock { title, detail, .. } => ('\u{E72E}', title.clone(), detail.clone(), None),
         PopupKind::Notification { app, title, .. } => ('\u{EA8F}', app.clone(), title.clone(), None),
         PopupKind::Note { glyph, title, detail } => (*glyph, title.clone(), detail.clone(), None),
     };
@@ -212,6 +227,12 @@ fn draw_small(p: &mut Painter, r: RectF, c: &PopupContent) {
 
 /// Draws a popup filling `r` (the island at the popup's size).
 pub fn draw(p: &mut Painter, r: RectF, k: &PopupKind) {
+    let mut hits = Vec::new();
+    draw_interactive(p, r, k, &mut hits);
+}
+
+/// Draws a popup filling `r`, recording clickable action buttons (e.g. Join / Create note).
+pub fn draw_interactive(p: &mut Painter, r: RectF, k: &PopupKind, hits: &mut Vec<crate::ui::hit::HitRegion>) {
     let c = popup_content(k);
     if k.size() == SizeClass::Level {
         return draw_small(p, r, &c);
@@ -233,9 +254,80 @@ pub fn draw(p: &mut Painter, r: RectF, k: &PopupKind) {
     }
 
     let text_x = tile.x + tile.w + 12.0;
-    let text_w = r.x + r.w - 16.0 - text_x;
-    let title = TextStyle { size: 13.0, weight: 600, color: theme.text, ..TextStyle::default() };
-    let sub = TextStyle { size: 12.0, weight: 400, color: theme.subtext, ..TextStyle::default() };
+    let mut right_edge = r.x + r.w - 16.0;
+    if let PopupKind::Meeting { title: mtitle, when, url } = k {
+        let btn_h = 26.0;
+        let btn_y = r.y + (r.h - btn_h) / 2.0;
+        let note_lbl = tr("Nota");
+        let note_st = TextStyle { size: 11.5, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() };
+        let nw = (p.text_width(note_lbl, &note_st).ceil() + 18.0).max(54.0);
+        let note_r = RectF { x: right_edge - nw, y: btn_y, w: nw, h: btn_h };
+        p.round_rect(note_r, btn_h / 2.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x1E));
+        p.text(note_lbl, note_r, &note_st);
+        hits.push(crate::ui::hit::HitRegion {
+            rect: note_r,
+            action: crate::ui::hit::Action::CreateMeetingNote {
+                title: mtitle.clone(),
+                when: when.clone(),
+                url: url.clone(),
+            },
+            drag: false,
+        });
+        right_edge = note_r.x - 6.0;
+
+        if let Some(u) = url {
+            let join_lbl = tr("Entrar");
+            let join_st = TextStyle { size: 11.5, weight: 700, color: Rgba(0x10, 0x12, 0x18, 0xFF), align: Align::Center, ..TextStyle::default() };
+            let jw = (p.text_width(join_lbl, &join_st).ceil() + 20.0).max(60.0);
+            let join_r = RectF { x: right_edge - jw, y: btn_y, w: jw, h: btn_h };
+            p.round_rect(join_r, btn_h / 2.0, accent);
+            p.text(join_lbl, join_r, &join_st);
+            hits.push(crate::ui::hit::HitRegion {
+                rect: join_r,
+                action: crate::ui::hit::Action::OpenUrl(u.clone()),
+                drag: false,
+            });
+            right_edge = join_r.x - 10.0;
+        } else {
+            right_edge -= 4.0;
+        }
+    } else if let PopupKind::Ocr { full_text, .. } = k {
+        let btn_h = 26.0;
+        let btn_y = r.y + (r.h - btn_h) / 2.0;
+        let lbl = "Nota do Dia";
+        let st = TextStyle { size: 11.5, weight: 700, color: Rgba(0x10, 0x12, 0x18, 0xFF), align: Align::Center, ..TextStyle::default() };
+        let bw = (p.text_width(lbl, &st).ceil() + 20.0).max(82.0);
+        let br = RectF { x: right_edge - bw, y: btn_y, w: bw, h: btn_h };
+        p.round_rect(br, btn_h / 2.0, accent);
+        p.text(lbl, br, &st);
+        hits.push(crate::ui::hit::HitRegion {
+            rect: br,
+            action: crate::ui::hit::Action::SendToDailyNote(full_text.clone()),
+            drag: false,
+        });
+        right_edge = br.x - 10.0;
+    } else if let PopupKind::FileLock { pids, .. } = k
+        && !pids.is_empty()
+    {
+        let btn_h = 26.0;
+        let btn_y = r.y + (r.h - btn_h) / 2.0;
+        let lbl = "Encerrar";
+        let st = TextStyle { size: 11.5, weight: 700, color: Rgba(0xFF, 0xFF, 0xFF, 0xFF), align: Align::Center, ..TextStyle::default() };
+        let bw = (p.text_width(lbl, &st).ceil() + 20.0).max(74.0);
+        let br = RectF { x: right_edge - bw, y: btn_y, w: bw, h: btn_h };
+        p.round_rect(br, btn_h / 2.0, Rgba(0xD9, 0x45, 0x3A, 0xFF));
+        p.text(lbl, br, &st);
+        hits.push(crate::ui::hit::HitRegion {
+            rect: br,
+            action: crate::ui::hit::Action::KillLockingPids(pids.clone()),
+            drag: false,
+        });
+        right_edge = br.x - 10.0;
+    }
+
+    let text_w = (right_edge - text_x).max(40.0);
+    let title = TextStyle { size: 13.0, weight: 600, color: theme.text, ellipsis: true, ..TextStyle::default() };
+    let sub = TextStyle { size: 12.0, weight: 400, color: theme.subtext, ellipsis: true, ..TextStyle::default() };
     p.text(&c.title, RectF { x: text_x, y: r.y + 10.0, w: text_w, h: 20.0 }, &title);
     p.text(&c.detail, RectF { x: text_x, y: r.y + 30.0, w: text_w, h: 18.0 }, &sub);
 }
@@ -355,5 +447,33 @@ mod tests {
         q.push(PopupKind::Volume { level: 0.1, muted: false }, 0, 1000);
         q.push(PopupKind::Volume { level: 0.9, muted: false }, 10, 1000);
         assert_eq!(q.current(1001), Some(&PopupKind::Volume { level: 0.9, muted: false }));
+    }
+
+    #[test]
+    fn ocr_popup_uses_10000ms_and_shows_preview() {
+        let k = PopupKind::Ocr { preview: "Olá mundo".into(), full_text: "Olá mundo\nLinha 2".into() };
+        let c = popup_content(&k);
+        assert_eq!(c.title, "Texto copiado (OCR)");
+        assert_eq!(c.detail, "Olá mundo");
+        let mut q = PopupQueue::default();
+        q.push(k, 0, 1500);
+        assert!(q.current(9999).is_some());
+        assert!(q.current(10_001).is_none());
+    }
+
+    #[test]
+    fn file_lock_popup_uses_12000ms_and_shows_content() {
+        let k = PopupKind::FileLock {
+            title: "Travado por 1 processo(s)".into(),
+            detail: "Word (PID 42)".into(),
+            pids: vec![42],
+        };
+        let c = popup_content(&k);
+        assert_eq!(c.title, "Travado por 1 processo(s)");
+        assert_eq!(c.detail, "Word (PID 42)");
+        let mut q = PopupQueue::default();
+        q.push(k, 0, 1500);
+        assert!(q.current(11_999).is_some());
+        assert!(q.current(12_001).is_none());
     }
 }

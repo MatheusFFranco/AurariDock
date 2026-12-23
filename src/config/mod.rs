@@ -267,9 +267,15 @@ impl Theme {
     }
 }
 
-/// Every tab, in the usual order.
+/// Every tab, in the usual order (including optional tabs available in Settings).
 pub const PANELS: [&str; 12] = [
     "music", "search", "calendar", "todo", "notes", "widgets", "tools", "shelf", "taskmgr", "clipboard", "notifications", "controls",
+];
+
+/// Default tabs shown in the Dynamic Island (`clipboard` now lives in the global `Alt+V` popup
+/// and can be re-enabled in Settings → Tabs).
+pub const DEFAULT_PANELS: [&str; 11] = [
+    "music", "search", "calendar", "todo", "notes", "widgets", "tools", "shelf", "taskmgr", "notifications", "controls",
 ];
 
 /// Which tabs there were when `panels` was written.
@@ -393,13 +399,22 @@ pub struct ClipboardCfg {
     pub capture_private: bool,
     /// Clicking a card also pastes it into the app you were typing in.
     pub paste_on_click: bool,
+    /// Global hotkey that opens the floating vertical Clips popup.
+    pub key: Hotkey,
     /// Programs (file names) whose copies aren't kept (#22).
     pub skip_apps: Vec<String>,
 }
 
 impl Default for ClipboardCfg {
     fn default() -> Self {
-        Self { enabled: true, max_items: 200, capture_private: !crate::store::STORE, paste_on_click: true, skip_apps: Vec::new() }
+        Self {
+            enabled: true,
+            max_items: 200,
+            capture_private: !crate::store::STORE,
+            paste_on_click: true,
+            key: Hotkey::parse("alt+v").unwrap_or_default(),
+            skip_apps: Vec::new(),
+        }
     }
 }
 
@@ -796,6 +811,10 @@ pub struct HotkeysCfg {
     pub color_picker: Hotkey,
     /// Opens the fullscreen Pixel Ruler from any app.
     pub pixel_ruler: Hotkey,
+    /// Captures a screen region and copies recognized text (`Windows.Media.Ocr`).
+    pub ocr: Hotkey,
+    /// Captures a screen region and pins it as a floating always-on-top window.
+    pub pin: Hotkey,
 }
 
 impl Default for HotkeysCfg {
@@ -804,6 +823,8 @@ impl Default for HotkeysCfg {
             studio: Hotkey::parse("ctrl+alt+n").unwrap_or_default(),
             color_picker: Hotkey::parse("ctrl+alt+c").unwrap_or_default(),
             pixel_ruler: Hotkey::parse("ctrl+alt+r").unwrap_or_default(),
+            ocr: Hotkey::parse("ctrl+shift+t").unwrap_or_default(),
+            pin: Hotkey::parse("ctrl+shift+p").unwrap_or_default(),
         }
     }
 }
@@ -907,7 +928,7 @@ impl Default for Config {
             island: IslandCfg::default(),
             theme: "aurari".into(),
             themes: BTreeMap::new(),
-            panels: PANELS.map(String::from).to_vec(),
+            panels: DEFAULT_PANELS.map(String::from).to_vec(),
             panels_version: 0,
             popups: PopupsCfg::default(),
             music: MusicCfg::default(),
@@ -1221,7 +1242,8 @@ speed = \"quick\"
     #[test]
     fn empty_text_gives_defaults() {
         let c = parse("").unwrap();
-        assert_eq!(c.panels, PANELS);
+        assert_eq!(c.panels, DEFAULT_PANELS);
+        assert_eq!(c.clipboard.key, Hotkey::parse("alt+v").unwrap());
         assert_eq!(c.theme, "aurari");
         assert!(c.general.updates);
         assert!(!c.music.lyrics);

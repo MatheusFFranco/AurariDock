@@ -25,7 +25,7 @@ use windows::Win32::UI::Controls::MARGINS;
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetKeyState, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VK_CONTROL, VK_DOWN, VK_ESCAPE, VK_NEXT, VK_PRIOR,
-    VK_RETURN, VK_UP,
+    VK_RETURN, VK_SPACE, VK_UP,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     ASFW_ANY, AllowSetForegroundWindow, CS_HREDRAW, CS_VREDRAW, CreateWindowExW, DefWindowProcW, DestroyWindow,
@@ -87,6 +87,10 @@ const GLYPH_NOTE: char = '\u{E70B}';
 const GLYPH_CANVAS: char = '\u{E81E}';
 const GLYPH_SNIPPET: char = '\u{E8C8}';
 const GLYPH_CMD: char = '\u{E756}';
+const GLYPH_DAILY: char = '\u{E787}';
+const GLYPH_POWER: char = '\u{E7E8}';
+const VK_K: u16 = 0x4B;
+const VK_F3: u16 = 0x72;
 
 thread_local! {
     static OPEN: Cell<isize> = const { Cell::new(0) };
@@ -98,11 +102,16 @@ static AWAKE_STATE: AtomicBool = AtomicBool::new(false);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CmdId {
     OpenStudio,
+    DailyNote,
     NewNote,
     NewCanvas,
     ColorPicker,
     PixelRuler,
     Screenshot,
+    OcrCapture,
+    PinCapture,
+    OpenClipsPopup,
+    ClipPasteNext,
     ToggleAwake,
     ProfileNormal,
     ProfileWork,
@@ -115,7 +124,100 @@ pub enum CmdId {
     OpenSettings,
     LockPc,
     SleepPc,
+    CloseAllApps,
+    RestartPc,
+    ShutdownPc,
     EmptyRecycleBin,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum PcCmd {
+    Lock,
+    Sleep,
+    CloseAllApps,
+    Restart,
+    Shutdown,
+}
+
+impl PcCmd {
+    fn all() -> &'static [PcCmd] {
+        &[PcCmd::Lock, PcCmd::Sleep, PcCmd::CloseAllApps, PcCmd::Restart, PcCmd::Shutdown]
+    }
+
+    fn label(self) -> &'static str {
+        match self {
+            PcCmd::Lock => "Bloquear computador",
+            PcCmd::Sleep => "Suspender computador",
+            PcCmd::CloseAllApps => "Fechar todos os apps abertos",
+            PcCmd::Restart => "Reiniciar computador",
+            PcCmd::Shutdown => "Desligar computador",
+        }
+    }
+
+    fn subtitle(self) -> &'static str {
+        match self {
+            PcCmd::Lock => "pc lock",
+            PcCmd::Sleep => "pc sleep",
+            PcCmd::CloseAllApps => "pc close · pede confirmação",
+            PcCmd::Restart => "pc restart · pede confirmação",
+            PcCmd::Shutdown => "pc shutdown · pede confirmação",
+        }
+    }
+
+    fn keywords(self) -> &'static str {
+        match self {
+            PcCmd::Lock => "lock bloquear tela",
+            PcCmd::Sleep => "sleep suspender dormir",
+            PcCmd::CloseAllApps => "close fechar apps janelas tudo",
+            PcCmd::Restart => "restart reiniciar reboot",
+            PcCmd::Shutdown => "shutdown desligar power off",
+        }
+    }
+
+    fn glyph(self) -> char {
+        match self {
+            PcCmd::Lock => '\u{E72E}',
+            PcCmd::Sleep => '\u{E708}',
+            PcCmd::CloseAllApps => '\u{E8BB}',
+            PcCmd::Restart => '\u{E777}',
+            PcCmd::Shutdown => GLYPH_POWER,
+        }
+    }
+
+    fn needs_confirm(self) -> bool {
+        matches!(self, PcCmd::CloseAllApps | PcCmd::Restart | PcCmd::Shutdown)
+    }
+
+    fn execute(self) {
+        match self {
+            PcCmd::Lock => metrics::lock_workstation(),
+            PcCmd::Sleep => metrics::sleep_pc(),
+            PcCmd::CloseAllApps => {
+                let _ = metrics::close_all_user_apps();
+            }
+            PcCmd::Restart => metrics::restart_pc(),
+            PcCmd::Shutdown => metrics::shutdown_pc(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+enum CtrlKAction {
+    RunPrimary,
+    ShowInFolder(String),
+    PreviewFile(String),
+    CheckFileLock(std::path::PathBuf),
+    CopyText(String),
+    AddToShelf(std::path::PathBuf),
+    OpenStudioRel(Option<String>),
+    OpenUrl(String),
+    CaptureToDaily(String),
+}
+
+struct ActionMenu {
+    item_idx: usize,
+    selected: usize,
+    entries: Vec<(String, char, CtrlKAction)>,
 }
 
 struct CmdMeta {
@@ -127,11 +229,16 @@ struct CmdMeta {
 
 const COMMANDS: &[CmdMeta] = &[
     CmdMeta { id: CmdId::OpenStudio, glyph: '\u{E81E}', title: k!("Open Aurari Studio"), keywords: "studio notes canvas graph vault notas" },
+    CmdMeta { id: CmdId::DailyNote, glyph: GLYPH_DAILY, title: k!("Today's daily note"), keywords: "daily note today hoje diario nota" },
     CmdMeta { id: CmdId::NewNote, glyph: '\u{E70B}', title: k!("New note in Vault"), keywords: "new note markdown create nova nota" },
     CmdMeta { id: CmdId::NewCanvas, glyph: '\u{E8A9}', title: k!("New Canvas board"), keywords: "new canvas board diagram novo quadro" },
     CmdMeta { id: CmdId::ColorPicker, glyph: '\u{EF3C}', title: k!("Color picker"), keywords: "color picker hex rgb eyedropper conta gotas cor" },
     CmdMeta { id: CmdId::PixelRuler, glyph: '\u{ECC6}', title: k!("Pixel ruler"), keywords: "pixel ruler measure regua medir" },
     CmdMeta { id: CmdId::Screenshot, glyph: '\u{E722}', title: k!("Screenshot capture"), keywords: "screenshot capture snip print captura tela" },
+    CmdMeta { id: CmdId::OcrCapture, glyph: '\u{E8C1}', title: k!("Read text on screen (OCR)"), keywords: "ocr text read copy ler texto captura" },
+    CmdMeta { id: CmdId::PinCapture, glyph: '\u{E718}', title: k!("Pin screen region"), keywords: "pin float topmost fixar captura tela" },
+    CmdMeta { id: CmdId::OpenClipsPopup, glyph: '\u{E77F}', title: k!("Histórico de Clips (Alt+V)"), keywords: "clipboard clips historico colar alt+v" },
+    CmdMeta { id: CmdId::ClipPasteNext, glyph: '\u{E77F}', title: k!("Colar próximo da fila"), keywords: "paste queue next fila colar sequencial clipboard" },
     CmdMeta { id: CmdId::ToggleAwake, glyph: '\u{EC32}', title: k!("Keep awake"), keywords: "awake coffee sleep tela acesa" },
     CmdMeta { id: CmdId::ProfileNormal, glyph: '\u{E77B}', title: k!("Profile: Normal"), keywords: "profile normal perfil" },
     CmdMeta { id: CmdId::ProfileWork, glyph: '\u{E821}', title: k!("Profile: Work"), keywords: "profile work trabalho perfil" },
@@ -144,12 +251,18 @@ const COMMANDS: &[CmdMeta] = &[
     CmdMeta { id: CmdId::OpenSettings, glyph: '\u{E713}', title: k!("Open Aurari Dock Settings"), keywords: "settings config preferences configuracoes" },
     CmdMeta { id: CmdId::LockPc, glyph: '\u{E72E}', title: k!("Lock PC"), keywords: "lock screen pc bloquear" },
     CmdMeta { id: CmdId::SleepPc, glyph: '\u{E708}', title: k!("Sleep PC"), keywords: "sleep suspend pc suspender" },
+    CmdMeta { id: CmdId::CloseAllApps, glyph: '\u{E8BB}', title: k!("Close all open apps"), keywords: "close all apps fechar janelas pc" },
+    CmdMeta { id: CmdId::RestartPc, glyph: '\u{E777}', title: k!("Restart PC"), keywords: "restart reboot reiniciar pc" },
+    CmdMeta { id: CmdId::ShutdownPc, glyph: GLYPH_POWER, title: k!("Shut down PC"), keywords: "shutdown desligar power pc" },
     CmdMeta { id: CmdId::EmptyRecycleBin, glyph: '\u{E74D}', title: k!("Empty Recycle Bin"), keywords: "empty recycle bin trash lixeira esvaziar" },
 ];
 
 #[derive(Clone, Debug, PartialEq)]
 enum PaletteTarget {
     Command(CmdId),
+    QuickCapture(String),
+    Quicklink { title: String, url: String },
+    PcAction(PcCmd),
     Vault { rel_path: String, kind: FileKind },
     Snippet(String),
     Search(Target),
@@ -215,6 +328,7 @@ fn build_items(
     files: &[String],
     vault_index: &VaultIndex,
     snippets_list: &[Snippet],
+    quicklinks: &[super::quicklinks::Quicklink],
     recent: &Recent,
 ) -> Vec<PaletteItem> {
     let trimmed = query.trim();
@@ -251,6 +365,56 @@ fn build_items(
         }
         out.truncate(MAX_RESULTS);
         return out;
+    }
+
+    // Quick capture into today's Daily Note (`n <texto>`)
+    if let Some(rest) = trimmed.strip_prefix("n ").or_else(|| trimmed.strip_prefix("N ")) {
+        let note_text = rest.trim();
+        if !note_text.is_empty() {
+            out.push(PaletteItem {
+                title: format!("Capturar: {note_text}"),
+                subtitle: "Diário de hoje (## Capturas)".to_string(),
+                badge: "Nota".to_string(),
+                glyph: GLYPH_DAILY,
+                target: PaletteTarget::QuickCapture(note_text.to_string()),
+            });
+            return out;
+        }
+    }
+
+    // System actions (`pc` or `pc <filtro>`)
+    let lower = trimmed.to_lowercase();
+    if lower == "pc" || lower.starts_with("pc ") {
+        let filter = lower.strip_prefix("pc").unwrap_or("").trim();
+        for cmd in PcCmd::all() {
+            if filter.is_empty()
+                || cmd.label().to_lowercase().contains(filter)
+                || cmd.keywords().contains(filter)
+            {
+                out.push(PaletteItem {
+                    title: cmd.label().to_string(),
+                    subtitle: cmd.subtitle().to_string(),
+                    badge: if cmd.needs_confirm() { "Confirmar".to_string() } else { "Sistema".to_string() },
+                    glyph: cmd.glyph(),
+                    target: PaletteTarget::PcAction(*cmd),
+                });
+            }
+        }
+        if !out.is_empty() || filter.is_empty() {
+            out.truncate(MAX_RESULTS);
+            return out;
+        }
+    }
+
+    // Quicklinks (`g ...`, `gh ...`, `yt ...`, `mdn ...`, `maps ...`, `tr ...`, or user JSON)
+    if let Some((link, arg, resolved)) = super::quicklinks::match_query(trimmed, quicklinks) {
+        out.push(PaletteItem {
+            title: format!("{}: {arg}", link.title),
+            subtitle: resolved.clone(),
+            badge: "Quicklink".to_string(),
+            glyph: GLYPH_WEB,
+            target: PaletteTarget::Quicklink { title: link.title, url: resolved },
+        });
     }
 
     // 1. Live Calculator answer at the very top
@@ -371,9 +535,13 @@ struct PaletteWin {
     files: Vec<String>,
     vault: VaultIndex,
     snippets: Vec<Snippet>,
+    quicklinks: Vec<super::quicklinks::Quicklink>,
     recent: Recent,
     items: Vec<PaletteItem>,
     row_hits: Vec<(RectF, usize)>,
+    menu_hits: Vec<(RectF, usize)>,
+    confirm_pc: Option<PcCmd>,
+    action_menu: Option<ActionMenu>,
     icons: HashMap<String, ID2D1Bitmap1>,
     icons_asked: HashSet<String>,
     shell: Shell,
@@ -507,6 +675,7 @@ fn create(dev: &RenderDevice, tx: EventSender, cfg: &Config) -> Result<()> {
         let vault_root = VaultConfig::load().active_root();
         let vault = VaultIndex::scan(&vault_root);
         let snippets = snippets::load();
+        let quicklinks = super::quicklinks::load();
         let recent = Recent::load(data_dir().join("search.json"));
 
         let mut win = Box::new(PaletteWin {
@@ -531,9 +700,13 @@ fn create(dev: &RenderDevice, tx: EventSender, cfg: &Config) -> Result<()> {
             files: Vec::new(),
             vault,
             snippets,
+            quicklinks,
             recent,
             items: Vec::new(),
             row_hits: Vec::new(),
+            menu_hits: Vec::new(),
+            confirm_pc: None,
+            action_menu: None,
             icons: HashMap::new(),
             icons_asked: HashSet::new(),
             shell,
@@ -584,9 +757,53 @@ impl PaletteWin {
             WM_KEYDOWN => {
                 let vk = wparam.0 as u16;
                 let ctrl = unsafe { GetKeyState(VK_CONTROL.0 as i32) } < 0;
+                if let Some(menu) = self.action_menu.as_mut() {
+                    match vk {
+                        x if x == VK_ESCAPE.0 => {
+                            self.action_menu = None;
+                            self.redraw();
+                        }
+                        x if x == VK_DOWN.0 => {
+                            if !menu.entries.is_empty() {
+                                menu.selected = (menu.selected + 1).min(menu.entries.len() - 1);
+                                self.redraw();
+                            }
+                        }
+                        x if x == VK_UP.0 => {
+                            menu.selected = menu.selected.saturating_sub(1);
+                            self.redraw();
+                        }
+                        x if x == VK_RETURN.0 => {
+                            let idx = menu.selected;
+                            if let Some((_, _, act)) = menu.entries.get(idx).cloned() {
+                                let item_idx = menu.item_idx;
+                                self.action_menu = None;
+                                self.run_ctrl_k(item_idx, act);
+                            }
+                        }
+                        x if ctrl && x == VK_K => {
+                            self.action_menu = None;
+                            self.redraw();
+                        }
+                        _ => {}
+                    }
+                    return Some(LRESULT(0));
+                }
                 match vk {
+                    x if ctrl && x == VK_K => {
+                        self.open_action_menu();
+                        self.redraw();
+                    }
+                    x if x == VK_F3 || (ctrl && x == VK_SPACE.0) => {
+                        if let Some(PaletteItem { target: PaletteTarget::Search(Target::File(path)), .. }) = self.items.get(self.selected) {
+                            self.tx.send(AppEvent::PreviewFile(path.clone()));
+                            self.close_async();
+                        }
+                    }
                     x if x == VK_ESCAPE.0 => {
-                        if !self.query.is_empty() {
+                        if self.confirm_pc.take().is_some() {
+                            self.redraw();
+                        } else if !self.query.is_empty() {
                             self.query.clear();
                             self.all_selected = false;
                             self.look();
@@ -596,6 +813,7 @@ impl PaletteWin {
                         }
                     }
                     x if x == VK_DOWN.0 => {
+                        self.confirm_pc = None;
                         if !self.items.is_empty() {
                             self.selected = (self.selected + 1).min(self.items.len() - 1);
                             self.ensure_selected_visible();
@@ -603,11 +821,13 @@ impl PaletteWin {
                         }
                     }
                     x if x == VK_UP.0 => {
+                        self.confirm_pc = None;
                         self.selected = self.selected.saturating_sub(1);
                         self.ensure_selected_visible();
                         self.redraw();
                     }
                     x if x == VK_NEXT.0 => {
+                        self.confirm_pc = None;
                         if !self.items.is_empty() {
                             self.selected = (self.selected + 7).min(self.items.len() - 1);
                             self.ensure_selected_visible();
@@ -615,6 +835,7 @@ impl PaletteWin {
                         }
                     }
                     x if x == VK_PRIOR.0 => {
+                        self.confirm_pc = None;
                         self.selected = self.selected.saturating_sub(7);
                         self.ensure_selected_visible();
                         self.redraw();
@@ -624,9 +845,12 @@ impl PaletteWin {
                 }
             }
             WM_CHAR => {
+                if self.action_menu.is_some() {
+                    return Some(LRESULT(0));
+                }
                 let Some(ch) = char::from_u32(wparam.0 as u32) else { return None };
                 match ch {
-                    '\r' | '\n' | '\u{1b}' => {}
+                    '\r' | '\n' | '\u{1b}' | '\u{0b}' => {}
                     CTRL_A => {
                         self.all_selected = !self.query.is_empty();
                         self.redraw();
@@ -638,12 +862,14 @@ impl PaletteWin {
                                 self.query.clear();
                                 self.all_selected = false;
                             }
+                            self.confirm_pc = None;
                             self.query.push_str(&one_line);
                             self.look();
                             self.redraw();
                         }
                     }
                     '\u{08}' => {
+                        self.confirm_pc = None;
                         if self.all_selected {
                             self.query.clear();
                             self.all_selected = false;
@@ -654,6 +880,7 @@ impl PaletteWin {
                         self.redraw();
                     }
                     c if !c.is_control() => {
+                        self.confirm_pc = None;
                         if self.all_selected {
                             self.query.clear();
                             self.all_selected = false;
@@ -690,6 +917,16 @@ impl PaletteWin {
             }
             WM_LBUTTONDOWN => {
                 let (x, y) = self.dip(lparam);
+                if let Some(menu) = self.action_menu.take() {
+                    if let Some((_, mi)) = self.menu_hits.iter().find(|(r, _)| x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h).copied()
+                        && let Some((_, _, act)) = menu.entries.get(mi).cloned()
+                    {
+                        self.run_ctrl_k(menu.item_idx, act);
+                    } else {
+                        self.redraw();
+                    }
+                    return Some(LRESULT(0));
+                }
                 if let Some((_, idx)) = self.row_hits.iter().find(|(r, _)| x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h).copied() {
                     let ctrl = unsafe { GetKeyState(VK_CONTROL.0 as i32) } < 0;
                     self.run(idx, ctrl);
@@ -752,7 +989,7 @@ impl PaletteWin {
     }
 
     fn refresh(&mut self) {
-        self.items = build_items(&self.query, &self.apps, &self.files, &self.vault, &self.snippets, &self.recent);
+        self.items = build_items(&self.query, &self.apps, &self.files, &self.vault, &self.snippets, &self.quicklinks, &self.recent);
         if self.selected >= self.items.len() {
             self.selected = 0;
         }
@@ -767,10 +1004,133 @@ impl PaletteWin {
         }
     }
 
+    fn open_action_menu(&mut self) {
+        let Some(item) = self.items.get(self.selected) else { return };
+        let mut entries: Vec<(String, char, CtrlKAction)> = vec![
+            ("Executar / Abrir".to_string(), '\u{E768}', CtrlKAction::RunPrimary),
+        ];
+        match &item.target {
+            PaletteTarget::Search(Target::File(path)) => {
+                entries.push(("Prévia rápida (F3 / Ctrl+Espaço)".to_string(), '\u{E890}', CtrlKAction::PreviewFile(path.clone())));
+                entries.push(("Quem trava este arquivo?".to_string(), '\u{E72E}', CtrlKAction::CheckFileLock(std::path::PathBuf::from(path))));
+                entries.push(("Mostrar na pasta".to_string(), '\u{E8B7}', CtrlKAction::ShowInFolder(path.clone())));
+                entries.push(("Copiar caminho".to_string(), '\u{E8C8}', CtrlKAction::CopyText(path.clone())));
+                entries.push(("Adicionar à Estante".to_string(), '\u{E8A5}', CtrlKAction::AddToShelf(std::path::PathBuf::from(path))));
+            }
+            PaletteTarget::Search(Target::Answer(ans)) => {
+                entries.push(("Copiar resultado".to_string(), '\u{E8C8}', CtrlKAction::CopyText(ans.clone())));
+                entries.push(("Enviar para Nota do Dia".to_string(), GLYPH_DAILY, CtrlKAction::CaptureToDaily(ans.clone())));
+            }
+            PaletteTarget::Search(Target::Web(words)) => {
+                let url = format!("{WEB_SEARCH}{}", url_encode(words));
+                entries.push(("Copiar link".to_string(), '\u{E8C8}', CtrlKAction::CopyText(url)));
+            }
+            PaletteTarget::Quicklink { url, .. } => {
+                entries.push(("Abrir no navegador".to_string(), GLYPH_WEB, CtrlKAction::OpenUrl(url.clone())));
+                entries.push(("Copiar URL".to_string(), '\u{E8C8}', CtrlKAction::CopyText(url.clone())));
+            }
+            PaletteTarget::Vault { rel_path, .. } => {
+                entries.push(("Abrir no Aurari Studio".to_string(), '\u{E81E}', CtrlKAction::OpenStudioRel(Some(rel_path.clone()))));
+                entries.push(("Copiar caminho relativo".to_string(), '\u{E8C8}', CtrlKAction::CopyText(rel_path.clone())));
+            }
+            PaletteTarget::Snippet(body) => {
+                entries.push(("Copiar snippet".to_string(), '\u{E8C8}', CtrlKAction::CopyText(body.clone())));
+                entries.push(("Enviar para Nota do Dia".to_string(), GLYPH_DAILY, CtrlKAction::CaptureToDaily(body.clone())));
+            }
+            PaletteTarget::QuickCapture(txt) => {
+                entries.push(("Copiar texto".to_string(), '\u{E8C8}', CtrlKAction::CopyText(txt.clone())));
+            }
+            PaletteTarget::Command(_) | PaletteTarget::PcAction(_) | PaletteTarget::Search(Target::App(_)) | PaletteTarget::Search(Target::Page(_)) => {
+                entries.push(("Copiar título".to_string(), '\u{E8C8}', CtrlKAction::CopyText(item.title.clone())));
+            }
+        }
+        self.action_menu = Some(ActionMenu { item_idx: self.selected, selected: 0, entries });
+    }
+
+    fn run_ctrl_k(&mut self, item_idx: usize, act: CtrlKAction) {
+        match act {
+            CtrlKAction::RunPrimary => self.run(item_idx, false),
+            CtrlKAction::ShowInFolder(path) => {
+                show_in_folder(&path);
+                self.close_async();
+            }
+            CtrlKAction::PreviewFile(path) => {
+                self.tx.send(AppEvent::PreviewFile(path));
+                self.close_async();
+            }
+            CtrlKAction::CheckFileLock(path) => {
+                self.tx.send(AppEvent::CheckFileLock(path));
+                self.close_async();
+            }
+            CtrlKAction::CopyText(txt) => {
+                let _ = clip_write(self.hwnd, Payload::Text(&txt));
+                self.close_async();
+            }
+            CtrlKAction::AddToShelf(path) => {
+                self.tx.send(AppEvent::AddToShelf(path));
+                self.close_async();
+            }
+            CtrlKAction::OpenStudioRel(rel_path) => {
+                self.tx.send(AppEvent::OpenVaultStudio { rel_path });
+                self.close_async();
+            }
+            CtrlKAction::OpenUrl(url) => {
+                system::open(&url);
+                self.close_async();
+            }
+            CtrlKAction::CaptureToDaily(txt) => {
+                let root = VaultConfig::load().active_root();
+                vault::ensure_default_vault(&root);
+                if vault::append_quick_capture(&root, &txt).is_ok() {
+                    self.tx.send(AppEvent::VaultChanged);
+                }
+                self.close_async();
+            }
+        }
+    }
+
     fn run(&mut self, i: usize, show_folder: bool) {
         let Some(item) = self.items.get(i).cloned() else { return };
         match item.target {
-            PaletteTarget::Command(cmd) => self.run_command(cmd),
+            PaletteTarget::Command(cmd) => {
+                let pc_opt = match cmd {
+                    CmdId::CloseAllApps => Some(PcCmd::CloseAllApps),
+                    CmdId::RestartPc => Some(PcCmd::Restart),
+                    CmdId::ShutdownPc => Some(PcCmd::Shutdown),
+                    _ => None,
+                };
+                if let Some(pc) = pc_opt {
+                    if self.confirm_pc == Some(pc) {
+                        self.confirm_pc = None;
+                        pc.execute();
+                        self.close_async();
+                    } else {
+                        self.confirm_pc = Some(pc);
+                        self.redraw();
+                    }
+                    return;
+                }
+                self.run_command(cmd);
+            }
+            PaletteTarget::PcAction(pc) => {
+                if pc.needs_confirm() && self.confirm_pc != Some(pc) {
+                    self.confirm_pc = Some(pc);
+                    self.redraw();
+                    return;
+                }
+                self.confirm_pc = None;
+                pc.execute();
+            }
+            PaletteTarget::QuickCapture(note_text) => {
+                let root = VaultConfig::load().active_root();
+                vault::ensure_default_vault(&root);
+                if vault::append_quick_capture(&root, &note_text).is_ok() {
+                    self.tx.send(AppEvent::VaultChanged);
+                }
+            }
+            PaletteTarget::Quicklink { url, .. } => {
+                system::open(&url);
+            }
             PaletteTarget::Vault { rel_path, .. } => {
                 self.tx.send(AppEvent::OpenVaultStudio { rel_path: Some(rel_path) });
             }
@@ -813,6 +1173,14 @@ impl PaletteWin {
     fn run_command(&self, cmd: CmdId) {
         match cmd {
             CmdId::OpenStudio => self.tx.send(AppEvent::OpenVaultStudio { rel_path: None }),
+            CmdId::DailyNote => {
+                let root = VaultConfig::load().active_root();
+                vault::ensure_default_vault(&root);
+                if let Ok((_, rel)) = vault::ensure_daily_note(&root) {
+                    self.tx.send(AppEvent::VaultChanged);
+                    self.tx.send(AppEvent::OpenVaultStudio { rel_path: Some(rel) });
+                }
+            }
             CmdId::NewNote => {
                 let root = VaultConfig::load().active_root();
                 vault::ensure_default_vault(&root);
@@ -834,6 +1202,10 @@ impl PaletteWin {
             CmdId::ColorPicker => self.tx.send(AppEvent::OpenColorPicker),
             CmdId::PixelRuler => self.tx.send(AppEvent::OpenPixelRuler),
             CmdId::Screenshot => self.tx.send(AppEvent::Screenshot { whole: false }),
+            CmdId::OcrCapture => self.tx.send(AppEvent::Capture(crate::tools::CaptureMode::Ocr)),
+            CmdId::PinCapture => self.tx.send(AppEvent::Capture(crate::tools::CaptureMode::Pin)),
+            CmdId::OpenClipsPopup => self.tx.send(AppEvent::OpenClipsPopup),
+            CmdId::ClipPasteNext => self.tx.send(AppEvent::ClipPasteNext),
             CmdId::ToggleAwake => {
                 let next = !AWAKE_STATE.load(Ordering::Relaxed);
                 AWAKE_STATE.store(next, Ordering::Relaxed);
@@ -860,12 +1232,18 @@ impl PaletteWin {
             CmdId::OpenSettings => self.tx.send(AppEvent::Run(TrayCommand::OpenSettings)),
             CmdId::LockPc => metrics::lock_workstation(),
             CmdId::SleepPc => metrics::sleep_pc(),
+            CmdId::CloseAllApps => {
+                let _ = metrics::close_all_user_apps();
+            }
+            CmdId::RestartPc => metrics::restart_pc(),
+            CmdId::ShutdownPc => metrics::shutdown_pc(),
             CmdId::EmptyRecycleBin => metrics::empty_recycle_bin_async(|| {}),
         }
     }
 
     fn redraw(&mut self) {
         let mut hits = Vec::new();
+        let mut menu_hits = Vec::new();
         let (w, h) = self.size;
         let surface = self.surface.clone();
         let dwrite = self.dev.dwrite.clone();
@@ -876,12 +1254,15 @@ impl PaletteWin {
         let selected = self.selected;
         let scroll = self.scroll;
         let icons = &self.icons;
+        let confirm_pc = self.confirm_pc;
+        let action_menu = self.action_menu.as_ref();
         let blur = crate::render::transparency_enabled();
 
         let _ = draw_on(&surface, &dwrite, &self.text, &theme, self.scale, |p| {
-            paint_palette(p, (w, h), &theme, query, all_sel, items, selected, scroll, icons, blur, &mut hits);
+            paint_palette(p, (w, h), &theme, query, all_sel, items, selected, scroll, icons, blur, confirm_pc, action_menu, &mut hits, &mut menu_hits);
         });
         self.row_hits = hits;
+        self.menu_hits = menu_hits;
     }
 }
 
@@ -897,7 +1278,10 @@ fn paint_palette(
     scroll: f32,
     icons: &HashMap<String, ID2D1Bitmap1>,
     blur: bool,
+    confirm_pc: Option<PcCmd>,
+    action_menu: Option<&ActionMenu>,
     hits: &mut Vec<(RectF, usize)>,
+    menu_hits: &mut Vec<(RectF, usize)>,
 ) {
     let accent = theme.accent;
     let list_h = (h - LIST_TOP - FOOTER_H).max(ROW_H);
@@ -981,11 +1365,62 @@ fn paint_palette(
     }
     p.pop_clip();
 
+    // Confirmation banner for destructive PC actions
+    if let Some(pc) = confirm_pc {
+        let br = RectF { x: PAD_X, y: h - FOOTER_H - 36.0, w: w - 2.0 * PAD_X, h: 30.0 };
+        p.round_rect(br, 8.0, Rgba(0xC8, 0x3C, 0x32, 0xE6));
+        p.round_rect_stroke(br, 8.0, 1.0, Rgba(0xFF, 0x8A, 0x80, 0xB0));
+        let msg = format!("Pressione Enter novamente para: {} (Esc cancela)", pc.label());
+        let st = TextStyle { size: 12.0, weight: 600, color: Rgba(0xFF, 0xFF, 0xFF, 0xFF), align: Align::Center, ellipsis: true, ..TextStyle::default() };
+        p.text(&msg, br, &st);
+    }
+
+    // Ctrl+K contextual Action Menu overlay
+    if let Some(menu) = action_menu {
+        draw_action_menu(p, (w, h), theme, menu, menu_hits);
+    }
+
     // Footer hint strip
     let fy = h - FOOTER_H;
     p.round_rect(RectF { x: PAD_X, y: fy, w: w - 2.0 * PAD_X, h: 1.0 }, 0.0, Rgba(0xFF, 0xFF, 0xFF, 0x10));
     let fst = TextStyle { size: 11.0, color: Rgba(0xFF, 0xFF, 0xFF, 0x7A), ellipsis: true, ..TextStyle::default() };
-    p.text(tr("↑↓ Navigate  ·  Enter Run  ·  > Commands  ·  Ctrl+Enter Folder  ·  Esc Close"), RectF { x: PAD_X, y: fy + 2.0, w: w - 2.0 * PAD_X, h: FOOTER_H - 4.0 }, &fst);
+    p.text("↑↓ Navegar · Enter Executar · Ctrl+K Ações · n Nota · pc Sistema · > Comandos · Esc Fechar", RectF { x: PAD_X, y: fy + 2.0, w: w - 2.0 * PAD_X, h: FOOTER_H - 4.0 }, &fst);
+}
+
+fn draw_action_menu(
+    p: &mut crate::ui::painter::Painter,
+    (w, h): (f32, f32),
+    theme: &Theme,
+    menu: &ActionMenu,
+    menu_hits: &mut Vec<(RectF, usize)>,
+) {
+    let accent = theme.accent;
+    let mw = 264.0_f32;
+    let row_h = 34.0_f32;
+    let head_h = 26.0_f32;
+    let mh = head_h + menu.entries.len() as f32 * row_h + 10.0;
+    let mx = (w - mw - PAD_X).max(PAD_X);
+    let my = (h - FOOTER_H - mh - 8.0).max(LIST_TOP);
+    let box_r = RectF { x: mx, y: my, w: mw, h: mh };
+
+    p.round_rect(RectF { x: mx + 2.0, y: my + 4.0, w: mw, h: mh }, 10.0, Rgba(0, 0, 0, 0x78));
+    p.round_rect(box_r, 10.0, Rgba(0x18, 0x1A, 0x24, 0xF5));
+    p.round_rect_stroke(box_r, 10.0, 1.0, Rgba(accent.0, accent.1, accent.2, 0x70));
+
+    let hst = TextStyle { size: 10.5, weight: 600, color: Rgba(0xFF, 0xFF, 0xFF, 0x8A), ..TextStyle::default() };
+    p.text("Ações rápidas (Ctrl+K)", RectF { x: mx + 12.0, y: my + 6.0, w: mw - 24.0, h: 16.0 }, &hst);
+
+    for (i, (label, glyph, _)) in menu.entries.iter().enumerate() {
+        let r = RectF { x: mx + 6.0, y: my + head_h + i as f32 * row_h, w: mw - 12.0, h: row_h - 2.0 };
+        let on = i == menu.selected;
+        if on {
+            p.round_rect(r, 7.0, Rgba(accent.0, accent.1, accent.2, 0x30));
+        }
+        p.icon(*glyph, RectF { x: r.x + 8.0, w: 18.0, ..r }, 13.0, if on { accent } else { Rgba(0xFF, 0xFF, 0xFF, 0xB8) });
+        let st = TextStyle { size: 12.5, weight: if on { 600 } else { 400 }, color: Rgba(0xFF, 0xFF, 0xFF, 0xFF), ellipsis: true, ..TextStyle::default() };
+        p.text(label, RectF { x: r.x + 30.0, w: r.w - 36.0, ..r }, &st);
+        menu_hits.push((r, i));
+    }
 }
 
 /// Renders the real `Alt+Space` Command Palette into `rect` for the Design Lab
@@ -1040,7 +1475,8 @@ pub fn paint_preview(p: &mut crate::ui::painter::Painter, rect: RectF, theme: &T
     p.push_clip(rect);
     let prev = p.push_transform(Matrix3x2 { m11: 1.0, m12: 0.0, m21: 0.0, m22: 1.0, m31: rect.x, m32: rect.y });
     let mut hits = Vec::new();
-    paint_palette(p, (rect.w, rect.h), theme, "", false, &items, 0, 0.0, &HashMap::new(), true, &mut hits);
+    let mut menu_hits = Vec::new();
+    paint_palette(p, (rect.w, rect.h), theme, "", false, &items, 0, 0.0, &HashMap::new(), true, None, None, &mut hits, &mut menu_hits);
     p.pop_transform(prev);
     p.pop_clip();
 }
@@ -1070,11 +1506,19 @@ mod tests {
     fn build_items_includes_calc_vault_snippets_and_commands() {
         let vault = VaultIndex::default();
         let snips = vec![Snippet { id: 1, title: "Email sig".into(), keyword: "sig".into(), body: "Best regards".into() }];
+        let links = super::super::quicklinks::defaults();
         let recent = Recent::default();
-        let math = build_items("12*8", &[], &[], &vault, &snips, &recent);
+        let math = build_items("12*8", &[], &[], &vault, &snips, &links, &recent);
         assert!(math.iter().any(|i| i.title == "= 96"));
-        let sn = build_items("sig", &[], &[], &vault, &snips, &recent);
+        let sn = build_items("sig", &[], &[], &vault, &snips, &links, &recent);
         assert!(sn.iter().any(|i| matches!(&i.target, PaletteTarget::Snippet(b) if b == "Best regards")));
+        let cap = build_items("n comprar café", &[], &[], &vault, &snips, &links, &recent);
+        assert!(matches!(&cap[0].target, PaletteTarget::QuickCapture(t) if t == "comprar café"));
+        let pc = build_items("pc", &[], &[], &vault, &snips, &links, &recent);
+        assert_eq!(pc.len(), 5);
+        assert!(pc.iter().any(|i| matches!(i.target, PaletteTarget::PcAction(PcCmd::CloseAllApps))));
+        let ql = build_items("gh aurari", &[], &[], &vault, &snips, &links, &recent);
+        assert!(ql.iter().any(|i| matches!(&i.target, PaletteTarget::Quicklink { url, .. } if url.contains("github.com/search?q=aurari"))));
     }
 
     #[test]

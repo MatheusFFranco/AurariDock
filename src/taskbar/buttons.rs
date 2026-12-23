@@ -298,6 +298,8 @@ fn window_launch(w: &TaskWindow) -> Option<String> {
 #[derive(Clone, Debug, PartialEq)]
 pub(super) enum MenuCmd {
     TogglePin(String),
+    ToggleTopmost(String),
+    SetOpacity(String, u8),
     CloseAll(String),
     EndTask(String),
     Launch(String),
@@ -621,7 +623,8 @@ impl Host {
         let deadline = std::time::Instant::now() + jumplist::LOAD_BUDGET;
         let anchor = self.bars[i].part_on_screen(BarHit::Task(g));
         let base_lines = task_lines(group.pin.is_some(), group.windows.len(), windows_offers_end_task());
-        let fixed_items = 1 + base_lines.len();
+        let has_windows = !group.windows.is_empty();
+        let fixed_items = 1 + base_lines.len() + if has_windows { 6 } else { 0 };
         let section_meta: Vec<(usize, bool, bool)> = jl
             .sections
             .iter()
@@ -670,6 +673,29 @@ impl Host {
             items.push(MenuItem::separator());
         }
         items.push(MenuItem::item(self.app_menu_name(&group), None, app_icon, false, MenuCmd::Launch(key.clone())));
+        if let Some(&first_hwnd) = group.windows.first() {
+            let pinned_top = winwatch::is_topmost(first_hwnd);
+            let cur_alpha = winwatch::get_opacity(first_hwnd);
+            items.push(MenuItem::separator());
+            items.push(MenuItem::item(
+                if pinned_top { "Desafixar do topo".into() } else { "Sempre no topo".into() },
+                Some('\u{E718}'),
+                None,
+                pinned_top,
+                MenuCmd::ToggleTopmost(key.clone()),
+            ));
+            for pct in [100u8, 85, 70, 50] {
+                let target_alpha = winwatch::opacity_pct_to_alpha(pct);
+                let active = cur_alpha.abs_diff(target_alpha) <= 3;
+                items.push(MenuItem::item(
+                    format!("Opacidade {pct}%"),
+                    Some('\u{E790}'),
+                    None,
+                    active,
+                    MenuCmd::SetOpacity(key.clone(), pct),
+                ));
+            }
+        }
         for l in base_lines {
             let cmd = match l {
                 TaskLine::Pin | TaskLine::Unpin => MenuCmd::TogglePin(key.clone()),
@@ -822,6 +848,36 @@ impl Host {
             MenuCmd::TogglePin(key) => {
                 if let Some(g) = find(&key) {
                     self.toggle_pin(&groups[g]);
+                }
+            }
+            MenuCmd::ToggleTopmost(key) => {
+                if let Some(g) = find(&key) {
+                    let grp = &groups[g];
+                    if let Some(&first) = grp.windows.first() {
+                        let next = !winwatch::is_topmost(first);
+                        for &w in &grp.windows {
+                            winwatch::set_topmost(w, next);
+                        }
+                        self.tx.send(AppEvent::Note {
+                            glyph: '\u{E718}',
+                            title: if next { "Sempre no topo".into() } else { "Janela normal".into() },
+                            detail: self.group_name(grp),
+                        });
+                    }
+                }
+            }
+            MenuCmd::SetOpacity(key, pct) => {
+                if let Some(g) = find(&key) {
+                    let grp = &groups[g];
+                    let alpha = winwatch::opacity_pct_to_alpha(pct);
+                    for &w in &grp.windows {
+                        winwatch::set_opacity(w, alpha);
+                    }
+                    self.tx.send(AppEvent::Note {
+                        glyph: '\u{E790}',
+                        title: format!("Opacidade {pct}%"),
+                        detail: self.group_name(grp),
+                    });
                 }
             }
             MenuCmd::CloseAll(key) => {
@@ -1117,8 +1173,9 @@ impl Host {
         } else if slot.id == super::slots::WidgetId::ColorPicker {
             self.widget_data.recent_colors = crate::tools::color_picker::load_history();
         } else if slot.id == super::slots::WidgetId::Clipboard {
-            self.widget_data.recent_clips = super::load_recent_clips();
-            self.widget_data.snippets = crate::clipboard::snippets::load();
+            self.close_flyout();
+            self.tx.send(AppEvent::OpenClipsPopup);
+            return;
         }
         let size = super::popover::popover_size(slot.id, &self.widget_data, &outputs, &apps);
         match Flyout::open(&self.dev, &self.theme, kind, anchor, &self.bars[i].monitor, self.side, size) {
@@ -1183,6 +1240,10 @@ impl Host {
             PopoverAction::OpenTab(id) => {
                 self.close_flyout();
                 self.tx.send(AppEvent::OpenTab(id));
+            }
+            PopoverAction::OpenClipsPopup => {
+                self.close_flyout();
+                self.tx.send(AppEvent::OpenClipsPopup);
             }
             PopoverAction::OpenSettings => {
                 self.close_flyout();
@@ -1309,6 +1370,14 @@ impl Host {
             PopoverAction::TakeScreenshot { whole } => {
                 self.close_flyout();
                 self.tx.send(AppEvent::Screenshot { whole });
+            }
+            PopoverAction::CaptureOcr => {
+                self.close_flyout();
+                self.tx.send(AppEvent::Capture(crate::tools::CaptureMode::Ocr));
+            }
+            PopoverAction::CapturePin => {
+                self.close_flyout();
+                self.tx.send(AppEvent::Capture(crate::tools::CaptureMode::Pin));
             }
             PopoverAction::EndProcess(pid) => {
                 super::metrics::end_process_pid(pid);

@@ -20,18 +20,19 @@ use windows::Win32::System::WinRT::Composition::ICompositorDesktopInterop;
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetKeyState, ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VIRTUAL_KEY, VK_CONTROL,
-    VK_DELETE, VK_ESCAPE, VK_SHIFT,
+    VK_DELETE, VK_ESCAPE, VK_RETURN, VK_SHIFT,
 };
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CS_DBLCLKS, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DestroyWindow, GWLP_USERDATA,
-    GetClientRect, GetSystemMetrics, GetWindowLongPtrW, HICON, IDC_ARROW, IMAGE_ICON, IsIconic, KillTimer, LR_DEFAULTCOLOR,
-    LoadCursorW, LoadIconW, LoadImageW, MINMAXINFO, RegisterClassExW, SM_CXSMICON, SM_CYSMICON, SW_RESTORE, SW_SHOWNORMAL,
-    SWP_NOACTIVATE, SWP_NOZORDER, SetTimer, SetWindowLongPtrW, SetWindowPos, ShowWindow,
-    WM_ACTIVATE, WM_APP, WM_CAPTURECHANGED, WM_CHAR, WM_CLOSE, WM_CONTEXTMENU, WM_DPICHANGED, WM_GETMINMAXINFO, WM_KEYDOWN,
-    WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL,
-    WM_NCDESTROY, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SIZE, WM_TIMER, WNDCLASSEXW, WS_EX_NOREDIRECTIONBITMAP,
-    WS_OVERLAPPEDWINDOW,
+    AppendMenuW, CS_DBLCLKS, CS_HREDRAW, CS_VREDRAW, CW_USEDEFAULT, CreatePopupMenu, CreateWindowExW, DefWindowProcW,
+    DestroyMenu, DestroyWindow, GWLP_USERDATA, GetClientRect, GetCursorPos, GetSystemMetrics, GetWindowLongPtrW, HICON,
+    IDC_ARROW, IMAGE_ICON, IsIconic, KillTimer, LR_DEFAULTCOLOR, LoadCursorW, LoadIconW, LoadImageW, MF_SEPARATOR,
+    MF_STRING, MINMAXINFO, RegisterClassExW, SM_CXSMICON, SM_CYSMICON, SW_RESTORE, SW_SHOWNORMAL, SWP_NOACTIVATE,
+    SWP_NOZORDER, SetTimer, SetWindowLongPtrW, SetWindowPos, ShowWindow, TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON,
+    TrackPopupMenu, WM_ACTIVATE, WM_APP, WM_CAPTURECHANGED, WM_CHAR, WM_CLOSE, WM_CONTEXTMENU, WM_DPICHANGED,
+    WM_GETMINMAXINFO, WM_KEYDOWN, WM_LBUTTONDBLCLK, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MBUTTONDOWN, WM_MBUTTONUP,
+    WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCDESTROY, WM_RBUTTONDOWN, WM_RBUTTONUP, WM_SIZE, WM_TIMER, WNDCLASSEXW,
+    WS_EX_NOREDIRECTIONBITMAP, WS_OVERLAPPEDWINDOW,
 };
 use windows::core::{HSTRING, Interface, PCWSTR, Result, w};
 
@@ -43,9 +44,11 @@ use crate::log;
 use crate::render::device::RenderDevice;
 use crate::settings::window::{cursor_work_area, glass, raise, window_work_area};
 use crate::ui::camera::Camera2D;
+use crate::ui::field::Field;
 use crate::ui::glide::{Frames, Glide};
 use crate::ui::painter::{Align, Painter, TextCache, TextStyle, draw_on};
 use crate::ui::textbox::TextBox;
+use crate::vault::groups::{SidebarRow, StudioGroupsStore, VaultGroups};
 use crate::vault::canvas::{
     CanvasDoc, canvas_color_rgba, hit_test_node, load_canvas, new_arrow_edge, new_node_id, new_text_node, save_canvas,
     toggle_card_bold, toggle_card_heading, toggle_card_italic, toggle_card_list,
@@ -128,7 +131,10 @@ enum Hit {
     Tab(StudioTab),
     NoteMode(NoteViewMode),
     NewNote,
+    DailyNote,
     NewCanvas,
+    NewGroup,
+    ToggleGroup(String),
     RefreshVault,
     OpenExplorer,
     SelectEntry(String),
@@ -151,10 +157,18 @@ enum Hit {
     Preview(MdPreviewHit),
 }
 
+#[derive(Clone, Debug)]
+enum SidebarDropTarget {
+    Group(String),
+    Item { rel_path: String, group_id: Option<String> },
+    RootZone,
+}
+
 enum DragOp {
     Pan { start: (f32, f32), orig_x: f32, orig_y: f32 },
     CanvasNode { idx: usize, start_w: (f32, f32), orig_x: f32, orig_y: f32, orig_doc: Option<CanvasDoc>, moved: bool },
     GraphNode { idx: usize, moved: bool },
+    SidebarItem { rel_path: String, start_y: f32, moved: bool },
 }
 
 struct StudioWin {
@@ -198,6 +212,9 @@ struct StudioWin {
     sidebar_collapsed: bool,
     sidebar_hovered: bool,
     confirm_delete_entry: Option<String>,
+    groups: VaultGroups,
+    renaming_group: Option<(String, Field)>,
+    sidebar_drop_targets: Vec<(RectF, SidebarDropTarget)>,
 
     active_canvas: Option<String>,
     canvas_doc: CanvasDoc,
@@ -419,7 +436,7 @@ impl StudioWin {
             cam_anim_tab: None,
             toolbar_hover: None,
             canvas_hovered: None,
-            root,
+            root: root.clone(),
             index,
             tab: StudioTab::Notes,
             note_mode: NoteViewMode::Read,
@@ -433,6 +450,9 @@ impl StudioWin {
             sidebar_collapsed: false,
             sidebar_hovered: false,
             confirm_delete_entry: None,
+            groups: StudioGroupsStore::load_for_vault(&root),
+            renaming_group: None,
+            sidebar_drop_targets: Vec::new(),
             active_canvas: None,
             canvas_doc: CanvasDoc::default(),
             canvas_cam: Camera2D::default(),
@@ -464,6 +484,8 @@ impl StudioWin {
         self.connecting_from = None;
         self.context_menu = None;
         self.confirm_delete_entry = None;
+        self.renaming_group = None;
+        self.groups = StudioGroupsStore::load_for_vault(&self.root);
         self.canvas_undo.clear();
         self.canvas_redo.clear();
         self.rescan();
@@ -472,9 +494,173 @@ impl StudioWin {
 
     fn rescan(&mut self) {
         self.index = VaultIndex::scan(&self.root);
+        let live: std::collections::HashSet<&str> = self
+            .index
+            .entries
+            .iter()
+            .filter(|e| matches!(e.kind, FileKind::Markdown | FileKind::Canvas))
+            .map(|e| e.rel_path.as_str())
+            .collect();
+        if self.groups.prune_missing(&live) {
+            StudioGroupsStore::save_for_vault(&self.root, &self.groups);
+        }
         if self.tab == StudioTab::Graph {
             self.rebuild_graph(false);
         }
+    }
+
+    fn save_groups(&self) {
+        StudioGroupsStore::save_for_vault(&self.root, &self.groups);
+    }
+
+    fn commit_group_rename(&mut self) {
+        if let Some((gid, field)) = self.renaming_group.take() {
+            let text = field.text.trim();
+            if !text.is_empty() {
+                self.groups.rename_group(&gid, text);
+                self.save_groups();
+            }
+        }
+    }
+
+    fn start_group_rename(&mut self, gid: String) {
+        let cur = self
+            .groups
+            .groups
+            .iter()
+            .find(|g| g.id == gid)
+            .map(|g| g.name.clone())
+            .unwrap_or_default();
+        let mut f = Field::default();
+        f.text = cur;
+        f.focus(self.hwnd);
+        self.renaming_group = Some((gid, f));
+    }
+
+    fn open_group_menu(&mut self, gid: &str) {
+        let Some(g) = self.groups.groups.iter().find(|g| g.id == gid).cloned() else { return };
+        let mut pt = windows::Win32::Foundation::POINT::default();
+        if unsafe { GetCursorPos(&mut pt) }.is_err() {
+            return;
+        }
+        const CMD_RENAME: usize = 1;
+        const CMD_TOGGLE: usize = 2;
+        const CMD_UP: usize = 3;
+        const CMD_DOWN: usize = 4;
+        const CMD_DEL: usize = 99;
+        let cmd = unsafe {
+            let Ok(menu) = CreatePopupMenu() else { return };
+            let _ = AppendMenuW(menu, MF_STRING, CMD_RENAME, w!("Renomear grupo"));
+            let _ = AppendMenuW(menu, MF_STRING, CMD_TOGGLE, if g.collapsed { w!("Expandir") } else { w!("Recolher") });
+            let _ = AppendMenuW(menu, MF_STRING, CMD_UP, w!("Subir grupo"));
+            let _ = AppendMenuW(menu, MF_STRING, CMD_DOWN, w!("Descer grupo"));
+            let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
+            let _ = AppendMenuW(menu, MF_STRING, CMD_DEL, w!("Excluir grupo (mantém arquivos)"));
+            let picked = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY, pt.x, pt.y, None, self.hwnd, None).0 as usize;
+            let _ = DestroyMenu(menu);
+            picked
+        };
+        match cmd {
+            CMD_RENAME => self.start_group_rename(gid.to_string()),
+            CMD_TOGGLE => {
+                self.groups.toggle_collapse(gid);
+                self.save_groups();
+            }
+            CMD_UP => {
+                self.groups.move_group_step(gid, -1);
+                self.save_groups();
+            }
+            CMD_DOWN => {
+                self.groups.move_group_step(gid, 1);
+                self.save_groups();
+            }
+            CMD_DEL => {
+                self.groups.delete_group(gid);
+                self.save_groups();
+            }
+            _ => {}
+        }
+        self.redraw();
+    }
+
+    fn open_entry_menu(&mut self, rel: &str) {
+        let mut pt = windows::Win32::Foundation::POINT::default();
+        if unsafe { GetCursorPos(&mut pt) }.is_err() {
+            return;
+        }
+        const CMD_OPEN: usize = 1;
+        const CMD_TO_ROOT: usize = 2;
+        const CMD_UP: usize = 3;
+        const CMD_DOWN: usize = 4;
+        const CMD_MOVE_BASE: usize = 100;
+        const CMD_DEL: usize = 99;
+        let in_group = self.groups.group_of(rel).map(str::to_string);
+        let group_list: Vec<(String, String)> = self
+            .groups
+            .groups
+            .iter()
+            .take(16)
+            .map(|g| (g.id.clone(), g.name.clone()))
+            .collect();
+
+        let cmd = unsafe {
+            let Ok(menu) = CreatePopupMenu() else { return };
+            let _ = AppendMenuW(menu, MF_STRING, CMD_OPEN, w!("Abrir"));
+            let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
+            for (idx, (_, gname)) in group_list.iter().enumerate() {
+                let lbl = HSTRING::from(format!("Mover para: {gname}"));
+                let _ = AppendMenuW(menu, MF_STRING, CMD_MOVE_BASE + idx, PCWSTR(lbl.as_ptr()));
+            }
+            if in_group.is_some() {
+                let _ = AppendMenuW(menu, MF_STRING, CMD_TO_ROOT, w!("Remover do grupo (raiz)"));
+            }
+            let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
+            let _ = AppendMenuW(menu, MF_STRING, CMD_UP, w!("Subir"));
+            let _ = AppendMenuW(menu, MF_STRING, CMD_DOWN, w!("Descer"));
+            let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
+            let _ = AppendMenuW(menu, MF_STRING, CMD_DEL, w!("Excluir arquivo"));
+            let picked = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY, pt.x, pt.y, None, self.hwnd, None).0 as usize;
+            let _ = DestroyMenu(menu);
+            picked
+        };
+
+        let live_entries: Vec<_> = self
+            .index
+            .entries
+            .iter()
+            .filter(|e| matches!(e.kind, FileKind::Markdown | FileKind::Canvas))
+            .collect();
+        match cmd {
+            CMD_OPEN => self.open_vault_path(rel),
+            CMD_TO_ROOT => {
+                self.groups.move_item_to_group(rel, None, None);
+                self.save_groups();
+            }
+            CMD_UP => {
+                if in_group.is_none() {
+                    self.groups.sync_root_order(&live_entries);
+                }
+                self.groups.move_item_step(rel, -1);
+                self.save_groups();
+            }
+            CMD_DOWN => {
+                if in_group.is_none() {
+                    self.groups.sync_root_order(&live_entries);
+                }
+                self.groups.move_item_step(rel, 1);
+                self.save_groups();
+            }
+            CMD_DEL => {
+                self.confirm_delete_entry = Some(rel.to_string());
+            }
+            n if n >= CMD_MOVE_BASE && n < CMD_MOVE_BASE + group_list.len() => {
+                let gid = &group_list[n - CMD_MOVE_BASE].0;
+                self.groups.move_item_to_group(rel, Some(gid), None);
+                self.save_groups();
+            }
+            _ => {}
+        }
+        self.redraw();
     }
 
     fn open_first_available(&mut self) {
@@ -987,8 +1173,24 @@ impl StudioWin {
 
     fn on_left_down(&mut self, at: (f32, f32)) {
         self.pointer = at;
+        // Commit inline group rename if clicking outside the rename field.
+        if self.renaming_group.is_some() {
+            let inside_hit = self.hits.iter().rev().find(|(r, _)| r.contains(at.0, at.1)).map(|(_, h)| h.clone());
+            if !matches!(inside_hit, Some(Hit::ToggleGroup(_))) {
+                self.commit_group_rename();
+            }
+        }
         // 1. UI buttons / links / sidebar items / context menu items take priority
         if let Some((_, hit)) = self.hits.iter().rev().find(|(r, _)| r.contains(at.0, at.1)).cloned() {
+            if let Hit::SelectEntry(ref rel) = hit
+                && self.tab != StudioTab::Graph
+            {
+                unsafe {
+                    SetCapture(self.hwnd);
+                }
+                self.drag = Some(DragOp::SidebarItem { rel_path: rel.clone(), start_y: at.1, moved: false });
+                return;
+            }
             self.activate_hit(hit);
             self.redraw();
             return;
@@ -1089,6 +1291,21 @@ impl StudioWin {
 
     fn on_right_down(&mut self, at: (f32, f32)) {
         self.pointer = at;
+        if self.sidebar_width() > 4.0 && at.0 < self.sidebar_width() && at.1 >= TOP_H && self.tab != StudioTab::Graph {
+            if let Some((_, hit)) = self.hits.iter().rev().find(|(r, _)| r.x < self.sidebar_width() && r.contains(at.0, at.1)).cloned() {
+                match hit {
+                    Hit::ToggleGroup(gid) => {
+                        self.open_group_menu(&gid);
+                        return;
+                    }
+                    Hit::SelectEntry(rel) => {
+                        self.open_entry_menu(&rel);
+                        return;
+                    }
+                    _ => {}
+                }
+            }
+        }
         if self.tab != StudioTab::Canvas || self.active_canvas.is_none() {
             return;
         }
@@ -1113,6 +1330,13 @@ impl StudioWin {
     }
 
     fn on_double_click(&mut self, at: (f32, f32)) {
+        if self.sidebar_width() > 4.0 && at.0 < self.sidebar_width() && at.1 >= TOP_H && self.tab != StudioTab::Graph {
+            if let Some((_, Hit::ToggleGroup(gid))) = self.hits.iter().rev().find(|(r, _)| r.x < self.sidebar_width() && r.contains(at.0, at.1)).cloned() {
+                self.start_group_rename(gid);
+                self.redraw();
+                return;
+            }
+        }
         let main = self.main_rect();
         if !main.contains(at.0, at.1) {
             return;
@@ -1228,6 +1452,14 @@ impl StudioWin {
                     self.start_physics();
                     self.redraw();
                 }
+                DragOp::SidebarItem { start_y, moved, .. } => {
+                    if (at.1 - *start_y).abs() > 6.0 {
+                        *moved = true;
+                    }
+                    if *moved {
+                        self.redraw();
+                    }
+                }
             }
             return;
         }
@@ -1302,6 +1534,28 @@ impl StudioWin {
                     n.pinned = false;
                 }
             }
+            Some(DragOp::SidebarItem { rel_path, moved, .. }) => {
+                if !moved {
+                    self.open_vault_path(&rel_path);
+                } else {
+                    let at = self.pointer;
+                    if let Some((_, target)) = self.sidebar_drop_targets.iter().rev().find(|(r, _)| r.contains(at.0, at.1)).cloned() {
+                        match target {
+                            SidebarDropTarget::Group(gid) => {
+                                self.groups.move_item_to_group(&rel_path, Some(&gid), None);
+                            }
+                            SidebarDropTarget::Item { rel_path: before, group_id } => {
+                                self.groups.move_item_to_group(&rel_path, group_id.as_deref(), Some(&before));
+                            }
+                            SidebarDropTarget::RootZone => {
+                                self.groups.move_item_to_group(&rel_path, None, None);
+                            }
+                        }
+                        self.save_groups();
+                    }
+                }
+                self.redraw();
+            }
             _ => {}
         }
     }
@@ -1375,6 +1629,17 @@ impl StudioWin {
     }
 
     fn on_keydown(&mut self, key: VIRTUAL_KEY) -> bool {
+        if self.renaming_group.is_some() {
+            if key == VK_RETURN {
+                self.commit_group_rename();
+                return true;
+            }
+            if key == VK_ESCAPE {
+                self.renaming_group = None;
+                return true;
+            }
+            return false;
+        }
         let ctrl = ctrl_held();
         // Global Studio shortcuts
         if ctrl && key.0 == b'B' as u16 && self.editing_card.is_none() && !self.note_editor.keys.active() {
@@ -1471,6 +1736,16 @@ impl StudioWin {
     }
 
     fn on_char(&mut self, c: char) -> bool {
+        if let Some((_, field)) = &mut self.renaming_group {
+            if c == '\r' || c == '\n' {
+                self.commit_group_rename();
+            } else if c == '\u{1b}' {
+                self.renaming_group = None;
+            } else {
+                field.type_char(c);
+            }
+            return true;
+        }
         // Ignore Ctrl+B/E/N/S/Y/Z control echoes handled in WM_KEYDOWN
         if matches!(c, '\u{2}' | '\u{5}' | '\u{E}' | '\u{13}' | '\u{19}' | '\u{1A}') {
             return false;
@@ -1533,7 +1808,24 @@ impl StudioWin {
                 }
             }
             Hit::NewNote => self.create_new_note(),
+            Hit::DailyNote => {
+                self.flush_note_save();
+                if let Ok((_, rel)) = vault::ensure_daily_note(&self.root) {
+                    self.rescan();
+                    self.open_note_rel(&rel);
+                    self.tx.send(AppEvent::VaultChanged);
+                }
+            }
             Hit::NewCanvas => self.create_new_canvas(),
+            Hit::NewGroup => {
+                let gid = self.groups.create_group("");
+                self.save_groups();
+                self.start_group_rename(gid);
+            }
+            Hit::ToggleGroup(gid) => {
+                self.groups.toggle_collapse(&gid);
+                self.save_groups();
+            }
             Hit::RefreshVault => {
                 self.flush_all_saves();
                 self.rescan();
@@ -1833,6 +2125,7 @@ impl StudioWin {
         // Right contextual controls (measure first so center tabs never collide)
         let mut right_specs: Vec<(&str, Option<char>, bool, Hit)> = vec![
             ("", Some('\u{E8A7}'), false, Hit::OpenExplorer),
+            (if compact_bar { "" } else { "Hoje" }, Some('\u{E787}'), false, Hit::DailyNote),
         ];
         match self.tab {
             StudioTab::Notes => {
@@ -1925,27 +2218,40 @@ impl StudioWin {
     }
 
     fn draw_sidebar(&mut self, p: &mut Painter, h: f32, theme: &Theme, hits: &mut Vec<(RectF, Hit)>) {
-        // Top action row in sidebar
+        // Top action row in sidebar: Nova nota, Canvas, + Grupo, Refresh
         let y0 = TOP_H + PAD;
-        let btn_w = (SIDEBAR_W - 2.0 * PAD - 38.0) / 2.0;
+        let grp_w = 28.0;
+        let ref_w = 26.0;
+        let btn_w = ((SIDEBAR_W - 2.0 * PAD - grp_w - ref_w - 18.0) / 2.0).max(52.0);
         let b_note = RectF { x: PAD, y: y0, w: btn_w, h: 30.0 };
         let b_cv = RectF { x: b_note.x + btn_w + 6.0, y: y0, w: btn_w, h: 30.0 };
-        let b_ref = RectF { x: b_cv.x + btn_w + 6.0, y: y0, w: 26.0, h: 30.0 };
+        let b_grp = RectF { x: b_cv.x + btn_w + 6.0, y: y0, w: grp_w, h: 30.0 };
+        let b_ref = RectF { x: b_grp.x + grp_w + 6.0, y: y0, w: ref_w, h: 30.0 };
 
         for (r, glyph, lbl, hit) in [
             (b_note, '\u{E70B}', tr("New note"), Hit::NewNote),
             (b_cv, '\u{E8A9}', tr("Canvas"), Hit::NewCanvas),
         ] {
             p.round_rect(r, 9.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x16));
-            p.icon(glyph, RectF { x: r.x + 7.0, w: 13.0, ..r }, 11.0, theme.accent);
-            p.text(lbl, RectF { x: r.x + 22.0, w: r.w - 26.0, ..r }, &TextStyle { size: 11.5, weight: 600, color: theme.text, ..TextStyle::default() });
+            p.icon(glyph, RectF { x: r.x + 6.0, w: 13.0, ..r }, 11.0, theme.accent);
+            p.text(lbl, RectF { x: r.x + 21.0, w: (r.w - 24.0).max(20.0), ..r }, &TextStyle { size: 11.2, weight: 600, color: theme.text, ellipsis: true, ..TextStyle::default() });
             hits.push((r, hit));
         }
+        p.round_rect(b_grp, 9.0, Rgba(theme.accent.0, theme.accent.1, theme.accent.2, if b_grp.contains(self.pointer.0, self.pointer.1) { 0x36 } else { 0x22 }));
+        p.icon('\u{E8F4}', b_grp, 12.0, theme.accent);
+        hits.push((b_grp, Hit::NewGroup));
+
         p.round_rect(b_ref, 9.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x16));
         p.icon('\u{E72C}', b_ref, 11.5, theme.subtext);
         hits.push((b_ref, Hit::RefreshVault));
 
-        let list = RectF { x: PAD, y: y0 + 38.0, w: SIDEBAR_W - 2.0 * PAD, h: (h - y0 - 46.0).max(40.0) };
+        let dragging_rel = match &self.drag {
+            Some(DragOp::SidebarItem { rel_path, moved: true, .. }) => Some(rel_path.clone()),
+            _ => None,
+        };
+        let root_zone_h = if dragging_rel.is_some() { 30.0 } else { 0.0 };
+        let list = RectF { x: PAD, y: y0 + 38.0, w: SIDEBAR_W - 2.0 * PAD, h: (h - y0 - 46.0 - root_zone_h).max(40.0) };
+        self.sidebar_drop_targets.clear();
         p.push_clip(list);
 
         if self.tab == StudioTab::Graph {
@@ -1982,76 +2288,129 @@ impl StudioWin {
                 .iter()
                 .filter(|e| matches!(e.kind, FileKind::Markdown | FileKind::Canvas))
                 .collect();
-            let total = entries.len() as f32 * (ROW_H + 3.0);
+            let entry_map: std::collections::HashMap<&str, _> = entries.iter().map(|e| (e.rel_path.as_str(), *e)).collect();
+            let rows = self.groups.build_rows(&entries);
+            let total = rows.len() as f32 * (ROW_H + 3.0);
             self.sidebar_scroll = self.sidebar_scroll.min((total - list.h).max(0.0)).max(0.0);
             let mut ry = list.y - self.sidebar_scroll;
 
-            for e in entries {
+            for sr in rows {
                 let row = RectF { x: list.x, y: ry, w: list.w, h: ROW_H };
                 if row.y + row.h > list.y && row.y < list.y + list.h {
-                    let on = match self.tab {
-                        StudioTab::Notes => self.active_note.as_deref() == Some(e.rel_path.as_str()),
-                        StudioTab::Canvas => self.active_canvas.as_deref() == Some(e.rel_path.as_str()),
-                        StudioTab::Graph => false,
-                    };
-                    let hovered = row.contains(self.pointer.0, self.pointer.1);
-                    let confirming = self.confirm_delete_entry.as_deref() == Some(e.rel_path.as_str());
-                    let show_del = confirming || hovered || on;
-                    if on {
-                        p.round_rect(row, 8.0, Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x2C));
-                    } else if hovered {
-                        p.round_rect(row, 8.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x10));
-                    }
-
-                    let del_st = TextStyle { size: 10.8, weight: 700, color: Rgba(0xFF, 0xFF, 0xFF, 0xFF), align: Align::Center, ..TextStyle::default() };
-                    let del_w = if confirming {
-                        (p.text_width(tr("Delete"), &del_st).ceil() + 14.0).clamp(48.0, 74.0)
-                    } else if show_del {
-                        24.0
-                    } else {
-                        0.0
-                    };
-                    let title_pad = if del_w > 0.0 { del_w + 6.0 } else { 8.0 };
-
-                    let glyph = if e.kind == FileKind::Canvas { '\u{E8A9}' } else { '\u{E70B}' };
-                    let icon_col = if e.kind == FileKind::Canvas { theme.accent } else if on { theme.text } else { theme.subtext };
-                    p.icon(glyph, RectF { x: row.x + 8.0, w: 14.0, ..row }, 11.5, icon_col);
-                    p.text(
-                        &e.title,
-                        RectF { x: row.x + 28.0, w: (row.w - 28.0 - title_pad).max(24.0), ..row },
-                        &TextStyle { size: 12.2, weight: if on { 600 } else { 400 }, color: if on { theme.text } else { theme.subtext }, ..TextStyle::default() },
-                    );
-
                     let top = row.y.max(list.y);
                     let clipped = RectF { y: top, h: (row.y + row.h).min(list.y + list.h) - top, ..row };
-                    hits.push((clipped, Hit::SelectEntry(e.rel_path.clone())));
-
-                    if show_del {
-                        let del_r = RectF {
-                            x: row.x + row.w - del_w - 3.0,
-                            y: row.y + (row.h - 22.0) / 2.0,
-                            w: del_w,
-                            h: 22.0,
-                        };
-                        if confirming {
-                            p.round_rect(del_r, 6.0, Rgba(0xE8, 0x45, 0x45, 0xE8));
-                            p.text(tr("Delete"), del_r, &del_st);
-                        } else {
-                            let del_hov = del_r.contains(self.pointer.0, self.pointer.1);
-                            if del_hov {
-                                p.round_rect(del_r, 6.0, Rgba(0xFB, 0x6E, 0x6E, 0x2A));
+                    match sr {
+                        SidebarRow::GroupHeader { id, name, collapsed, count } => {
+                            let hovered = row.contains(self.pointer.0, self.pointer.1);
+                            let drop_hi = dragging_rel.is_some() && hovered;
+                            if drop_hi {
+                                p.round_rect(row, 8.0, Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x3A));
+                                p.round_rect_stroke(row, 8.0, 1.2, theme.accent);
+                            } else if hovered {
+                                p.round_rect(row, 8.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x10));
+                            } else {
+                                p.round_rect(row, 8.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x07));
                             }
-                            p.icon(
-                                '\u{E74D}',
-                                del_r,
-                                11.5,
-                                if del_hov { Rgba(0xFB, 0x6E, 0x6E, 0xFF) } else { theme.subtext },
-                            );
+                            let chev = if collapsed { '\u{E76C}' } else { '\u{E70D}' };
+                            p.icon(chev, RectF { x: row.x + 6.0, w: 12.0, ..row }, 9.5, theme.subtext);
+                            p.icon('\u{E8B7}', RectF { x: row.x + 20.0, w: 14.0, ..row }, 11.5, theme.accent);
+                            let is_renaming = self.renaming_group.as_ref().is_some_and(|(gid, _)| gid == &id);
+                            if is_renaming
+                                && let Some((_, field)) = &self.renaming_group
+                            {
+                                let fr = RectF { x: row.x + 38.0, y: row.y + 3.0, w: (row.w - 44.0).max(40.0), h: row.h - 6.0 };
+                                p.round_rect(fr, 6.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x1A));
+                                field.draw(p, RectF { x: fr.x + 6.0, w: fr.w - 12.0, ..fr }, "Nome do grupo", 11.8);
+                            } else {
+                                let cnt_txt = format!("{count}");
+                                let cst = TextStyle { size: 10.5, weight: 600, color: theme.subtext, align: Align::Right, ..TextStyle::default() };
+                                p.text(&cnt_txt, RectF { x: row.x + row.w - 28.0, w: 20.0, ..row }, &cst);
+                                p.text(
+                                    &name,
+                                    RectF { x: row.x + 38.0, w: (row.w - 68.0).max(24.0), ..row },
+                                    &TextStyle { size: 12.0, weight: 700, color: theme.text, ellipsis: true, ..TextStyle::default() },
+                                );
+                            }
+                            hits.push((clipped, Hit::ToggleGroup(id.clone())));
+                            self.sidebar_drop_targets.push((clipped, SidebarDropTarget::Group(id)));
                         }
-                        let dtop = del_r.y.max(list.y);
-                        let dh = ((del_r.y + del_r.h).min(list.y + list.h) - dtop).max(0.0);
-                        if dh > 0.0 {
-                            hits.push((RectF { y: dtop, h: dh, ..del_r }, Hit::DeleteEntry(e.rel_path.clone())));
+                        SidebarRow::Entry { rel_path, group_id } => {
+                            let Some(e) = entry_map.get(rel_path.as_str()).copied() else {
+                                ry += ROW_H + 3.0;
+                                continue;
+                            };
+                            let indent = if group_id.is_some() { 14.0 } else { 0.0 };
+                            let erow = RectF { x: row.x + indent, w: (row.w - indent).max(60.0), ..row };
+                            let on = match self.tab {
+                                StudioTab::Notes => self.active_note.as_deref() == Some(e.rel_path.as_str()),
+                                StudioTab::Canvas => self.active_canvas.as_deref() == Some(e.rel_path.as_str()),
+                                StudioTab::Graph => false,
+                            };
+                            let hovered = erow.contains(self.pointer.0, self.pointer.1);
+                            let is_dragged = dragging_rel.as_deref() == Some(e.rel_path.as_str());
+                            let confirming = self.confirm_delete_entry.as_deref() == Some(e.rel_path.as_str());
+                            let show_del = dragging_rel.is_none() && (confirming || hovered || on);
+
+                            if on {
+                                p.round_rect(erow, 8.0, Rgba(theme.accent.0, theme.accent.1, theme.accent.2, if is_dragged { 0x16 } else { 0x2C }));
+                            } else if hovered && dragging_rel.is_none() {
+                                p.round_rect(erow, 8.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x10));
+                            }
+                            if dragging_rel.is_some() && !is_dragged && hovered {
+                                p.round_rect(RectF { x: erow.x + 4.0, y: erow.y, w: erow.w - 8.0, h: 2.0 }, 1.0, theme.accent);
+                            }
+
+                            let del_st = TextStyle { size: 10.8, weight: 700, color: Rgba(0xFF, 0xFF, 0xFF, 0xFF), align: Align::Center, ..TextStyle::default() };
+                            let del_w = if confirming {
+                                (p.text_width(tr("Delete"), &del_st).ceil() + 14.0).clamp(48.0, 74.0)
+                            } else if show_del {
+                                24.0
+                            } else {
+                                0.0
+                            };
+                            let title_pad = if del_w > 0.0 { del_w + 6.0 } else { 8.0 };
+
+                            let glyph = if e.kind == FileKind::Canvas { '\u{E8A9}' } else { '\u{E70B}' };
+                            let icon_col = if e.kind == FileKind::Canvas { theme.accent } else if on { theme.text } else { theme.subtext };
+                            p.icon(glyph, RectF { x: erow.x + 8.0, w: 14.0, ..erow }, 11.5, icon_col);
+                            p.text(
+                                &e.title,
+                                RectF { x: erow.x + 28.0, w: (erow.w - 28.0 - title_pad).max(24.0), ..erow },
+                                &TextStyle { size: 12.2, weight: if on { 600 } else { 400 }, color: if on { theme.text } else { theme.subtext }, ellipsis: true, ..TextStyle::default() },
+                            );
+
+                            let e_clipped = RectF { y: top, h: (erow.y + erow.h).min(list.y + list.h) - top, ..erow };
+                            hits.push((e_clipped, Hit::SelectEntry(e.rel_path.clone())));
+                            self.sidebar_drop_targets.push((e_clipped, SidebarDropTarget::Item { rel_path: e.rel_path.clone(), group_id }));
+
+                            if show_del {
+                                let del_r = RectF {
+                                    x: erow.x + erow.w - del_w - 3.0,
+                                    y: erow.y + (erow.h - 22.0) / 2.0,
+                                    w: del_w,
+                                    h: 22.0,
+                                };
+                                if confirming {
+                                    p.round_rect(del_r, 6.0, Rgba(0xE8, 0x45, 0x45, 0xE8));
+                                    p.text(tr("Delete"), del_r, &del_st);
+                                } else {
+                                    let del_hov = del_r.contains(self.pointer.0, self.pointer.1);
+                                    if del_hov {
+                                        p.round_rect(del_r, 6.0, Rgba(0xFB, 0x6E, 0x6E, 0x2A));
+                                    }
+                                    p.icon(
+                                        '\u{E74D}',
+                                        del_r,
+                                        11.5,
+                                        if del_hov { Rgba(0xFB, 0x6E, 0x6E, 0xFF) } else { theme.subtext },
+                                    );
+                                }
+                                let dtop = del_r.y.max(list.y);
+                                let dh = ((del_r.y + del_r.h).min(list.y + list.h) - dtop).max(0.0);
+                                if dh > 0.0 {
+                                    hits.push((RectF { y: dtop, h: dh, ..del_r }, Hit::DeleteEntry(e.rel_path.clone())));
+                                }
+                            }
                         }
                     }
                 }
@@ -2059,6 +2418,15 @@ impl StudioWin {
             }
         }
         p.pop_clip();
+
+        if dragging_rel.is_some() {
+            let rz = RectF { x: PAD, y: list.y + list.h + 4.0, w: SIDEBAR_W - 2.0 * PAD, h: 26.0 };
+            let rz_hov = rz.contains(self.pointer.0, self.pointer.1);
+            p.round_rect(rz, 7.0, Rgba(theme.accent.0, theme.accent.1, theme.accent.2, if rz_hov { 0x36 } else { 0x16 }));
+            p.round_rect_stroke(rz, 7.0, 1.0, theme.accent);
+            p.text("Soltar na raiz (sem grupo)", rz, &TextStyle { size: 11.0, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() });
+            self.sidebar_drop_targets.push((rz, SidebarDropTarget::RootZone));
+        }
     }
 
     fn draw_notes_area(&mut self, p: &mut Painter, main: RectF, theme: &Theme, hits: &mut Vec<(RectF, Hit)>) -> f32 {

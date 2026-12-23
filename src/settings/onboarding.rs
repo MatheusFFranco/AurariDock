@@ -907,10 +907,10 @@ impl ModalWin {
         let card_bg = opaque_card_bg(theme);
         let stroke = Rgba(theme.text.0, theme.text.1, theme.text.2, 0x22);
         let items = [
-            ('\u{E8A9}', tr("Widget Gallery 2.0 & Presets"), tr("Instant search, Active tab, grouped style cards, and one-click presets (Minimalist, Work, Designer, Gamer).")),
-            ('\u{E721}', tr("Instant Search Palette (Alt+Space)"), tr("Floating search for apps, files, notes, snippets, calculator, and quick commands from any screen.")),
-            ('\u{EF3C}', tr("10 new native widgets & tools"), tr("Color Picker (Ctrl+Alt+C), Pixel Ruler, Keep Awake, Power Plan, Bluetooth battery, Ping, and per-app audio mixer.")),
-            ('\u{E713}', tr("Settings 2.0 & Multi-DPI polish"), tr("Sidebar search, visible scrollbar, Esc to close, Weather city, Shortcuts guide, Backup/Reset, and smoother animations.")),
+            ('\u{E77F}', "Clips Flutuante (Alt+V)", "Histórico vertical próximo ao cursor de texto com Cores, Formatar JSON, HTML→MD, envio para Nota/Canvas e Fila Sequencial."),
+            ('\u{E8B7}', "Aurari Studio: Grupos Virtuais e Fluxo", "Subseções virtuais com arrastar-e-soltar na sidebar, Nota do Dia (Hoje), Notas de Reunião e alerta 10 min com Entrar/Nota."),
+            ('\u{E8C1}', "Captura OCR Nativo e Pin na Tela", "Leia texto da tela (Ctrl+Shift+T) com Windows.Media.Ocr + envio para Nota do Dia e fixe recortes flutuantes (Ctrl+Shift+P)."),
+            ('\u{E72E}', "Peek & Lock + Paleta Turbinada", "Prévia rápida na Estante/Alt+Space, File Locksmith, Sempre no topo + opacidade na Dock, Quicklinks, n <nota>, pc e Ctrl+K."),
         ];
         let mut y = 100.0 + sy;
         for (glyph, title, desc) in items {

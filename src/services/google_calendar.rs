@@ -390,6 +390,7 @@ pub fn create_event(title: String, start_min: i64, duration_min: i64, all_day: b
         start: start_min,
         end: if all_day { start_min + DAY_MIN } else { end_min },
         all_day,
+        meeting_url: None,
     };
     feeds::add_google_event_local(optimistic);
     tx.send(AppEvent::CalendarsChanged);
@@ -664,12 +665,35 @@ fn parse_google_events_with_ids(v: &Value) -> (Vec<Event>, HashMap<(i64, String)
         let Some(start_obj) = item.get("start") else { continue };
         let Some(end_obj) = item.get("end") else { continue };
 
+        let meeting_url: Option<Arc<str>> = item
+            .get("hangoutLink")
+            .and_then(Value::as_str)
+            .map(str::to_string)
+            .or_else(|| {
+                item.get("conferenceData")
+                    .and_then(|c| c.get("entryPoints"))
+                    .and_then(Value::as_array)
+                    .and_then(|eps| {
+                        eps.iter()
+                            .find(|ep| ep.get("entryPointType").and_then(Value::as_str) == Some("video"))
+                            .and_then(|ep| ep.get("uri").and_then(Value::as_str))
+                            .map(str::to_string)
+                    })
+            })
+            .or_else(|| {
+                ["location", "description"]
+                    .into_iter()
+                    .filter_map(|k| item.get(k).and_then(Value::as_str))
+                    .find_map(crate::calendar::ics::extract_meeting_url)
+            })
+            .map(Arc::from);
+
         if let (Some(sd), Some(ed)) = (start_obj.get("date").and_then(Value::as_str), end_obj.get("date").and_then(Value::as_str)) {
             if let (Some(s_min), Some(e_min)) = (date_str_to_min(sd), date_str_to_min(ed)) {
                 if let Some(id) = google_id {
                     ids.insert((s_min, title.to_string()), id);
                 }
-                out.push(Event { title, start: s_min, end: e_min.max(s_min + DAY_MIN), all_day: true });
+                out.push(Event { title, start: s_min, end: e_min.max(s_min + DAY_MIN), all_day: true, meeting_url: meeting_url.clone() });
             }
         } else if let (Some(st), Some(et)) = (
             start_obj.get("dateTime").and_then(Value::as_str),
@@ -679,7 +703,7 @@ fn parse_google_events_with_ids(v: &Value) -> (Vec<Event>, HashMap<(i64, String)
                 if let Some(id) = google_id {
                     ids.insert((s_min, title.to_string()), id);
                 }
-                out.push(Event { title, start: s_min, end: e_min.max(s_min + 1), all_day: false });
+                out.push(Event { title, start: s_min, end: e_min.max(s_min + 1), all_day: false, meeting_url });
             }
         }
     }

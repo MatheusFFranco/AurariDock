@@ -21,6 +21,7 @@ const NAME_MS: u64 = 1200;
 
 static TARGET: AtomicIsize = AtomicIsize::new(0);
 static OPEN: AtomicBool = AtomicBool::new(false);
+static STANDALONE: AtomicBool = AtomicBool::new(false);
 /// When a letter or digit last went to a window with files.
 static TYPED_AT: AtomicU64 = AtomicU64::new(0);
 /// The key held down, whose repeats don't count.
@@ -40,6 +41,12 @@ impl Keys {
 /// Whether a preview is up (Esc is only ours then).
 pub fn set_open(on: bool) {
     OPEN.store(on, Ordering::Relaxed);
+}
+
+/// Whether the preview was opened directly for a file (Shelf / `Alt+Space`),
+/// allowing `Space`/`Esc` to close it from any foreground window.
+pub fn set_standalone(on: bool) {
+    STANDALONE.store(on, Ordering::Relaxed);
 }
 
 fn class_of(h: HWND) -> String {
@@ -105,9 +112,16 @@ unsafe extern "system" fn hook_proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESUL
 /// A key went down. True when it is ours and Explorer shouldn't see it
 /// (the Space that opens goes on to it: it selects the file in focus).
 fn pressed(vk: u32) -> bool {
+    let open = OPEN.load(Ordering::Relaxed);
+    if open && STANDALONE.load(Ordering::Relaxed) && !modified() && (vk == u32::from(VK_ESCAPE.0) || vk == u32::from(VK_SPACE.0)) {
+        unsafe {
+            let _ = PostMessageW(Some(HWND(TARGET.load(Ordering::Relaxed) as *mut _)), WM_APP_PREVIEW, WPARAM(Signal::Close as usize), LPARAM(0));
+        }
+        return true;
+    }
     let now = unsafe { GetTickCount64() };
     let names = (0x30..=0x5A).contains(&vk);
-    let ours = vk == u32::from(VK_SPACE.0) || (vk == u32::from(VK_ESCAPE.0) && OPEN.load(Ordering::Relaxed));
+    let ours = vk == u32::from(VK_SPACE.0) || (vk == u32::from(VK_ESCAPE.0) && open);
     if !(names || ours) || !in_file_list() {
         return false;
     }

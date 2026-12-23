@@ -23,7 +23,7 @@ const WARN: Rgba = Rgba(0xFF, 0xC4, 0x4D, 0xFF);
 pub const GOOGLE_OAUTH_H: f32 = 166.0;
 pub const GMAIL_IMAP_H: f32 = 152.0;
 pub const ABOUT_H: f32 = 148.0;
-pub const SHORTCUTS_H: f32 = 256.0;
+pub const SHORTCUTS_H: f32 = 346.0;
 pub const BACKUP_H: f32 = 136.0;
 pub const HEALTH_H: f32 = 196.0;
 
@@ -81,6 +81,9 @@ pub enum HotkeySlot {
     ColorPicker,
     PixelRuler,
     Screenshot,
+    Ocr,
+    Pin,
+    Clipboard,
 }
 
 impl HotkeySlot {
@@ -91,6 +94,9 @@ impl HotkeySlot {
             HotkeySlot::ColorPicker => ("hotkeys", "color_picker"),
             HotkeySlot::PixelRuler => ("hotkeys", "pixel_ruler"),
             HotkeySlot::Screenshot => ("screenshots", "key"),
+            HotkeySlot::Ocr => ("hotkeys", "ocr"),
+            HotkeySlot::Pin => ("hotkeys", "pin"),
+            HotkeySlot::Clipboard => ("clipboard", "key"),
         }
     }
 }
@@ -275,12 +281,15 @@ pub fn draw_shortcuts(
     let x0 = r.x + INSET;
     let w = (r.w - 2.0 * INSET).max(160.0);
     let accent = p.theme.accent;
-    let editable: [(HotkeySlot, String, &str); 5] = [
+    let editable: [(HotkeySlot, String, &str); 8] = [
         (HotkeySlot::Search, cfg.search.key.to_string(), tr("Quick search")),
         (HotkeySlot::Studio, cfg.hotkeys.studio.to_string(), tr("Open Aurari Studio")),
         (HotkeySlot::ColorPicker, cfg.hotkeys.color_picker.to_string(), tr("Color picker")),
         (HotkeySlot::PixelRuler, cfg.hotkeys.pixel_ruler.to_string(), tr("Pixel ruler")),
         (HotkeySlot::Screenshot, cfg.screenshots.key.to_string(), tr("Screenshot capture")),
+        (HotkeySlot::Ocr, cfg.hotkeys.ocr.to_string(), "Ler texto na tela (OCR)"),
+        (HotkeySlot::Pin, cfg.hotkeys.pin.to_string(), "Fixar área na tela"),
+        (HotkeySlot::Clipboard, cfg.clipboard.key.to_string(), "Histórico de Clips (Popup)"),
     ];
     let mut y = r.y + 58.0;
     let row_h = 30.0;

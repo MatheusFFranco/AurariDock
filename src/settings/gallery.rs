@@ -513,7 +513,7 @@ pub fn sample_data(cfg: &Config) -> WidgetData {
         notes: vec![Note { text: "Ideias Aurari Dock".into(), at_ms: 1 }],
         upcoming_events: vec![(
             Rgba(0x42, 0x85, 0xF4, 0xFF),
-            Event { title: "Daily".into(), start: now + 20, end: now + 50, all_day: false },
+            Event { title: "Daily".into(), start: now + 20, end: now + 50, all_day: false, meeting_url: None },
         )],
         awake: true,
         recent_colors: vec![crate::tools::color_picker::PickedColor::from_rgb(0xE8, 0xB8, 0x7A)],

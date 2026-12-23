@@ -7,6 +7,7 @@ pub mod index;
 pub mod pages;
 pub mod palette;
 pub mod panel;
+pub mod quicklinks;
 pub mod recent;
 pub mod shell;
 

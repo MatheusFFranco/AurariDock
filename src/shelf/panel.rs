@@ -5,8 +5,15 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::time::Duration;
 
+use windows::Win32::Foundation::POINT;
 use windows::Win32::Graphics::Direct2D::ID2D1Bitmap1;
 use windows::Win32::System::Ole::{DROPEFFECT_COPY, DROPEFFECT_NONE};
+use windows::Win32::UI::Input::KeyboardAndMouse::{VIRTUAL_KEY, VK_SPACE};
+use windows::Win32::UI::WindowsAndMessaging::{
+    AppendMenuW, CreatePopupMenu, DestroyMenu, GetCursorPos, MF_SEPARATOR, MF_STRING,
+    TPM_NONOTIFY, TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu,
+};
+use windows::core::{PCWSTR, w};
 
 use super::{Item, News, Shelf, look, same, with, without_moved};
 use crate::clipboard::dragout::{self, DragPayload};
@@ -69,6 +76,8 @@ pub struct ShelfPanel {
     area: RectF,
     scroll: f32,
     trouble: Option<&'static str>,
+    tile_rects: Vec<(RectF, String)>,
+    menu_open: bool,
 }
 
 fn faint(c: Rgba, a: u8) -> Rgba {
@@ -281,6 +290,7 @@ impl ShelfPanel {
     }
 
     fn draw_tiles(&mut self, p: &mut Painter, r: RectF, hits: &mut Vec<HitRegion>) {
+        self.tile_rects.clear();
         let across = (((r.w + GAP) / (TILE_MIN + GAP)) as usize).max(1);
         let w = (r.w + GAP) / across as f32 - GAP;
         let rows = self.items.len().div_ceil(across) as f32;
@@ -292,6 +302,7 @@ impl ShelfPanel {
             let (col, row) = ((n % across) as f32, (n / across) as f32);
             let t = RectF { x: r.x + col * (w + GAP), y: r.y + row * (TILE_H + GAP) - self.scroll, w, h: TILE_H };
             if t.y + t.h > r.y && t.y < r.y + r.h {
+                self.tile_rects.push((t, i.path.clone()));
                 self.draw_tile(p, t, i, &mut mine);
             }
         }
@@ -302,6 +313,57 @@ impl ShelfPanel {
             let low = (h.rect.y + h.rect.h).min(r.y + r.h);
             (low > top).then_some(HitRegion { rect: RectF { y: top, h: low - top, ..h.rect }, ..h })
         }));
+    }
+    fn open_item_menu(&mut self, path: &str, ctx: &mut Ctx) {
+        let mut pt = POINT::default();
+        if unsafe { GetCursorPos(&mut pt) }.is_err() {
+            return;
+        }
+        const CMD_PREVIEW: usize = 1;
+        const CMD_LOCKSMITH: usize = 2;
+        const CMD_SHOW: usize = 3;
+        const CMD_REMOVE: usize = 4;
+
+        self.menu_open = true;
+        let cmd = unsafe {
+            let Ok(menu) = CreatePopupMenu() else {
+                self.menu_open = false;
+                return;
+            };
+            let _ = AppendMenuW(menu, MF_STRING, CMD_PREVIEW, w!("Prévia rápida (Espaço)"));
+            let _ = AppendMenuW(menu, MF_STRING, CMD_LOCKSMITH, w!("Quem trava este arquivo? (Locksmith)"));
+            let _ = AppendMenuW(menu, MF_STRING, CMD_SHOW, w!("Mostrar na pasta"));
+            let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
+            let _ = AppendMenuW(menu, MF_STRING, CMD_REMOVE, w!("Remover da Estante"));
+            let picked = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY, pt.x, pt.y, None, ctx.hwnd, None).0 as usize;
+            let _ = DestroyMenu(menu);
+            picked
+        };
+        self.menu_open = false;
+
+        match cmd {
+            CMD_PREVIEW => ctx.tx.send(AppEvent::PreviewFile(path.to_string())),
+            CMD_LOCKSMITH => ctx.tx.send(AppEvent::CheckFileLock(PathBuf::from(path))),
+            CMD_SHOW => {
+                if !self.gone.contains(path) {
+                    show_in_folder(path);
+                }
+            }
+            CMD_REMOVE => {
+                let items = self.items.iter().filter(|i| i.path != path).cloned().collect();
+                self.trouble = None;
+                self.set(items);
+            }
+            _ => {}
+        }
+    }
+
+    fn hovered_or_first_path(&self) -> Option<String> {
+        self.tile_rects
+            .iter()
+            .find(|(r, p)| r.contains(self.at.0, self.at.1) && !self.gone.contains(p))
+            .map(|(_, p)| p.clone())
+            .or_else(|| self.items.iter().find(|i| !self.gone.contains(&i.path)).map(|i| i.path.clone()))
     }
 }
 
@@ -366,7 +428,45 @@ impl Panel for ShelfPanel {
         true
     }
 
+    fn on_right_click(&mut self, a: &Action, ctx: &mut Ctx) -> bool {
+        if let Action::Shelf(ShelfAction::Show(path)) = a {
+            self.open_item_menu(path, ctx);
+            return true;
+        }
+        false
+    }
+
+    fn on_key(&mut self, key: VIRTUAL_KEY, ctx: &mut Ctx) -> bool {
+        if key == VK_SPACE
+            && let Some(path) = self.hovered_or_first_path()
+        {
+            ctx.tx.send(AppEvent::PreviewFile(path));
+            return true;
+        }
+        false
+    }
+
+    fn on_char(&mut self, c: char, ctx: &mut Ctx) -> bool {
+        if c == ' '
+            && let Some(path) = self.hovered_or_first_path()
+        {
+            ctx.tx.send(AppEvent::PreviewFile(path));
+            return true;
+        }
+        false
+    }
+
+    fn holds_open(&self) -> bool {
+        self.menu_open
+    }
+
     fn on_event(&mut self, e: &AppEvent, ctx: &mut Ctx) -> bool {
+        if let AppEvent::AddToShelf(path) = e {
+            self.load(crate::config::data_dir().join("shelf.json"));
+            self.take(&[path.to_string_lossy().into_owned()]);
+            self.look(std::time::Duration::ZERO, &ctx.tx);
+            return true;
+        }
         let AppEvent::Shelf(news) = e else { return false };
         match news {
             News::Over { convert, .. } => self.dragged = Some(*convert),

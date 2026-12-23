@@ -668,6 +668,76 @@ pub fn sleep_pc() {
     let _ = unsafe { windows::Win32::System::Power::SetSuspendState(0, 1, 0) };
 }
 
+/// Shuts down Windows cleanly via `shutdown.exe /s /t 0`.
+pub fn shutdown_pc() {
+    if let Some(exe) = crate::controls::system::system32("shutdown.exe") {
+        let _ = std::process::Command::new(exe).args(["/s", "/t", "0"]).spawn();
+    }
+}
+
+/// Restarts Windows cleanly via `shutdown.exe /r /t 0`.
+pub fn restart_pc() {
+    if let Some(exe) = crate::controls::system::system32("shutdown.exe") {
+        let _ = std::process::Command::new(exe).args(["/r", "/t", "0"]).spawn();
+    }
+}
+
+/// Politely posts `WM_CLOSE` to every visible top-level user application window
+/// (excluding Aurari Dock itself and core Windows shell windows). Returns count.
+pub fn close_all_user_apps() -> usize {
+    use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        EnumWindows, GW_OWNER, GWL_EXSTYLE, GetClassNameW, GetWindow, GetWindowLongW,
+        GetWindowThreadProcessId, IsWindowVisible, PostMessageW, WM_CLOSE, WS_EX_TOOLWINDOW,
+    };
+    use windows::core::BOOL;
+
+    struct Ctx {
+        my_pid: u32,
+        closed: usize,
+    }
+
+    unsafe extern "system" fn visit(hwnd: HWND, lparam: LPARAM) -> BOOL {
+        unsafe {
+            let ctx = &mut *(lparam.0 as *mut Ctx);
+            if !IsWindowVisible(hwnd).as_bool() {
+                return BOOL(1);
+            }
+            if GetWindow(hwnd, GW_OWNER).is_ok_and(|o| !o.0.is_null()) {
+                return BOOL(1);
+            }
+            let ex = GetWindowLongW(hwnd, GWL_EXSTYLE) as u32;
+            if (ex & WS_EX_TOOLWINDOW.0) != 0 {
+                return BOOL(1);
+            }
+            let mut pid = 0u32;
+            GetWindowThreadProcessId(hwnd, Some(&mut pid));
+            if pid == 0 || pid == ctx.my_pid {
+                return BOOL(1);
+            }
+            let mut buf = [0u16; 64];
+            let len = GetClassNameW(hwnd, &mut buf) as usize;
+            let cls = String::from_utf16_lossy(&buf[..len]);
+            if matches!(
+                cls.as_str(),
+                "Progman" | "WorkerW" | "Shell_TrayWnd" | "Shell_SecondaryTrayWnd" | "Windows.UI.Core.CoreWindow"
+            ) {
+                return BOOL(1);
+            }
+            if PostMessageW(Some(hwnd), WM_CLOSE, WPARAM(0), LPARAM(0)).is_ok() {
+                ctx.closed += 1;
+            }
+            BOOL(1)
+        }
+    }
+
+    let mut ctx = Ctx { my_pid: unsafe { GetCurrentProcessId() }, closed: 0 };
+    unsafe {
+        let _ = EnumWindows(Some(visit), LPARAM((&mut ctx as *mut Ctx) as isize));
+    }
+    ctx.closed
+}
+
 /// Terminates a user-mode process by PID (never PID 0, 4, or Aurari Dock itself).
 pub fn end_process_pid(pid: u32) {
     let own = unsafe { GetCurrentProcessId() };

@@ -31,6 +31,14 @@ pub enum Action {
     SetVolume(f32),
     /// Mute or unmute the speakers, from the volume bar's icon.
     ToggleMute,
+    /// Open an external HTTPS URL from a popup button (e.g. Join meeting).
+    OpenUrl(String),
+    /// Create and open a meeting note in the Vault from a popup toast.
+    CreateMeetingNote { title: String, when: String, url: Option<String> },
+    /// Append recognized text (e.g. OCR) to today's Daily Note (`## Capturas`).
+    SendToDailyNote(String),
+    /// Terminate processes reported by File Locksmith from a popup button.
+    KillLockingPids(Vec<u32>),
 }
 
 /// A clickable rectangle (DIPs, relative to the island content) and what it does.

@@ -18,6 +18,7 @@ pub const MAX_TOTAL_TEXT_BYTES: usize = 20 << 20;
 pub enum ClipKind {
     Text,
     Link,
+    Color,
     Image,
     Files,
 }
@@ -177,11 +178,63 @@ fn same_content(a: &ClipItem, b: &ClipItem) -> bool {
     a.kind == b.kind && a.text == b.text && a.files == b.files && a.kind != ClipKind::Image
 }
 
-/// `Link` for a lone http(s) URL, otherwise `Text`.
+/// Parses CSS hex (`#RGB`, `#RRGGBB`, `#RRGGBBAA`) or `rgb(...)`/`rgba(...)` into `(r, g, b)`.
+pub fn parse_color_text(s: &str) -> Option<(u8, u8, u8)> {
+    let t = s.trim();
+    if let Some(hex) = t.strip_prefix('#') {
+        return match hex.len() {
+            3 if hex.bytes().all(|b| b.is_ascii_hexdigit()) => {
+                let b = hex.as_bytes();
+                let nib = |c: u8| -> Option<u8> {
+                    let v = u8::from_str_radix(std::str::from_utf8(&[c]).ok()?, 16).ok()?;
+                    Some(v * 17)
+                };
+                Some((nib(b[0])?, nib(b[1])?, nib(b[2])?))
+            }
+            6 | 8 if hex.bytes().all(|b| b.is_ascii_hexdigit()) => {
+                let r = u8::from_str_radix(&hex[0..2], 16).ok()?;
+                let g = u8::from_str_radix(&hex[2..4], 16).ok()?;
+                let b = u8::from_str_radix(&hex[4..6], 16).ok()?;
+                Some((r, g, b))
+            }
+            _ => None,
+        };
+    }
+    let lower = t.to_ascii_lowercase();
+    let (inner, want_alpha) = if let Some(rest) = lower.strip_prefix("rgba(").and_then(|r| r.strip_suffix(')')) {
+        (rest, true)
+    } else if let Some(rest) = lower.strip_prefix("rgb(").and_then(|r| r.strip_suffix(')')) {
+        (rest, false)
+    } else {
+        return None;
+    };
+    let parts: Vec<&str> = inner.split(',').map(str::trim).collect();
+    if (want_alpha && parts.len() != 4) || (!want_alpha && parts.len() != 3) {
+        return None;
+    }
+    let r = parts[0].parse::<u8>().ok()?;
+    let g = parts[1].parse::<u8>().ok()?;
+    let b = parts[2].parse::<u8>().ok()?;
+    if want_alpha {
+        let a = parts[3].parse::<f32>().ok()?;
+        if !a.is_finite() || !(0.0..=255.0).contains(&a) {
+            return None;
+        }
+    }
+    Some((r, g, b))
+}
+
+/// `Link` for a lone http(s) URL, `Color` for hex/rgb color codes, otherwise `Text`.
 pub fn classify_text(s: &str) -> ClipKind {
     let t = s.trim();
     let url = (t.starts_with("https://") || t.starts_with("http://")) && !t.contains(char::is_whitespace);
-    if url { ClipKind::Link } else { ClipKind::Text }
+    if url {
+        ClipKind::Link
+    } else if parse_color_text(t).is_some() {
+        ClipKind::Color
+    } else {
+        ClipKind::Text
+    }
 }
 
 pub fn accept_text(s: &str) -> bool {
@@ -322,6 +375,21 @@ mod tests {
         assert_eq!(classify_text("  http://x.y  "), ClipKind::Link);
         assert_eq!(classify_text("see https://x.y"), ClipKind::Text);
         assert_eq!(classify_text("ftp://x.y"), ClipKind::Text);
+    }
+
+    #[test]
+    fn parses_hex_and_rgb_colors_and_classifies() {
+        assert_eq!(parse_color_text("#fff"), Some((255, 255, 255)));
+        assert_eq!(parse_color_text("#d9b9ae"), Some((0xD9, 0xB9, 0xAE)));
+        assert_eq!(parse_color_text("#12141C80"), Some((0x12, 0x14, 0x1C)));
+        assert_eq!(parse_color_text("rgb(18, 20, 28)"), Some((18, 20, 28)));
+        assert_eq!(parse_color_text("RGBA(217, 185, 174, 0.75)"), Some((217, 185, 174)));
+        assert_eq!(parse_color_text("#12345"), None);
+        assert_eq!(parse_color_text("rgb(300, 0, 0)"), None);
+        assert_eq!(parse_color_text("not a color"), None);
+        assert_eq!(classify_text("  #D9B9AE  "), ClipKind::Color);
+        assert_eq!(classify_text("rgb(14, 16, 23)"), ClipKind::Color);
+        assert_eq!(classify_text("cor #D9B9AE"), ClipKind::Text);
     }
 
     #[test]
