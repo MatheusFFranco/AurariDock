@@ -1,7 +1,6 @@
 +Weather	+天气
 +{} more	+{} 项
 1 event	1 个日程
-10 new native widgets & tools	10 个全新原生小组件与工具
 7 days	7 天
 A note before events	日程前提醒
 A thin strip at the end of the dock	程序坞末端的细条
@@ -61,6 +60,7 @@ Aurari Dock's controls on the island, or Windows' quick settings	灵动岛上的
 Aurari Dock's own dock	Aurari Dock 自己的程序坞
 Aurari Studio	Aurari Studio
 Aurari Studio (Ctrl+Alt+N)	Aurari Studio (Ctrl+Alt+N)
+Aurari Studio: Virtual Groups & Flow	Aurari Studio：虚拟分组与流程
 Auto	自动
 Auto-hide	自动隐藏
 Auto-switch profiles	Auto-switch profiles
@@ -141,6 +141,7 @@ Client credentials saved (DPAPI).	Client credentials saved (DPAPI).
 Clipboard	剪贴板
 Clipboard & snippets	剪贴板与快捷短语
 Clipboard history	剪贴板历史记录
+Clipboard history (Alt+V)	剪贴板历史 (Alt+V)
 Clipboard history, screenshots and wallpapers	剪贴板历史记录、屏幕截图和壁纸
 Clipboard settings	剪贴板设置
 Clock	时钟
@@ -150,6 +151,7 @@ Clock while music plays	播放音乐时显示时钟
 Clocks	Clocks
 Close	关闭
 Close after leaving	离开后关闭
+Close all open apps	关闭所有打开的应用
 Close all windows	关闭所有窗口
 Close window	关闭窗口
 Closed corners	收起时圆角
@@ -157,7 +159,6 @@ Closed height	收起时高度
 Closed width	收起时宽度
 Closing…	正在关闭…
 Cloudy	阴
-Color Picker (Ctrl+Alt+C), Pixel Ruler, Keep Awake, Power Plan, Bluetooth battery, Ping, and per-app audio mixer.	取色器 (Ctrl+Alt+C)、像素标尺、保持唤醒、电源计划、蓝牙电量、Ping 与应用音量合成器。
 Color filters	颜色滤镜
 Color picker	屏幕取色器
 Colors	颜色
@@ -239,6 +240,7 @@ Drag out again anywhere	Drag out again anywhere
 Drag over an area, or click a window  ·  Enter takes everything  ·  Esc	拖动选择区域，或单击窗口  ·  Enter 截取全部  ·  Esc
 Drag to measure pixels · Shift snaps axis · Esc	拖动测量像素 · Shift 锁定轴向 · Esc
 Drag widget pills directly on the dock to reorder them	Drag widget pills directly on the dock to reorder them
+Drag-and-drop virtual subsections in the sidebar, Daily Note (Today), Meeting Notes, and 10-min alerts with Join/Note.	侧边栏支持拖放虚拟分组、每日笔记（今天）、会议笔记，以及带加入/笔记按钮的 10 分钟前提醒。
 Drive {}	驱动器 {}
 Drives	驱动器
 Drizzle	毛毛雨
@@ -280,7 +282,7 @@ Five-dot segmented battery level	Five-dot segmented battery level
 Flip	翻页
 Flip clock	翻页时钟
 Floating	悬浮
-Floating search for apps, files, notes, snippets, calculator, and quick commands from any screen.	在任意屏幕快速搜索应用、文件、笔记、快捷短语、计算器和系统命令。
+Floating Clips (Alt+V)	浮动 Clips (Alt+V)
 Floating shape only	仅限悬浮形状
 Focus	Focus
 Focus session complete — time for a break	Focus session complete — time for a break
@@ -373,8 +375,6 @@ Install update	安装更新
 Installed apps	已安装的应用
 Installing. Windows asks for your permission for notifications…	正在安装。Windows 会请求通知权限…
 Installing…	正在安装…
-Instant Search Palette (Alt+Space)	快速搜索面板 (Alt+Space)
-Instant search, Active tab, grouped style cards, and one-click presets (Minimalist, Work, Designer, Gamer).	支持即时搜索、已启用标签页、样式分组卡片以及一键预设布局。
 Into Word it needs Office or LibreOffice	转换为 Word 需要 Office 或 LibreOffice
 Into another format	转为其他格式
 Invalid backup file: {}	无效的备份文件：{}
@@ -393,6 +393,7 @@ Its settings are kept for the next time.	其设置已保留，供下次使用。
 JSON imported — opening browser for Google sign-in…	JSON imported — opening browser for Google sign-in…
 JSON saved (DPAPI) — opening browser for Google sign-in…	JSON saved (DPAPI) — opening browser for Google sign-in…
 Jan	1月
+Join	加入
 Jul	7月
 Jun	6月
 Keep awake	保持唤醒
@@ -489,6 +490,7 @@ Muted apps	已静音的应用
 NET	网络
 NVIDIA GPU temperature monitor	NVIDIA GPU 温度监控
 Narrator	讲述人
+Native OCR Capture & Pin to Screen	原生 OCR 识别与屏幕贴图
 Nearby sharing	就近共享
 Needs Office or LibreOffice (free)	需要 Office 或 LibreOffice（免费）
 Needs a password: opening Windows' Wi-Fi list	需要密码：正在打开 Windows 的 WLAN 列表
@@ -636,16 +638,19 @@ Partly cloudy	多云
 Paste JSON	Paste JSON
 Paste email & password	Paste email & password
 Paste link	粘贴链接
+Paste next in queue	粘贴队列下一项
 Paste on click	单击即粘贴
 Pause	Pause
 Pause in games	游戏时暂停
 Pause island	暂停灵动岛
 Paused	已暂停
+Peek & Lock + Supercharged Palette	Peek & Lock 与增强搜索面板
 Permission wasn't given	未获得许可
 Pick an area or a window, from any app	在任何应用中选择区域或窗口
 Pick any screen pixel as HEX/RGB with magnifier loupe	使用放大镜拾取屏幕任意像素 HEX/RGB
 Pick color from screen	从屏幕取色
 Pill	胶囊
+Pin screen region	将屏幕区域置顶贴图
 Pin to taskbar	固定到任务栏
 Pin your favorite apps and add live widgets. Drag widgets directly on the Dock to reorder them.	固定常用应用并添加实时小组件，在 Dock 上直接拖动即可排序。
 Ping latency	Ping 延迟
@@ -687,6 +692,7 @@ Project	投影
 Push the pointer against the edge to bring the dock back	将指针推向边缘即可唤回程序坞
 Quick	快速
 Quick Controls	Quick controls
+Quick Preview in Shelf/Alt+Space, File Locksmith, Always on Top + opacity on Dock, Quicklinks, n <note>, pc, and Ctrl+K.	在置物架/Alt+Space 快速预览、File Locksmith、Dock 置顶与透明度调节、Quicklinks、n <笔记>、pc 和 Ctrl+K。
 Quick controls	Quick controls
 Quick countdown presets (5, 15, 25, 60 min) in one click	Quick countdown presets (5, 15, 25, 60 min) in one click
 Quick launcher for notes, Canvas boards and Graph view	快速打开笔记、画布与图谱视图
@@ -703,6 +709,8 @@ Quit	退出
 RAM	RAM
 Rain	雨
 Read	Read
+Read text on screen (Ctrl+Shift+T) with Windows.Media.Ocr + Daily Note, and pin floating snips (Ctrl+Shift+P).	使用 Windows.Media.Ocr 识别屏幕文字 (Ctrl+Shift+T) 并发送至每日笔记，还能置顶浮动截图 (Ctrl+Shift+P)。
+Read text on screen (OCR)	识别屏幕文字 (OCR)
 Reading drives…	正在读取驱动器…
 Ready to paste; each one is saved in your Screenshots folder too	可直接粘贴；每张也会保存在“屏幕截图”文件夹中
 Recent	最近
@@ -729,6 +737,7 @@ Reset	Reset
 Reset failed: {}	重置失败：{}
 Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.	将指针停在屏幕顶部的灵动岛上即可打开。它会随 Windows 启动；此项及其他所有选项都在其设置中。
 Restart	重启
+Restart PC	重启电脑
 Restore defaults	恢复默认
 Retro split-flap dark tiles for hours and minutes	Retro split-flap dark tiles for hours and minutes
 Reverted to Windows notifications mode.	Reverted to Windows notifications mode.
@@ -768,13 +777,13 @@ Segment	数码管
 Segment clock	数码管时钟
 Select or create a Markdown note	Select or create a Markdown note
 Semicircular arc battery gauge	Semicircular arc battery gauge
+Sent to shelf	已发送到置物架
 Sep	9月
 Set a city in the Widgets tab	在小组件标签页设置城市
 Set up	设置
 Set up IMAP App Password in Settings for live inbox sync	Set up IMAP App Password in Settings for live inbox sync
 Setting up	正在设置
 Settings	设置
-Settings 2.0 & Multi-DPI polish	设置 2.0 与多 DPI 优化
 Settings and clipboard history live here	设置和剪贴板历史记录保存在这里
 Settings error	设置错误
 Settings exported successfully.	设置导出成功。
@@ -800,8 +809,8 @@ Shown when you have more than one; a click switches	有多种键盘语言时显�
 Shows item count with quick open and empty actions	显示项目数量并支持一键打开与清空
 Shows when it's muted or in use; a click opens its settings	麦克风静音或使用中时显示，单击可打开麦克风设置
 Shrink to a thin line so it never covers tabs	缩成细线，避免遮挡标签页
+Shut down PC	关闭电脑
 Side	位置
-Sidebar search, visible scrollbar, Esc to close, Weather city, Shortcuts guide, Backup/Reset, and smoother animations.	侧边栏搜索、滚动条、Esc 关闭、天气城市、快捷键指南、备份恢复与更流畅动画。
 Sign in securely with Google to view, create, and edit events.	安全登录 Google 以查看、创建和编辑日程。
 Sign-in options	登录选项
 Silence Windows notification toasts in one click	Silence Windows notification toasts in one click
@@ -923,6 +932,7 @@ To-dos	To-dos
 Today	今天
 Today & forecast	今日与预报
 Today {} to {}	今天 {} 至 {}
+Today's daily note	今日每日笔记
 Today's high and low temperatures with 3-day outlook	Today's high and low temperatures with 3-day outlook
 Today's sunrise and sunset times	Today's sunrise and sunset times
 Todo	待办
@@ -979,6 +989,7 @@ Using Windows notifications (no sign-in needed). Optional: connect Gmail directl
 VPN	VPN
 Vault	Vault
 Version {}	版本 {}
+Vertical history near your text cursor with Colors, Format JSON, HTML→MD, Send to Note/Canvas, and Sequential Queue.	紧邻文本光标的纵向历史，支持颜色、JSON 格式化、HTML→MD、发送到笔记/画布以及顺序粘贴队列。
 Violet	紫罗兰
 Visual dot progress for the day, month or year	日、月、年的可视化圆点进度
 Visual dot progress of the current day	Visual dot progress of the current day
@@ -1023,7 +1034,6 @@ Wi-Fi is off	WLAN 已关闭
 Wi-Fi or cable; a click shows how fast it is	显示 Wi-Fi 或有线连接，单击可查看网速
 Wider while music plays, with the title and artist beside the cover	播放音乐时变宽，在封面旁显示歌名和歌手
 Widget	小组件
-Widget Gallery 2.0 & Presets	小组件库 2.0 与预设
 Widget gallery	Widget gallery
 Widgets	小组件
 Windows	Windows
@@ -1117,4 +1127,4 @@ there is no app to update	没有要更新的应用
 {}d	{}天
 {}h	{}小时
 {}m	{}分钟
-↑↓ Navigate  ·  Enter Run  ·  > Commands  ·  Ctrl+Enter Folder  ·  Esc Close	↑↓ 选择  ·  Enter 运行  ·  > 命令  ·  Ctrl+Enter 打开目录  ·  Esc 关闭
+↑↓ Navigate  ·  Enter Run  ·  Ctrl+K Actions  ·  n Note  ·  pc System  ·  > Commands  ·  Esc Close	↑↓ 选择  ·  Enter 运行  ·  Ctrl+K 操作  ·  n 笔记  ·  pc 系统  ·  > 命令  ·  Esc 关闭

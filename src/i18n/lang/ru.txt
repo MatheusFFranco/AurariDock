@@ -1,7 +1,6 @@
 +Weather	+Погода
 +{} more	еще +{}
 1 event	1 событие
-10 new native widgets & tools	10 новых нативных виджетов и инструментов
 7 days	7 дней
 A note before events	Напоминание перед событиями
 A thin strip at the end of the dock	Тонкая полоса в конце дока
@@ -61,6 +60,7 @@ Aurari Dock's controls on the island, or Windows' quick settings	Элемент�
 Aurari Dock's own dock	Собственный док Aurari Dock
 Aurari Studio	Aurari Studio
 Aurari Studio (Ctrl+Alt+N)	Aurari Studio (Ctrl+Alt+N)
+Aurari Studio: Virtual Groups & Flow	Aurari Studio: Виртуальные группы и поток
 Auto	Авто
 Auto-hide	Автоскрытие
 Auto-switch profiles	Auto-switch profiles
@@ -141,6 +141,7 @@ Client credentials saved (DPAPI).	Client credentials saved (DPAPI).
 Clipboard	Буфер обмена
 Clipboard & snippets	Буфер и сниппеты
 Clipboard history	Журнал буфера обмена
+Clipboard history (Alt+V)	История буфера обмена (Alt+V)
 Clipboard history, screenshots and wallpapers	Журнал буфера обмена, снимки экрана и обои
 Clipboard settings	Параметры буфера обмена
 Clock	Часы
@@ -150,6 +151,7 @@ Clock while music plays	Часы во время музыки
 Clocks	Clocks
 Close	Закрыть
 Close after leaving	Закрывать после ухода указателя
+Close all open apps	Закрыть все открытые приложения
 Close all windows	Закрыть все окна
 Close window	Закрыть окно
 Closed corners	Углы в закрытом виде
@@ -157,7 +159,6 @@ Closed height	Высота в закрытом виде
 Closed width	Ширина в закрытом виде
 Closing…	Закрытие…
 Cloudy	Облачно
-Color Picker (Ctrl+Alt+C), Pixel Ruler, Keep Awake, Power Plan, Bluetooth battery, Ping, and per-app audio mixer.	Пипетка (Ctrl+Alt+C), линейка, не спать, питание, батарея Bluetooth, пинг и микшер приложений.
 Color filters	Цветовые фильтры
 Color picker	Пипетка цвета
 Colors	Цвета
@@ -239,6 +240,7 @@ Drag out again anywhere	Drag out again anywhere
 Drag over an area, or click a window  ·  Enter takes everything  ·  Esc	Выделите область или щелкните окно  ·  Enter — весь экран  ·  Esc
 Drag to measure pixels · Shift snaps axis · Esc	Тяните для измерения · Shift фиксирует ось · Esc
 Drag widget pills directly on the dock to reorder them	Drag widget pills directly on the dock to reorder them
+Drag-and-drop virtual subsections in the sidebar, Daily Note (Today), Meeting Notes, and 10-min alerts with Join/Note.	Виртуальные разделы с перетаскиванием в боковой панели, Дневная заметка (Сегодня), заметки встреч и уведомления за 10 мин с кнопками Войти/Заметка.
 Drive {}	Диск {}
 Drives	Диски
 Drizzle	Морось
@@ -280,7 +282,7 @@ Five-dot segmented battery level	Five-dot segmented battery level
 Flip	Флип
 Flip clock	Перекидные часы
 Floating	Плавающий
-Floating search for apps, files, notes, snippets, calculator, and quick commands from any screen.	Плавающий поиск программ, файлов, заметок, сниппетов, калькулятора и команд.
+Floating Clips (Alt+V)	Плавающий буфер Clips (Alt+V)
 Floating shape only	Только для плавающей формы
 Focus	Focus
 Focus session complete — time for a break	Focus session complete — time for a break
@@ -373,8 +375,6 @@ Install update	Установить обновление
 Installed apps	Установленные приложения
 Installing. Windows asks for your permission for notifications…	Установка. Windows запросит разрешение на уведомления…
 Installing…	Установка…
-Instant Search Palette (Alt+Space)	Быстрый поиск (Alt+Space)
-Instant search, Active tab, grouped style cards, and one-click presets (Minimalist, Work, Designer, Gamer).	Мгновенный поиск, вкладка Активные, группы стилей и готовые наборы в один клик.
 Into Word it needs Office or LibreOffice	Для Word нужен Office или LibreOffice
 Into another format	В другой формат
 Invalid backup file: {}	Неверный файл бэкапа: {}
@@ -393,6 +393,7 @@ Its settings are kept for the next time.	Его параметры сохран�
 JSON imported — opening browser for Google sign-in…	JSON imported — opening browser for Google sign-in…
 JSON saved (DPAPI) — opening browser for Google sign-in…	JSON saved (DPAPI) — opening browser for Google sign-in…
 Jan	Янв
+Join	Войти
 Jul	Июл
 Jun	Июн
 Keep awake	Не спать
@@ -489,6 +490,7 @@ Muted apps	Заглушенные приложения
 NET	СЕТЬ
 NVIDIA GPU temperature monitor	Монитор температуры GPU NVIDIA
 Narrator	Экранный диктор
+Native OCR Capture & Pin to Screen	Встроенный OCR и закрепление на экране
 Nearby sharing	Обмен с устройствами поблизости
 Needs Office or LibreOffice (free)	Нужен Office или LibreOffice (бесплатно)
 Needs a password: opening Windows' Wi-Fi list	Нужен пароль: открываем список Wi-Fi Windows
@@ -636,16 +638,19 @@ Partly cloudy	Переменная облачность
 Paste JSON	Paste JSON
 Paste email & password	Paste email & password
 Paste link	Вставить ссылку
+Paste next in queue	Вставить следующий из очереди
 Paste on click	Вставлять по щелчку
 Pause	Pause
 Pause in games	Пауза в играх
 Pause island	Приостановить остров
 Paused	Пауза
+Peek & Lock + Supercharged Palette	Peek & Lock + Расширенная палитра
 Permission wasn't given	разрешение не получено
 Pick an area or a window, from any app	Выберите область или окно в любом приложении
 Pick any screen pixel as HEX/RGB with magnifier loupe	Захват любого пикселя экрана в HEX/RGB с лупой
 Pick color from screen	Взять цвет с экрана
 Pill	Пилюля
+Pin screen region	Закрепить область экрана
 Pin to taskbar	Закрепить на панели задач
 Pin your favorite apps and add live widgets. Drag widgets directly on the Dock to reorder them.	Закрепляйте приложения и добавляйте виджеты. Перетаскивайте их прямо на панели.
 Ping latency	Пинг
@@ -687,6 +692,7 @@ Project	Проецирование
 Push the pointer against the edge to bring the dock back	Подведите указатель к краю, чтобы вернуть док
 Quick	Быстрая
 Quick Controls	Quick controls
+Quick Preview in Shelf/Alt+Space, File Locksmith, Always on Top + opacity on Dock, Quicklinks, n <note>, pc, and Ctrl+K.	Быстрый просмотр в Полке/Alt+Space, File Locksmith, Поверх всех + прозрачность на Dock, Quicklinks, n <заметка>, pc и Ctrl+K.
 Quick controls	Quick controls
 Quick countdown presets (5, 15, 25, 60 min) in one click	Quick countdown presets (5, 15, 25, 60 min) in one click
 Quick launcher for notes, Canvas boards and Graph view	Быстрый доступ к заметкам, Canvas и графу
@@ -703,6 +709,8 @@ Quit	Выход
 RAM	ОЗУ
 Rain	Дождь
 Read	Read
+Read text on screen (Ctrl+Shift+T) with Windows.Media.Ocr + Daily Note, and pin floating snips (Ctrl+Shift+P).	Чтение текста с экрана (Ctrl+Shift+T) через Windows.Media.Ocr + Дневная заметка и закрепление фрагментов (Ctrl+Shift+P).
+Read text on screen (OCR)	Распознать текст с экрана (OCR)
 Reading drives…	Чтение дисков…
 Ready to paste; each one is saved in your Screenshots folder too	Готовы для вставки; каждый также сохраняется в папке «Снимки экрана»
 Recent	Недавние
@@ -729,6 +737,7 @@ Reset	Reset
 Reset failed: {}	Ошибка сброса: {}
 Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.	Наведите указатель на остров вверху экрана, чтобы открыть его. Он запускается вместе с Windows; это и все остальное настраивается в его параметрах.
 Restart	Перезапустить
+Restart PC	Перезагрузить ПК
 Restore defaults	Сбросить всё
 Retro split-flap dark tiles for hours and minutes	Retro split-flap dark tiles for hours and minutes
 Reverted to Windows notifications mode.	Reverted to Windows notifications mode.
@@ -768,13 +777,13 @@ Segment	Сегмент
 Segment clock	Сегментные часы
 Select or create a Markdown note	Select or create a Markdown note
 Semicircular arc battery gauge	Semicircular arc battery gauge
+Sent to shelf	Отправлено на полку
 Sep	Сен
 Set a city in the Widgets tab	Укажите город во вкладке Виджеты
 Set up	Настроить
 Set up IMAP App Password in Settings for live inbox sync	Set up IMAP App Password in Settings for live inbox sync
 Setting up	Настройка
 Settings	Параметры
-Settings 2.0 & Multi-DPI polish	Настройки 2.0 и улучшения Multi-DPI
 Settings and clipboard history live here	Здесь хранятся параметры и журнал буфера обмена
 Settings error	Ошибка параметров
 Settings exported successfully.	Настройки успешно экспортированы.
@@ -800,8 +809,8 @@ Shown when you have more than one; a click switches	Виден при неско
 Shows item count with quick open and empty actions	Показывает число элементов и позволяет быстро открыть или очистить корзину
 Shows when it's muted or in use; a click opens its settings	Виден, когда микрофон отключён или занят. Щелчок открывает параметры микрофона
 Shrink to a thin line so it never covers tabs	Сжимать в тонкую линию, чтобы не закрывать вкладки
+Shut down PC	Выключить ПК
 Side	Сторона
-Sidebar search, visible scrollbar, Esc to close, Weather city, Shortcuts guide, Backup/Reset, and smoother animations.	Поиск в меню, полоса прокрутки, Esc, город погоды, горячие клавиши, бэкап и плавные анимации.
 Sign in securely with Google to view, create, and edit events.	Безопасный вход через Google для просмотра и создания событий.
 Sign-in options	Варианты входа
 Silence Windows notification toasts in one click	Silence Windows notification toasts in one click
@@ -923,6 +932,7 @@ To-dos	To-dos
 Today	Сегодня
 Today & forecast	Сегодня и прогноз
 Today {} to {}	Сегодня от {} до {}
+Today's daily note	Сегодняшняя дневная заметка
 Today's high and low temperatures with 3-day outlook	Today's high and low temperatures with 3-day outlook
 Today's sunrise and sunset times	Today's sunrise and sunset times
 Todo	Задачи
@@ -979,6 +989,7 @@ Using Windows notifications (no sign-in needed). Optional: connect Gmail directl
 VPN	VPN
 Vault	Vault
 Version {}	Версия {}
+Vertical history near your text cursor with Colors, Format JSON, HTML→MD, Send to Note/Canvas, and Sequential Queue.	Вертикальная история рядом с текстовым курсором: цвета, форматирование JSON, HTML→MD, отправка в заметку/холст и очередь вставки.
 Violet	Фиалка
 Visual dot progress for the day, month or year	Визуальный прогресс дня, месяца или года
 Visual dot progress of the current day	Visual dot progress of the current day
@@ -1023,7 +1034,6 @@ Wi-Fi is off	Wi-Fi выключен
 Wi-Fi or cable; a click shows how fast it is	Wi-Fi или кабель. Щёлкните, чтобы увидеть скорость сети
 Wider while music plays, with the title and artist beside the cover	Шире, пока играет музыка: название и исполнитель рядом с обложкой
 Widget	Виджет
-Widget Gallery 2.0 & Presets	Галерея виджетов 2.0 и наборы
 Widget gallery	Widget gallery
 Widgets	Виджеты
 Windows	Windows
@@ -1117,4 +1127,4 @@ there is no app to update	нет приложения для обновлени�
 {}d	{} дн.
 {}h	{} ч
 {}m	{} мин
-↑↓ Navigate  ·  Enter Run  ·  > Commands  ·  Ctrl+Enter Folder  ·  Esc Close	↑↓ Выбор  ·  Enter Открыть  ·  > Команды  ·  Ctrl+Enter Папка  ·  Esc Закрыть
+↑↓ Navigate  ·  Enter Run  ·  Ctrl+K Actions  ·  n Note  ·  pc System  ·  > Commands  ·  Esc Close	↑↓ Выбор  ·  Enter Открыть  ·  Ctrl+K Действия  ·  n Заметка  ·  pc Система  ·  > Команды  ·  Esc Закрыть

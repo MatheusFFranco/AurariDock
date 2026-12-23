@@ -1636,7 +1636,7 @@ impl App {
                 let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("Arquivo").to_string();
                 self.push_popup(PopupKind::Note {
                     glyph: '\u{E7B8}',
-                    title: tr("Enviado para a Shelf").into(),
+                    title: tr("Sent to shelf").into(),
                     detail: name,
                 });
             }

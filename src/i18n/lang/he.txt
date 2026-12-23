@@ -1,7 +1,6 @@
 +Weather	+מזג אוויר
 +{} more	+{} נוספים
 1 event	אירוע אחד
-10 new native widgets & tools	10 ווידג׳טים וכלים מובנים חדשים
 7 days	7 ימים
 A note before events	תזכורת לפני אירועים
 A thin strip at the end of the dock	פס דק בקצה תחנת העגינה
@@ -61,6 +60,7 @@ Aurari Dock's controls on the island, or Windows' quick settings	הפקדים ש
 Aurari Dock's own dock	תחנת העגינה של Aurari Dock
 Aurari Studio	Aurari Studio
 Aurari Studio (Ctrl+Alt+N)	Aurari Studio (Ctrl+Alt+N)
+Aurari Studio: Virtual Groups & Flow	Aurari Studio: קבוצות וירטואליות וזרימה
 Auto	אוטומטי
 Auto-hide	הסתרה אוטומטית
 Auto-switch profiles	Auto-switch profiles
@@ -141,6 +141,7 @@ Client credentials saved (DPAPI).	Client credentials saved (DPAPI).
 Clipboard	לוח העתקה
 Clipboard & snippets	לוח העתקה וקטעים
 Clipboard history	היסטוריית לוח ההעתקה
+Clipboard history (Alt+V)	היסטוריית לוח (Alt+V)
 Clipboard history, screenshots and wallpapers	היסטוריית לוח ההעתקה, צילומי מסך ותמונות רקע
 Clipboard settings	הגדרות לוח ההעתקה
 Clock	שעון
@@ -150,6 +151,7 @@ Clock while music plays	שעון בזמן נגינת מוזיקה
 Clocks	Clocks
 Close	סגור
 Close after leaving	סגירה אחרי יציאה
+Close all open apps	סגור את כל האפליקציות הפתוחות
 Close all windows	סגור את כל החלונות
 Close window	סגור חלון
 Closed corners	פינות במצב סגור
@@ -157,7 +159,6 @@ Closed height	גובה במצב סגור
 Closed width	רוחב במצב סגור
 Closing…	סוגר…
 Cloudy	מעונן
-Color Picker (Ctrl+Alt+C), Pixel Ruler, Keep Awake, Power Plan, Bluetooth battery, Ping, and per-app audio mixer.	דוגם צבע (Ctrl+Alt+C), סרגל פיקסלים, השאר ער, חשמל, סוללת Bluetooth, פינג ומערבל שמע.
 Color filters	מסנני צבע
 Color picker	דוגם צבע
 Colors	צבעים
@@ -239,6 +240,7 @@ Drag out again anywhere	Drag out again anywhere
 Drag over an area, or click a window  ·  Enter takes everything  ·  Esc	גרור על אזור או לחץ על חלון  ·  Enter מצלם הכול  ·  Esc
 Drag to measure pixels · Shift snaps axis · Esc	גרור למדידת פיקסלים · Shift נועל ציר · Esc
 Drag widget pills directly on the dock to reorder them	Drag widget pills directly on the dock to reorder them
+Drag-and-drop virtual subsections in the sidebar, Daily Note (Today), Meeting Notes, and 10-min alerts with Join/Note.	תתי-קטגוריות וירטואליות בגרירה ושחרור בסרגל הצד, פתק יומי (היום), סיכומי פגישה והתראות 10 דק׳ עם הצטרפות/פתק.
 Drive {}	כונן {}
 Drives	כוננים
 Drizzle	טפטוף
@@ -280,7 +282,7 @@ Five-dot segmented battery level	Five-dot segmented battery level
 Flip	פליפ
 Flip clock	Flip clock
 Floating	צף
-Floating search for apps, files, notes, snippets, calculator, and quick commands from any screen.	חיפוש מהיר לאפליקציות, קבצים, הערות, קטעים, מחשבון ופקודות מכל מסך.
+Floating Clips (Alt+V)	לוח צף (Alt+V)
 Floating shape only	בצורה צפה בלבד
 Focus	Focus
 Focus session complete — time for a break	Focus session complete — time for a break
@@ -373,8 +375,6 @@ Install update	התקן עדכון
 Installed apps	יישומים מותקנים
 Installing. Windows asks for your permission for notifications…	מתקין. Windows מבקש את הרשאתך להודעות…
 Installing…	מתקין…
-Instant Search Palette (Alt+Space)	חיפוש מיידי צף (Alt+Space)
-Instant search, Active tab, grouped style cards, and one-click presets (Minimalist, Work, Designer, Gamer).	חיפוש מיידי, לשונית פעילים, כרטיסי סגנון מקובצים ותבניות בלחיצה אחת.
 Into Word it needs Office or LibreOffice	להמרה ל-Word נדרש Office או LibreOffice
 Into another format	לפורמט אחר
 Invalid backup file: {}	קובץ גיבוי לא תקין: {}
@@ -393,6 +393,7 @@ Its settings are kept for the next time.	ההגדרות שלו נשמרות לפ
 JSON imported — opening browser for Google sign-in…	JSON imported — opening browser for Google sign-in…
 JSON saved (DPAPI) — opening browser for Google sign-in…	JSON saved (DPAPI) — opening browser for Google sign-in…
 Jan	ינו
+Join	הצטרפות
 Jul	יול
 Jun	יונ
 Keep awake	השאר ער
@@ -489,6 +490,7 @@ Muted apps	יישומים מושתקים
 NET	רשת
 NVIDIA GPU temperature monitor	מד טמפרטורת GPU של NVIDIA
 Narrator	קריין
+Native OCR Capture & Pin to Screen	לכידת OCR מקורית והצמדה למסך
 Nearby sharing	שיתוף בקרבת מקום
 Needs Office or LibreOffice (free)	נדרש Office או LibreOffice (חינמי)
 Needs a password: opening Windows' Wi-Fi list	נדרשת סיסמה: פותח את רשימת ה-Wi-Fi של Windows
@@ -636,16 +638,19 @@ Partly cloudy	מעונן חלקית
 Paste JSON	Paste JSON
 Paste email & password	Paste email & password
 Paste link	הדבק קישור
+Paste next in queue	הדבק את הבא בתור
 Paste on click	הדבקה בלחיצה
 Pause	Pause
 Pause in games	השהה במשחקים
 Pause island	השהה אי
 Paused	מושהה
+Peek & Lock + Supercharged Palette	Peek & Lock + פלטה משודרגת
 Permission wasn't given	ההרשאה לא ניתנה
 Pick an area or a window, from any app	בחר אזור או חלון, מכל יישום
 Pick any screen pixel as HEX/RGB with magnifier loupe	דגום כל פיקסל כ-HEX/RGB עם זכוכית מגדלת
 Pick color from screen	דגום צבע מהמסך
 Pill	גלולה
+Pin screen region	הצמד אזור מסך
 Pin to taskbar	הצמד לשורת המשימות
 Pin your favorite apps and add live widgets. Drag widgets directly on the Dock to reorder them.	הצמד יישומים והוסף וידג'טים חיים. גרור כדי לסדר מחדש ב-Dock.
 Ping latency	השהיה (Ping)
@@ -687,6 +692,7 @@ Project	הקרנה
 Push the pointer against the edge to bring the dock back	דחוף את המצביע אל הקצה כדי להחזיר את תחנת העגינה
 Quick	מהיר
 Quick Controls	Quick controls
+Quick Preview in Shelf/Alt+Space, File Locksmith, Always on Top + opacity on Dock, Quicklinks, n <note>, pc, and Ctrl+K.	תצוגה מהירה במדף/Alt+Space, File Locksmith, תמיד למעלה + שקיפות ב-Dock, Quicklinks, n <פתק>, pc ו-Ctrl+K.
 Quick controls	Quick controls
 Quick countdown presets (5, 15, 25, 60 min) in one click	Quick countdown presets (5, 15, 25, 60 min) in one click
 Quick launcher for notes, Canvas boards and Graph view	גישה מהירה להערות, Canvas ותצוגת גרף
@@ -703,6 +709,8 @@ Quit	יציאה
 RAM	RAM
 Rain	גשם
 Read	Read
+Read text on screen (Ctrl+Shift+T) with Windows.Media.Ocr + Daily Note, and pin floating snips (Ctrl+Shift+P).	קרא טקסט על המסך (Ctrl+Shift+T) עם Windows.Media.Ocr + פתק יומי, והצמד צילומי מסך צפים (Ctrl+Shift+P).
+Read text on screen (OCR)	קרא טקסט מהמסך (OCR)
 Reading drives…	קורא כוננים…
 Ready to paste; each one is saved in your Screenshots folder too	מוכן להדבקה; כל אחד נשמר גם בתיקיית צילומי המסך שלך
 Recent	אחרונים
@@ -729,6 +737,7 @@ Reset	Reset
 Reset failed: {}	האיפוס נכשל: {}
 Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.	השאר את המצביע על האי בראש המסך כדי לפתוח אותו. הוא מופעל עם Windows; את זה ואת כל השאר אפשר לשנות בהגדרות שלו.
 Restart	הפעל מחדש
+Restart PC	הפעל מחדש את המחשב
 Restore defaults	שחזר ברירות מחדל
 Retro split-flap dark tiles for hours and minutes	Retro split-flap dark tiles for hours and minutes
 Reverted to Windows notifications mode.	Reverted to Windows notifications mode.
@@ -768,13 +777,13 @@ Segment	מקטעים
 Segment clock	Segment clock
 Select or create a Markdown note	Select or create a Markdown note
 Semicircular arc battery gauge	Semicircular arc battery gauge
+Sent to shelf	נשלח למדף
 Sep	ספט
 Set a city in the Widgets tab	Set a city in the Widgets tab
 Set up	הגדר
 Set up IMAP App Password in Settings for live inbox sync	Set up IMAP App Password in Settings for live inbox sync
 Setting up	מגדיר
 Settings	הגדרות
-Settings 2.0 & Multi-DPI polish	הגדרות 2.0 וליטוש Multi-DPI
 Settings and clipboard history live here	ההגדרות והיסטוריית לוח ההעתקה נשמרות כאן
 Settings error	שגיאה בהגדרות
 Settings exported successfully.	ההגדרות יוצאו בהצלחה.
@@ -800,8 +809,8 @@ Shown when you have more than one; a click switches	מוצגת כשיש יותר
 Shows item count with quick open and empty actions	מציג מספר פריטים עם פעולות מהירות לפתיחה וריקון
 Shows when it's muted or in use; a click opens its settings	מוצג כשהוא מושתק או בשימוש; לחיצה פותחת את ההגדרות שלו
 Shrink to a thin line so it never covers tabs	התכווץ לקו דק כדי לא להסתיר כרטיסיות
+Shut down PC	כבה את המחשב
 Side	צד
-Sidebar search, visible scrollbar, Esc to close, Weather city, Shortcuts guide, Backup/Reset, and smoother animations.	חיפוש בצד, פס גלילה, Esc, עיר למזג אוויר, מדריך קיצורים, גיבוי ואנימציות חלקות.
 Sign in securely with Google to view, create, and edit events.	התחבר עם Google כדי לצפות, ליצור ולערוך אירועים.
 Sign-in options	אפשרויות כניסה
 Silence Windows notification toasts in one click	Silence Windows notification toasts in one click
@@ -923,6 +932,7 @@ To-dos	To-dos
 Today	היום
 Today & forecast	Today & forecast
 Today {} to {}	היום {} עד {}
+Today's daily note	הפתק היומי של היום
 Today's high and low temperatures with 3-day outlook	Today's high and low temperatures with 3-day outlook
 Today's sunrise and sunset times	Today's sunrise and sunset times
 Todo	מטלות
@@ -979,6 +989,7 @@ Using Windows notifications (no sign-in needed). Optional: connect Gmail directl
 VPN	VPN
 Vault	Vault
 Version {}	גרסה {}
+Vertical history near your text cursor with Colors, Format JSON, HTML→MD, Send to Note/Canvas, and Sequential Queue.	היסטוריה אנכית ליד סמן הטקסט עם צבעים, עיצוב JSON, HTML→MD, שליחה לפתק/Canvas ותור רציף.
 Violet	סגול
 Visual dot progress for the day, month or year	התקדמות חזותית של יום, חודש או שנה
 Visual dot progress of the current day	Visual dot progress of the current day
@@ -1023,7 +1034,6 @@ Wi-Fi is off	Wi-Fi כבוי
 Wi-Fi or cable; a click shows how fast it is	Wi-Fi או כבל; לחיצה מציגה את המהירות
 Wider while music plays, with the title and artist beside the cover	רחב יותר בזמן נגינת מוזיקה, עם שם השיר והאמן ליד העטיפה
 Widget	Widget
-Widget Gallery 2.0 & Presets	גלריית ווידג׳טים 2.0 ותבניות
 Widget gallery	Widget gallery
 Widgets	ווידג'טים
 Windows	Windows
@@ -1117,4 +1127,4 @@ there is no app to update	אין יישום לעדכן
 {}d	{} ימ'
 {}h	{} שע'
 {}m	{} דק'
-↑↓ Navigate  ·  Enter Run  ·  > Commands  ·  Ctrl+Enter Folder  ·  Esc Close	↑↓ ניווט  ·  Enter הפעלה  ·  > פקודות  ·  Ctrl+Enter תיקייה  ·  Esc סגירה
+↑↓ Navigate  ·  Enter Run  ·  Ctrl+K Actions  ·  n Note  ·  pc System  ·  > Commands  ·  Esc Close	↑↓ ניווט  ·  Enter הפעלה  ·  Ctrl+K פעולות  ·  n פתק  ·  pc מערכת  ·  > פקודות  ·  Esc סגירה

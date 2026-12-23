@@ -1,7 +1,6 @@
 +Weather	+Thời tiết
 +{} more	+{} nữa
 1 event	1 sự kiện
-10 new native widgets & tools	10 tiện ích và công cụ gốc mới
 7 days	7 ngày
 A note before events	Nhắc nhở trước sự kiện
 A thin strip at the end of the dock	Một dải mỏng ở cuối dock
@@ -61,6 +60,7 @@ Aurari Dock's controls on the island, or Windows' quick settings	Các điều kh
 Aurari Dock's own dock	Dock riêng của Aurari Dock
 Aurari Studio	Aurari Studio
 Aurari Studio (Ctrl+Alt+N)	Aurari Studio (Ctrl+Alt+N)
+Aurari Studio: Virtual Groups & Flow	Aurari Studio: Nhóm ảo & Luồng làm việc
 Auto	Tự động
 Auto-hide	Tự động ẩn
 Auto-switch profiles	Auto-switch profiles
@@ -141,6 +141,7 @@ Client credentials saved (DPAPI).	Client credentials saved (DPAPI).
 Clipboard	Bảng nhớ tạm
 Clipboard & snippets	Bảng nhớ tạm & đoạn mẫu
 Clipboard history	Lịch sử bảng nhớ tạm
+Clipboard history (Alt+V)	Lịch sử bảng nhớ tạm (Alt+V)
 Clipboard history, screenshots and wallpapers	Lịch sử bảng nhớ tạm, ảnh chụp màn hình và hình nền
 Clipboard settings	Cài đặt bảng nhớ tạm
 Clock	Đồng hồ
@@ -150,6 +151,7 @@ Clock while music plays	Đồng hồ khi đang phát nhạc
 Clocks	Clocks
 Close	Đóng
 Close after leaving	Đóng sau khi rời đi
+Close all open apps	Đóng tất cả ứng dụng đang mở
 Close all windows	Đóng tất cả cửa sổ
 Close window	Đóng cửa sổ
 Closed corners	Góc khi đóng
@@ -157,7 +159,6 @@ Closed height	Chiều cao khi đóng
 Closed width	Chiều rộng khi đóng
 Closing…	Đang đóng…
 Cloudy	Nhiều mây
-Color Picker (Ctrl+Alt+C), Pixel Ruler, Keep Awake, Power Plan, Bluetooth battery, Ping, and per-app audio mixer.	Chọn màu (Ctrl+Alt+C), thước pixel, giữ sáng, nguồn, pin Bluetooth, Ping và bộ trộn âm.
 Color filters	Bộ lọc màu
 Color picker	Bộ chọn màu
 Colors	Màu sắc
@@ -239,6 +240,7 @@ Drag out again anywhere	Drag out again anywhere
 Drag over an area, or click a window  ·  Enter takes everything  ·  Esc	Kéo chọn một vùng, hoặc nhấp vào cửa sổ  ·  Enter chụp toàn bộ  ·  Esc
 Drag to measure pixels · Shift snaps axis · Esc	Kéo để đo pixel · Shift khóa trục · Esc
 Drag widget pills directly on the dock to reorder them	Drag widget pills directly on the dock to reorder them
+Drag-and-drop virtual subsections in the sidebar, Daily Note (Today), Meeting Notes, and 10-min alerts with Join/Note.	Nhóm ảo kéo thả ở thanh bên, Ghi chú hằng ngày (Hôm nay), Ghi chú họp và cảnh báo trước 10 phút với Tham gia/Ghi chú.
 Drive {}	Ổ đĩa {}
 Drives	Ổ đĩa
 Drizzle	Mưa phùn
@@ -280,7 +282,7 @@ Five-dot segmented battery level	Five-dot segmented battery level
 Flip	Lật
 Flip clock	Flip clock
 Floating	Nổi
-Floating search for apps, files, notes, snippets, calculator, and quick commands from any screen.	Tìm ứng dụng, tệp, ghi chú, đoạn mẫu, máy tính và lệnh nhanh từ mọi màn hình.
+Floating Clips (Alt+V)	Clips nổi (Alt+V)
 Floating shape only	Chỉ dạng nổi
 Focus	Focus
 Focus session complete — time for a break	Focus session complete — time for a break
@@ -373,8 +375,6 @@ Install update	Cài đặt bản cập nhật
 Installed apps	Ứng dụng đã cài đặt
 Installing. Windows asks for your permission for notifications…	Đang cài đặt. Windows sẽ xin phép bạn cho thông báo…
 Installing…	Đang cài đặt…
-Instant Search Palette (Alt+Space)	Thanh tìm kiếm nhanh (Alt+Space)
-Instant search, Active tab, grouped style cards, and one-click presets (Minimalist, Work, Designer, Gamer).	Tìm nhanh, thẻ Đang bật, nhóm kiểu dáng và mẫu bố cục một chạm.
 Into Word it needs Office or LibreOffice	Để chuyển sang Word cần có Office hoặc LibreOffice
 Into another format	Sang định dạng khác
 Invalid backup file: {}	Tệp sao lưu không hợp lệ: {}
@@ -393,6 +393,7 @@ Its settings are kept for the next time.	Cài đặt của nó được giữ l�
 JSON imported — opening browser for Google sign-in…	JSON imported — opening browser for Google sign-in…
 JSON saved (DPAPI) — opening browser for Google sign-in…	JSON saved (DPAPI) — opening browser for Google sign-in…
 Jan	Th1
+Join	Tham gia
 Jul	Th7
 Jun	Th6
 Keep awake	Giữ màn hình sáng
@@ -489,6 +490,7 @@ Muted apps	Ứng dụng bị tắt tiếng
 NET	MẠNG
 NVIDIA GPU temperature monitor	Theo dõi nhiệt độ GPU NVIDIA
 Narrator	Trình tường thuật
+Native OCR Capture & Pin to Screen	Chụp OCR gốc & Ghim lên màn hình
 Nearby sharing	Chia sẻ lân cận
 Needs Office or LibreOffice (free)	Cần Office hoặc LibreOffice (miễn phí)
 Needs a password: opening Windows' Wi-Fi list	Cần mật khẩu: đang mở danh sách Wi-Fi của Windows
@@ -636,16 +638,19 @@ Partly cloudy	Có mây rải rác
 Paste JSON	Paste JSON
 Paste email & password	Paste email & password
 Paste link	Dán liên kết
+Paste next in queue	Dán mục tiếp theo trong hàng đợi
 Paste on click	Dán khi nhấp
 Pause	Pause
 Pause in games	Tạm dừng khi chơi game
 Pause island	Tạm dừng Đảo
 Paused	Đã tạm dừng
+Peek & Lock + Supercharged Palette	Peek & Lock + Bảng lệnh nâng cấp
 Permission wasn't given	chưa được cấp quyền
 Pick an area or a window, from any app	Chọn một vùng hoặc cửa sổ, từ bất kỳ ứng dụng nào
 Pick any screen pixel as HEX/RGB with magnifier loupe	Lấy mã màu HEX/RGB từ màn hình bằng kính lúp
 Pick color from screen	Lấy màu từ màn hình
 Pill	Viên
+Pin screen region	Ghim vùng màn hình
 Pin to taskbar	Ghim vào thanh tác vụ
 Pin your favorite apps and add live widgets. Drag widgets directly on the Dock to reorder them.	Ghim ứng dụng yêu thích và thêm tiện ích trực tiếp. Kéo ngay trên Dock để sắp xếp.
 Ping latency	Độ trễ (Ping)
@@ -687,6 +692,7 @@ Project	Chiếu
 Push the pointer against the edge to bring the dock back	Đẩy con trỏ vào cạnh màn hình để hiện lại dock
 Quick	Nhanh
 Quick Controls	Quick controls
+Quick Preview in Shelf/Alt+Space, File Locksmith, Always on Top + opacity on Dock, Quicklinks, n <note>, pc, and Ctrl+K.	Xem nhanh trong Kệ/Alt+Space, File Locksmith, Luôn trên cùng + độ mờ trên Dock, Quicklinks, n <ghi chú>, pc và Ctrl+K.
 Quick controls	Quick controls
 Quick countdown presets (5, 15, 25, 60 min) in one click	Quick countdown presets (5, 15, 25, 60 min) in one click
 Quick launcher for notes, Canvas boards and Graph view	Mở nhanh ghi chú, bảng Canvas và chế độ đồ thị
@@ -703,6 +709,8 @@ Quit	Thoát
 RAM	RAM
 Rain	Mưa
 Read	Read
+Read text on screen (Ctrl+Shift+T) with Windows.Media.Ocr + Daily Note, and pin floating snips (Ctrl+Shift+P).	Đọc chữ trên màn hình (Ctrl+Shift+T) bằng Windows.Media.Ocr + Ghi chú hằng ngày và ghim ảnh chụp nổi (Ctrl+Shift+P).
+Read text on screen (OCR)	Đọc văn bản trên màn hình (OCR)
 Reading drives…	Đang đọc ổ đĩa…
 Ready to paste; each one is saved in your Screenshots folder too	Sẵn sàng để dán; mỗi ảnh cũng được lưu vào thư mục Ảnh chụp màn hình
 Recent	Gần đây
@@ -729,6 +737,7 @@ Reset	Reset
 Reset failed: {}	Đặt lại thất bại: {}
 Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.	Đặt con trỏ lên island ở đầu màn hình để mở nó. Nó chạy cùng Windows; điều đó và mọi thứ khác đều nằm trong Cài đặt của nó.
 Restart	Khởi động lại
+Restart PC	Khởi động lại PC
 Restore defaults	Khôi phục mặc định
 Retro split-flap dark tiles for hours and minutes	Retro split-flap dark tiles for hours and minutes
 Reverted to Windows notifications mode.	Reverted to Windows notifications mode.
@@ -768,13 +777,13 @@ Segment	Đoạn
 Segment clock	Segment clock
 Select or create a Markdown note	Select or create a Markdown note
 Semicircular arc battery gauge	Semicircular arc battery gauge
+Sent to shelf	Đã gửi vào kệ
 Sep	Th9
 Set a city in the Widgets tab	Set a city in the Widgets tab
 Set up	Thiết lập
 Set up IMAP App Password in Settings for live inbox sync	Set up IMAP App Password in Settings for live inbox sync
 Setting up	Đang thiết lập
 Settings	Cài đặt
-Settings 2.0 & Multi-DPI polish	Cài đặt 2.0 & tối ưu Multi-DPI
 Settings and clipboard history live here	Cài đặt và lịch sử bảng nhớ tạm được lưu ở đây
 Settings error	Lỗi cài đặt
 Settings exported successfully.	Đã xuất cài đặt thành công.
@@ -800,8 +809,8 @@ Shown when you have more than one; a click switches	Hiện khi có nhiều ngôn
 Shows item count with quick open and empty actions	Hiển thị số mục kèm thao tác mở và dọn nhanh
 Shows when it's muted or in use; a click opens its settings	Hiện khi micrô bị tắt tiếng hoặc đang được dùng. Nhấp để mở cài đặt micrô
 Shrink to a thin line so it never covers tabs	Thu nhỏ thành đường mỏng để không bao giờ che các tab
+Shut down PC	Tắt PC
 Side	Cạnh
-Sidebar search, visible scrollbar, Esc to close, Weather city, Shortcuts guide, Backup/Reset, and smoother animations.	Tìm bên trái, thanh cuộn, Esc, thành phố thời tiết, phím tắt, sao lưu và chuyển động mượt hơn.
 Sign in securely with Google to view, create, and edit events.	Đăng nhập Google an toàn để xem, tạo và sửa sự kiện.
 Sign-in options	Tùy chọn đăng nhập
 Silence Windows notification toasts in one click	Silence Windows notification toasts in one click
@@ -923,6 +932,7 @@ To-dos	To-dos
 Today	Hôm nay
 Today & forecast	Today & forecast
 Today {} to {}	Hôm nay {} đến {}
+Today's daily note	Ghi chú hằng ngày hôm nay
 Today's high and low temperatures with 3-day outlook	Today's high and low temperatures with 3-day outlook
 Today's sunrise and sunset times	Today's sunrise and sunset times
 Todo	Việc cần làm
@@ -979,6 +989,7 @@ Using Windows notifications (no sign-in needed). Optional: connect Gmail directl
 VPN	VPN
 Vault	Vault
 Version {}	Phiên bản {}
+Vertical history near your text cursor with Colors, Format JSON, HTML→MD, Send to Note/Canvas, and Sequential Queue.	Lịch sử dọc gần con trỏ văn bản với Màu sắc, Định dạng JSON, HTML→MD, Gửi đến Ghi chú/Canvas và Hàng đợi tuần tự.
 Violet	Tím
 Visual dot progress for the day, month or year	Tiến trình trực quan của ngày, tháng hoặc năm
 Visual dot progress of the current day	Visual dot progress of the current day
@@ -1023,7 +1034,6 @@ Wi-Fi is off	Wi-Fi đang tắt
 Wi-Fi or cable; a click shows how fast it is	Wi-Fi hoặc cáp; nhấp để xem tốc độ
 Wider while music plays, with the title and artist beside the cover	Rộng hơn khi phát nhạc, có tên bài và nghệ sĩ cạnh ảnh bìa
 Widget	Widget
-Widget Gallery 2.0 & Presets	Thư viện Tiện ích 2.0 & Mẫu sẵn
 Widget gallery	Widget gallery
 Widgets	Tiện ích
 Windows	Windows
@@ -1117,4 +1127,4 @@ there is no app to update	không có ứng dụng để cập nhật
 {}d	{}ng
 {}h	{}g
 {}m	{}p
-↑↓ Navigate  ·  Enter Run  ·  > Commands  ·  Ctrl+Enter Folder  ·  Esc Close	↑↓ Chọn  ·  Enter Mở  ·  > Lệnh  ·  Ctrl+Enter Thư mục  ·  Esc Đóng
+↑↓ Navigate  ·  Enter Run  ·  Ctrl+K Actions  ·  n Note  ·  pc System  ·  > Commands  ·  Esc Close	↑↓ Chọn  ·  Enter Mở  ·  Ctrl+K Thao tác  ·  n Ghi chú  ·  pc Hệ thống  ·  > Lệnh  ·  Esc Đóng

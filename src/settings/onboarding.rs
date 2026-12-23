@@ -907,10 +907,10 @@ impl ModalWin {
         let card_bg = opaque_card_bg(theme);
         let stroke = Rgba(theme.text.0, theme.text.1, theme.text.2, 0x22);
         let items = [
-            ('\u{E77F}', "Clips Flutuante (Alt+V)", "Histórico vertical próximo ao cursor de texto com Cores, Formatar JSON, HTML→MD, envio para Nota/Canvas e Fila Sequencial."),
-            ('\u{E8B7}', "Aurari Studio: Grupos Virtuais e Fluxo", "Subseções virtuais com arrastar-e-soltar na sidebar, Nota do Dia (Hoje), Notas de Reunião e alerta 10 min com Entrar/Nota."),
-            ('\u{E8C1}', "Captura OCR Nativo e Pin na Tela", "Leia texto da tela (Ctrl+Shift+T) com Windows.Media.Ocr + envio para Nota do Dia e fixe recortes flutuantes (Ctrl+Shift+P)."),
-            ('\u{E72E}', "Peek & Lock + Paleta Turbinada", "Prévia rápida na Estante/Alt+Space, File Locksmith, Sempre no topo + opacidade na Dock, Quicklinks, n <nota>, pc e Ctrl+K."),
+            ('\u{E77F}', tr("Floating Clips (Alt+V)"), tr("Vertical history near your text cursor with Colors, Format JSON, HTML→MD, Send to Note/Canvas, and Sequential Queue.")),
+            ('\u{E8B7}', tr("Aurari Studio: Virtual Groups & Flow"), tr("Drag-and-drop virtual subsections in the sidebar, Daily Note (Today), Meeting Notes, and 10-min alerts with Join/Note.")),
+            ('\u{E8C1}', tr("Native OCR Capture & Pin to Screen"), tr("Read text on screen (Ctrl+Shift+T) with Windows.Media.Ocr + Daily Note, and pin floating snips (Ctrl+Shift+P).")),
+            ('\u{E72E}', tr("Peek & Lock + Supercharged Palette"), tr("Quick Preview in Shelf/Alt+Space, File Locksmith, Always on Top + opacity on Dock, Quicklinks, n <note>, pc, and Ctrl+K.")),
         ];
         let mut y = 100.0 + sy;
         for (glyph, title, desc) in items {

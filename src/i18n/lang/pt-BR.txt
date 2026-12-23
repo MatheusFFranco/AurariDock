@@ -1,7 +1,6 @@
 +Weather	+Clima
 +{} more	+{} mais
 1 event	1 evento
-10 new native widgets & tools	10 novos widgets e utilitários nativos
 7 days	7 dias
 A note before events	Um aviso antes dos eventos
 A thin strip at the end of the dock	Uma faixa fina no fim do dock
@@ -61,6 +60,7 @@ Aurari Dock's controls on the island, or Windows' quick settings	Os controles do
 Aurari Dock's own dock	O dock do próprio Aurari Dock
 Aurari Studio	Aurari Studio
 Aurari Studio (Ctrl+Alt+N)	Aurari Studio (Ctrl+Alt+N)
+Aurari Studio: Virtual Groups & Flow	Aurari Studio: Grupos Virtuais e Fluxo
 Auto	Automático
 Auto-hide	Ocultar automaticamente
 Auto-switch profiles	Alternar perfis automaticamente
@@ -141,6 +141,7 @@ Client credentials saved (DPAPI).	Credenciais do cliente salvas (DPAPI).
 Clipboard	Área de transferência
 Clipboard & snippets	Área de transf. e snippets
 Clipboard history	Histórico da área de transferência
+Clipboard history (Alt+V)	Histórico de Clips (Alt+V)
 Clipboard history, screenshots and wallpapers	Histórico da área de transferência, capturas de tela e papéis de parede
 Clipboard settings	Configurações da área de transferência
 Clock	Relógio
@@ -150,6 +151,7 @@ Clock while music plays	Relógio enquanto toca música
 Clocks	Relógios
 Close	Fechar
 Close after leaving	Fechar ao sair
+Close all open apps	Fechar todos os apps abertos
 Close all windows	Fechar todas as janelas
 Close window	Fechar janela
 Closed corners	Cantos (fechada)
@@ -157,7 +159,6 @@ Closed height	Altura (fechada)
 Closed width	Largura (fechada)
 Closing…	Fechando…
 Cloudy	Nublado
-Color Picker (Ctrl+Alt+C), Pixel Ruler, Keep Awake, Power Plan, Bluetooth battery, Ping, and per-app audio mixer.	Conta-gotas (Ctrl+Alt+C), Régua, Tela acesa, Energia, Bateria Bluetooth, Ping e mixer por app.
 Color filters	Filtros de cor
 Color picker	Conta-gotas de cor
 Colors	Cores
@@ -239,6 +240,7 @@ Drag out again anywhere	Arraste para qualquer lugar
 Drag over an area, or click a window  ·  Enter takes everything  ·  Esc	Arraste sobre uma área ou clique em uma janela  ·  Enter captura tudo  ·  Esc
 Drag to measure pixels · Shift snaps axis · Esc	Arraste para medir pixels · Shift trava eixo · Esc
 Drag widget pills directly on the dock to reorder them	Arraste as pílulas direto na dock para reordená-las
+Drag-and-drop virtual subsections in the sidebar, Daily Note (Today), Meeting Notes, and 10-min alerts with Join/Note.	Subseções virtuais com arrastar-e-soltar na sidebar, Nota do Dia (Hoje), Notas de Reunião e alerta 10 min com Entrar/Nota.
 Drive {}	Unidade {}
 Drives	Unidades
 Drizzle	Garoa
@@ -280,7 +282,7 @@ Five-dot segmented battery level	Nível de bateria em cinco pontos
 Flip	Flip
 Flip clock	Relógio Flip
 Floating	Flutuante
-Floating search for apps, files, notes, snippets, calculator, and quick commands from any screen.	Busca flutuante para apps, arquivos, notas, snippets, calculadora e comandos de qualquer tela.
+Floating Clips (Alt+V)	Clips Flutuante (Alt+V)
 Floating shape only	Só na forma flutuante
 Focus	Foco
 Focus session complete — time for a break	Sessão de foco concluída — hora de uma pausa
@@ -373,8 +375,6 @@ Install update	Instalar atualização
 Installed apps	Aplicativos instalados
 Installing. Windows asks for your permission for notifications…	Instalando. O Windows pede sua permissão para notificações…
 Installing…	Instalando…
-Instant Search Palette (Alt+Space)	Buscador Instantâneo (Alt+Espaço)
-Instant search, Active tab, grouped style cards, and one-click presets (Minimalist, Work, Designer, Gamer).	Busca instantânea, aba Ativos, cards agrupados e presets em 1 clique (Minimalista, Trabalho, Designer, Gamer).
 Into Word it needs Office or LibreOffice	Para Word, precisa do Office ou LibreOffice
 Into another format	Para outro formato
 Invalid backup file: {}	Arquivo de backup inválido: {}
@@ -393,6 +393,7 @@ Its settings are kept for the next time.	As configurações ficam guardadas para
 JSON imported — opening browser for Google sign-in…	JSON importado — abrindo navegador para login do Google…
 JSON saved (DPAPI) — opening browser for Google sign-in…	JSON salvo (DPAPI) — abrindo navegador para login do Google…
 Jan	Jan
+Join	Entrar
 Jul	Jul
 Jun	Jun
 Keep awake	Manter tela acesa
@@ -489,6 +490,7 @@ Muted apps	Aplicativos silenciados
 NET	REDE
 NVIDIA GPU temperature monitor	Monitor de temperatura da GPU NVIDIA
 Narrator	Narrador
+Native OCR Capture & Pin to Screen	Captura OCR Nativo e Pin na Tela
 Nearby sharing	Compartilhamento por proximidade
 Needs Office or LibreOffice (free)	Precisa do Office ou LibreOffice (gratuito)
 Needs a password: opening Windows' Wi-Fi list	Requer senha: abrindo a lista de Wi-Fi do Windows
@@ -636,16 +638,19 @@ Partly cloudy	Parcialmente nublado
 Paste JSON	Colar JSON
 Paste email & password	Colar e-mail e senha
 Paste link	Colar link
+Paste next in queue	Colar próximo da fila
 Paste on click	Colar ao clicar
 Pause	Pausar
 Pause in games	Pausar em jogos
 Pause island	Pausar Ilha
 Paused	Pausado
+Peek & Lock + Supercharged Palette	Peek & Lock + Paleta Turbinada
 Permission wasn't given	a permissão não foi concedida
 Pick an area or a window, from any app	Escolha uma área ou janela, em qualquer aplicativo
 Pick any screen pixel as HEX/RGB with magnifier loupe	Capture qualquer cor da tela em HEX/RGB com lupa
 Pick color from screen	Capturar cor da tela
 Pill	Pílula
+Pin screen region	Fixar recorte na tela
 Pin to taskbar	Fixar na barra de tarefas
 Pin your favorite apps and add live widgets. Drag widgets directly on the Dock to reorder them.	Fixe seus apps favoritos e adicione widgets ao vivo. Arraste os widgets direto na Dock para reordenar.
 Ping latency	Latência (Ping)
@@ -687,6 +692,7 @@ Project	Projetar
 Push the pointer against the edge to bring the dock back	Empurre o ponteiro contra a borda para trazer o dock de volta
 Quick	Rápida
 Quick Controls	Controles rápidos
+Quick Preview in Shelf/Alt+Space, File Locksmith, Always on Top + opacity on Dock, Quicklinks, n <note>, pc, and Ctrl+K.	Prévia rápida na prateleira/Alt+Space, File Locksmith, Sempre no topo + opacidade na Dock, Quicklinks, n <nota>, pc e Ctrl+K.
 Quick controls	Controles rápidos
 Quick countdown presets (5, 15, 25, 60 min) in one click	Atalhos rápidos de timer (5, 15, 25, 60 min) em um clique
 Quick launcher for notes, Canvas boards and Graph view	Atalho rápido para notas, Canvas e Grafo
@@ -703,6 +709,8 @@ Quit	Sair
 RAM	RAM
 Rain	Chuva
 Read	Ler
+Read text on screen (Ctrl+Shift+T) with Windows.Media.Ocr + Daily Note, and pin floating snips (Ctrl+Shift+P).	Leia texto da tela (Ctrl+Shift+T) com Windows.Media.Ocr + envio para Nota do Dia e fixe recortes flutuantes (Ctrl+Shift+P).
+Read text on screen (OCR)	Ler texto na tela (OCR)
 Reading drives…	Lendo discos…
 Ready to paste; each one is saved in your Screenshots folder too	Prontas para colar; cada uma também é salva na sua pasta Capturas de Tela
 Recent	Recentes
@@ -729,6 +737,7 @@ Reset	Zerar
 Reset failed: {}	Falha ao restaurar: {}
 Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.	Passe o mouse sobre a Ilha no topo da tela para abri-la. O app inicia com o Windows; você pode ajustar tudo nas Configurações.
 Restart	Reiniciar
+Restart PC	Reiniciar PC
 Restore defaults	Restaurar padrões
 Retro split-flap dark tiles for hours and minutes	Cartões retrô escuros para horas e minutos
 Reverted to Windows notifications mode.	Modo de notificações do Windows restaurado.
@@ -768,13 +777,13 @@ Segment	Segmento
 Segment clock	Relógio de 7 segmentos
 Select or create a Markdown note	Selecione ou crie uma nota Markdown
 Semicircular arc battery gauge	Medidor semicircular de bateria
+Sent to shelf	Enviado para a prateleira
 Sep	Set
 Set a city in the Widgets tab	Defina uma cidade na aba Widgets
 Set up	Configurar
 Set up IMAP App Password in Settings for live inbox sync	Configure a Senha de App IMAP em Configurações para sincronizar ao vivo
 Setting up	Configurando
 Settings	Configurações
-Settings 2.0 & Multi-DPI polish	Configurações 2.0 e refinamento Multi-DPI
 Settings and clipboard history live here	As configurações e o histórico da área de transferência ficam aqui
 Settings error	Erro nas configurações
 Settings exported successfully.	Configurações exportadas com sucesso.
@@ -800,8 +809,8 @@ Shown when you have more than one; a click switches	Aparece se houver vários id
 Shows item count with quick open and empty actions	Mostra a contagem de itens com ações rápidas para abrir e esvaziar
 Shows when it's muted or in use; a click opens its settings	Aparece se o microfone estiver em uso ou sem som. Clique para abrir as configurações dele
 Shrink to a thin line so it never covers tabs	Encolher para uma linha fina e nunca cobrir abas
+Shut down PC	Desligar PC
 Side	Lado
-Sidebar search, visible scrollbar, Esc to close, Weather city, Shortcuts guide, Backup/Reset, and smoother animations.	Busca lateral, barra de rolagem, Esc, cidade do clima, guia de atalhos, backup/padrões e animações fluidas.
 Sign in securely with Google to view, create, and edit events.	Entre com segurança usando sua conta Google para ver, criar e editar eventos.
 Sign-in options	Opções de entrada
 Silence Windows notification toasts in one click	Silencie avisos do Windows em um clique
@@ -923,6 +932,7 @@ To-dos	Tarefas
 Today	Hoje
 Today & forecast	Hoje e previsão
 Today {} to {}	Hoje de {} a {}
+Today's daily note	Nota do dia de hoje
 Today's high and low temperatures with 3-day outlook	Máxima e mínima de hoje com previsão de 3 dias
 Today's sunrise and sunset times	Horários de nascer e pôr do sol de hoje
 Todo	Tarefas
@@ -979,6 +989,7 @@ Using Windows notifications (no sign-in needed). Optional: connect Gmail directl
 VPN	VPN
 Vault	Pasta de notas
 Version {}	Versão {}
+Vertical history near your text cursor with Colors, Format JSON, HTML→MD, Send to Note/Canvas, and Sequential Queue.	Histórico vertical próximo ao cursor de texto com Cores, Formatar JSON, HTML→MD, envio para Nota/Canvas e Fila Sequencial.
 Violet	Violeta
 Visual dot progress for the day, month or year	Progresso visual em pontos do dia, mês ou ano
 Visual dot progress of the current day	Progresso visual em pontos do dia atual
@@ -1023,7 +1034,6 @@ Wi-Fi is off	O Wi-Fi está desativado
 Wi-Fi or cable; a click shows how fast it is	Wi-Fi ou cabo. Clique para ver a velocidade da rede
 Wider while music plays, with the title and artist beside the cover	Mais larga enquanto toca música, com o título e o artista ao lado da capa
 Widget	Widget
-Widget Gallery 2.0 & Presets	Galeria de Widgets 2.0 e Presets
 Widget gallery	Galeria de widgets
 Widgets	Widgets
 Windows	Windows
@@ -1117,4 +1127,4 @@ there is no app to update	não há aplicativo para atualizar
 {}d	{}d
 {}h	{}h
 {}m	{}min
-↑↓ Navigate  ·  Enter Run  ·  > Commands  ·  Ctrl+Enter Folder  ·  Esc Close	↑↓ Navegar  ·  Enter Abrir  ·  > Comandos  ·  Ctrl+Enter Pasta  ·  Esc Fechar
+↑↓ Navigate  ·  Enter Run  ·  Ctrl+K Actions  ·  n Note  ·  pc System  ·  > Commands  ·  Esc Close	↑↓ Navegar  ·  Enter Executar  ·  Ctrl+K Ações  ·  n Nota  ·  pc Sistema  ·  > Comandos  ·  Esc Fechar

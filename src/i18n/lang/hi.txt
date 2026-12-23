@@ -1,7 +1,6 @@
 +Weather	+मौसम
 +{} more	+{} और
 1 event	1 इवेंट
-10 new native widgets & tools	10 नए नेटिव विजेट और टूल
 7 days	7 दिन
 A note before events	इवेंट से पहले रिमाइंडर
 A thin strip at the end of the dock	डॉक के अंत में एक पतली पट्टी
@@ -61,6 +60,7 @@ Aurari Dock's controls on the island, or Windows' quick settings	आइलैं
 Aurari Dock's own dock	Aurari Dock का अपना डॉक
 Aurari Studio	Aurari Studio
 Aurari Studio (Ctrl+Alt+N)	Aurari Studio (Ctrl+Alt+N)
+Aurari Studio: Virtual Groups & Flow	Aurari Studio: वर्चुअल समूह और फ़्लो
 Auto	स्वतः
 Auto-hide	स्वतः छिपाएँ
 Auto-switch profiles	Auto-switch profiles
@@ -141,6 +141,7 @@ Client credentials saved (DPAPI).	Client credentials saved (DPAPI).
 Clipboard	क्लिपबोर्ड
 Clipboard & snippets	क्लिपबोर्ड और स्निपेट
 Clipboard history	क्लिपबोर्ड इतिहास
+Clipboard history (Alt+V)	क्लिपबोर्ड इतिहास (Alt+V)
 Clipboard history, screenshots and wallpapers	क्लिपबोर्ड इतिहास, स्क्रीनशॉट और वॉलपेपर
 Clipboard settings	क्लिपबोर्ड सेटिंग्स
 Clock	घड़ी
@@ -150,6 +151,7 @@ Clock while music plays	संगीत चलते समय घड़ी
 Clocks	Clocks
 Close	बंद करें
 Close after leaving	हटने के बाद बंद करें
+Close all open apps	सभी खुले ऐप्स बंद करें
 Close all windows	सभी विंडो बंद करें
 Close window	विंडो बंद करें
 Closed corners	बंद होने पर कोने
@@ -157,7 +159,6 @@ Closed height	बंद होने पर ऊँचाई
 Closed width	बंद होने पर चौड़ाई
 Closing…	बंद हो रहा है…
 Cloudy	बादल
-Color Picker (Ctrl+Alt+C), Pixel Ruler, Keep Awake, Power Plan, Bluetooth battery, Ping, and per-app audio mixer.	कलर पिकर (Ctrl+Alt+C), पिक्सेल रूलर, स्क्रीन जगाए रखें, पावर प्लान, Bluetooth बैटरी, पिंग और ऐप मिक्सर।
 Color filters	रंग फ़िल्टर
 Color picker	कलर पिकर
 Colors	रंग
@@ -239,6 +240,7 @@ Drag out again anywhere	Drag out again anywhere
 Drag over an area, or click a window  ·  Enter takes everything  ·  Esc	किसी क्षेत्र पर खींचें या विंडो क्लिक करें  ·  Enter: पूरी स्क्रीन  ·  Esc
 Drag to measure pixels · Shift snaps axis · Esc	पिक्सेल मापने के लिए खींचें · Shift अक्ष स्थिर रखे · Esc
 Drag widget pills directly on the dock to reorder them	Drag widget pills directly on the dock to reorder them
+Drag-and-drop virtual subsections in the sidebar, Daily Note (Today), Meeting Notes, and 10-min alerts with Join/Note.	साइडबार में ड्रैग-एंड-ड्रॉप वर्चुअल समूह, दैनिक नोट (आज), मीटिंग नोट्स और जुड़ें/नोट बटन वाले 10 मिनट पहले अलर्ट।
 Drive {}	ड्राइव {}
 Drives	ड्राइव
 Drizzle	बूँदाबाँदी
@@ -280,7 +282,7 @@ Five-dot segmented battery level	Five-dot segmented battery level
 Flip	फ़्लिप
 Flip clock	Flip clock
 Floating	तैरता हुआ
-Floating search for apps, files, notes, snippets, calculator, and quick commands from any screen.	किसी भी स्क्रीन से ऐप्स, फ़ाइलों, नोट्स, स्निपेट, कैलकुलेटर और कमांड की खोज।
+Floating Clips (Alt+V)	फ़्लोटिंग क्लिप्स (Alt+V)
 Floating shape only	केवल तैरते आकार के लिए
 Focus	Focus
 Focus session complete — time for a break	Focus session complete — time for a break
@@ -373,8 +375,6 @@ Install update	अपडेट इंस्टॉल करें
 Installed apps	इंस्टॉल किए गए ऐप्स
 Installing. Windows asks for your permission for notifications…	इंस्टॉल हो रहा है। Windows सूचनाओं के लिए आपकी अनुमति माँगेगा…
 Installing…	इंस्टॉल हो रहा है…
-Instant Search Palette (Alt+Space)	त्वरित खोज पैलेट (Alt+Space)
-Instant search, Active tab, grouped style cards, and one-click presets (Minimalist, Work, Designer, Gamer).	त्वरित खोज, सक्रिय टैब, समूहीकृत स्टाइल कार्ड और एक-क्लिक प्रीसेट।
 Into Word it needs Office or LibreOffice	Word में बदलने के लिए Office या LibreOffice चाहिए
 Into another format	दूसरे फ़ॉर्मेट में
 Invalid backup file: {}	अमान्य बैकअप फ़ाइल: {}
@@ -393,6 +393,7 @@ Its settings are kept for the next time.	इसकी सेटिंग्स �
 JSON imported — opening browser for Google sign-in…	JSON imported — opening browser for Google sign-in…
 JSON saved (DPAPI) — opening browser for Google sign-in…	JSON saved (DPAPI) — opening browser for Google sign-in…
 Jan	जनवरी
+Join	जुड़ें
 Jul	जुलाई
 Jun	जून
 Keep awake	स्क्रीन जगाए रखें
@@ -489,6 +490,7 @@ Muted apps	म्यूट किए गए ऐप्स
 NET	नेटवर्क
 NVIDIA GPU temperature monitor	NVIDIA GPU तापमान मॉनिटर
 Narrator	कथावाचक
+Native OCR Capture & Pin to Screen	नेटिव OCR कैप्चर और स्क्रीन पिन
 Nearby sharing	आस-पास साझाकरण
 Needs Office or LibreOffice (free)	Office या LibreOffice (निःशुल्क) चाहिए
 Needs a password: opening Windows' Wi-Fi list	पासवर्ड चाहिए: Windows की Wi-Fi सूची खोली जा रही है
@@ -636,16 +638,19 @@ Partly cloudy	आंशिक बादल
 Paste JSON	Paste JSON
 Paste email & password	Paste email & password
 Paste link	लिंक पेस्ट करें
+Paste next in queue	कतार का अगला पेस्ट करें
 Paste on click	क्लिक पर पेस्ट करें
 Pause	Pause
 Pause in games	गेम में रोकें
 Pause island	आइलैंड रोकें
 Paused	रुका हुआ
+Peek & Lock + Supercharged Palette	Peek & Lock + उन्नत पैलेट
 Permission wasn't given	अनुमति नहीं दी गई
 Pick an area or a window, from any app	किसी भी ऐप से क्षेत्र या विंडो चुनें
 Pick any screen pixel as HEX/RGB with magnifier loupe	मैग्निफ़ायर के साथ स्क्रीन से HEX/RGB रंग चुनें
 Pick color from screen	स्क्रीन से रंग चुनें
 Pill	पिल
+Pin screen region	स्क्रीन क्षेत्र पिन करें
 Pin to taskbar	टास्कबार पर पिन करें
 Pin your favorite apps and add live widgets. Drag widgets directly on the Dock to reorder them.	अपने पसंदीदा ऐप पिन करें और लाइव विजेट जोड़ें। क्रम बदलने के लिए ड्रैग करें।
 Ping latency	पिंग लेटेंसी
@@ -687,6 +692,7 @@ Project	प्रोजेक्ट
 Push the pointer against the edge to bring the dock back	डॉक वापस लाने के लिए पॉइंटर को किनारे पर ले जाएँ
 Quick	तेज़
 Quick Controls	Quick controls
+Quick Preview in Shelf/Alt+Space, File Locksmith, Always on Top + opacity on Dock, Quicklinks, n <note>, pc, and Ctrl+K.	शेल्फ़/Alt+Space में त्वरित पूर्वावलोकन, File Locksmith, हमेशा ऊपर + Dock पारदर्शिता, Quicklinks, n <नोट>, pc और Ctrl+K।
 Quick controls	Quick controls
 Quick countdown presets (5, 15, 25, 60 min) in one click	Quick countdown presets (5, 15, 25, 60 min) in one click
 Quick launcher for notes, Canvas boards and Graph view	नोट्स, Canvas और ग्राफ़ व्यू के लिए त्वरित शॉर्टकट
@@ -703,6 +709,8 @@ Quit	बाहर निकलें
 RAM	RAM
 Rain	बारिश
 Read	Read
+Read text on screen (Ctrl+Shift+T) with Windows.Media.Ocr + Daily Note, and pin floating snips (Ctrl+Shift+P).	Windows.Media.Ocr से स्क्रीन टेक्स्ट पढ़ें (Ctrl+Shift+T) + दैनिक नोट में भेजें, और फ़्लोटिंग स्निप पिन करें (Ctrl+Shift+P)।
+Read text on screen (OCR)	स्क्रीन पर टेक्स्ट पढ़ें (OCR)
 Reading drives…	ड्राइव पढ़ रहे हैं…
 Ready to paste; each one is saved in your Screenshots folder too	पेस्ट के लिए तैयार; हर एक आपके Screenshots फ़ोल्डर में भी सहेजा जाता है
 Recent	हाल के
@@ -729,6 +737,7 @@ Reset	Reset
 Reset failed: {}	रीसेट विफल: {}
 Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.	इसे खोलने के लिए स्क्रीन के ऊपर आइलैंड पर पॉइंटर रखें। यह Windows के साथ शुरू होता है; यह और बाकी सब इसकी सेटिंग्स में है।
 Restart	पुनः प्रारंभ करें
+Restart PC	PC रीस्टार्ट करें
 Restore defaults	डिफ़ॉल्ट बहाल करें
 Retro split-flap dark tiles for hours and minutes	Retro split-flap dark tiles for hours and minutes
 Reverted to Windows notifications mode.	Reverted to Windows notifications mode.
@@ -768,13 +777,13 @@ Segment	सेगमेंट
 Segment clock	Segment clock
 Select or create a Markdown note	Select or create a Markdown note
 Semicircular arc battery gauge	Semicircular arc battery gauge
+Sent to shelf	शेल्फ़ में भेजा गया
 Sep	सितंबर
 Set a city in the Widgets tab	Set a city in the Widgets tab
 Set up	सेट अप करें
 Set up IMAP App Password in Settings for live inbox sync	Set up IMAP App Password in Settings for live inbox sync
 Setting up	सेट अप हो रहा है
 Settings	सेटिंग्स
-Settings 2.0 & Multi-DPI polish	सेटिंग्स 2.0 और Multi-DPI सुधार
 Settings and clipboard history live here	सेटिंग्स और क्लिपबोर्ड इतिहास यहाँ रहते हैं
 Settings error	सेटिंग्स त्रुटि
 Settings exported successfully.	सेटिंग्स सफलतापूर्वक निर्यात की गईं।
@@ -800,8 +809,8 @@ Shown when you have more than one; a click switches	एक से ज़्य�
 Shows item count with quick open and empty actions	आइटम गिनती और तुरंत खोलने व खाली करने के विकल्प दिखाता है
 Shows when it's muted or in use; a click opens its settings	माइक्रोफ़ोन म्यूट या इस्तेमाल में होने पर दिखता है। इसकी सेटिंग्स खोलने के लिए क्लिक करें
 Shrink to a thin line so it never covers tabs	पतली लाइन में सिमट जाए ताकि टैब कभी न ढकें
+Shut down PC	PC बंद करें
 Side	किनारा
-Sidebar search, visible scrollbar, Esc to close, Weather city, Shortcuts guide, Backup/Reset, and smoother animations.	साइडबार खोज, स्क्रॉलबार, Esc, मौसम शहर, शॉर्टकट गाइड, बैकअप/रीसेट और सहज एनिमेशन।
 Sign in securely with Google to view, create, and edit events.	ईवेंट देखने, बनाने और संपादित करने के लिए Google से सुरक्षित लॉगिन करें।
 Sign-in options	साइन-इन विकल्प
 Silence Windows notification toasts in one click	Silence Windows notification toasts in one click
@@ -923,6 +932,7 @@ To-dos	To-dos
 Today	आज
 Today & forecast	Today & forecast
 Today {} to {}	आज {} से {}
+Today's daily note	आज का दैनिक नोट
 Today's high and low temperatures with 3-day outlook	Today's high and low temperatures with 3-day outlook
 Today's sunrise and sunset times	Today's sunrise and sunset times
 Todo	कार्य सूची
@@ -979,6 +989,7 @@ Using Windows notifications (no sign-in needed). Optional: connect Gmail directl
 VPN	VPN
 Vault	Vault
 Version {}	संस्करण {}
+Vertical history near your text cursor with Colors, Format JSON, HTML→MD, Send to Note/Canvas, and Sequential Queue.	टेक्स्ट कर्सर के पास रंग, JSON फ़ॉर्मेट, HTML→MD, नोट/कैनवास में भेजने और क्रमिक कतार सहित लंबवत इतिहास।
 Violet	बैंगनी
 Visual dot progress for the day, month or year	दिन, महीने या वर्ष की विज़ुअल प्रगति
 Visual dot progress of the current day	Visual dot progress of the current day
@@ -1023,7 +1034,6 @@ Wi-Fi is off	Wi-Fi बंद है
 Wi-Fi or cable; a click shows how fast it is	Wi-Fi या केबल कनेक्शन की गति देखने के लिए क्लिक करें
 Wider while music plays, with the title and artist beside the cover	संगीत चलते समय चौड़ा, कवर के पास गाने का नाम और कलाकार के साथ
 Widget	Widget
-Widget Gallery 2.0 & Presets	विजेट गैलरी 2.0 और प्रीसेट
 Widget gallery	Widget gallery
 Widgets	विजेट
 Windows	Windows
@@ -1117,4 +1127,4 @@ there is no app to update	अपडेट करने के लिए को�
 {}d	{}दि
 {}h	{}घं
 {}m	{}मि
-↑↓ Navigate  ·  Enter Run  ·  > Commands  ·  Ctrl+Enter Folder  ·  Esc Close	↑↓ नेविगेट  ·  Enter चलाएँ  ·  > कमांड  ·  Ctrl+Enter फ़ोल्डर  ·  Esc बंद
+↑↓ Navigate  ·  Enter Run  ·  Ctrl+K Actions  ·  n Note  ·  pc System  ·  > Commands  ·  Esc Close	↑↓ नेविगेट  ·  Enter चलाएँ  ·  Ctrl+K क्रियाएँ  ·  n नोट  ·  pc सिस्टम  ·  > कमांड  ·  Esc बंद

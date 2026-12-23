@@ -258,7 +258,7 @@ pub fn draw_interactive(p: &mut Painter, r: RectF, k: &PopupKind, hits: &mut Vec
     if let PopupKind::Meeting { title: mtitle, when, url } = k {
         let btn_h = 26.0;
         let btn_y = r.y + (r.h - btn_h) / 2.0;
-        let note_lbl = tr("Nota");
+        let note_lbl = tr("Note");
         let note_st = TextStyle { size: 11.5, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() };
         let nw = (p.text_width(note_lbl, &note_st).ceil() + 18.0).max(54.0);
         let note_r = RectF { x: right_edge - nw, y: btn_y, w: nw, h: btn_h };
@@ -276,7 +276,7 @@ pub fn draw_interactive(p: &mut Painter, r: RectF, k: &PopupKind, hits: &mut Vec
         right_edge = note_r.x - 6.0;
 
         if let Some(u) = url {
-            let join_lbl = tr("Entrar");
+            let join_lbl = tr("Join");
             let join_st = TextStyle { size: 11.5, weight: 700, color: Rgba(0x10, 0x12, 0x18, 0xFF), align: Align::Center, ..TextStyle::default() };
             let jw = (p.text_width(join_lbl, &join_st).ceil() + 20.0).max(60.0);
             let join_r = RectF { x: right_edge - jw, y: btn_y, w: jw, h: btn_h };

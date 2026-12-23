@@ -1,7 +1,6 @@
 +Weather	+Hava
 +{} more	+{} daha
 1 event	1 etkinlik
-10 new native widgets & tools	10 yeni yerel araç ve yardımcı
 7 days	7 gün
 A note before events	Etkinliklerden önce hatırlatma
 A thin strip at the end of the dock	Dock'un sonunda ince bir şerit
@@ -61,6 +60,7 @@ Aurari Dock's controls on the island, or Windows' quick settings	Adadaki Aurari 
 Aurari Dock's own dock	Aurari Dock'ün kendi dock'u
 Aurari Studio	Aurari Studio
 Aurari Studio (Ctrl+Alt+N)	Aurari Studio (Ctrl+Alt+N)
+Aurari Studio: Virtual Groups & Flow	Aurari Studio: Sanal Gruplar ve Akış
 Auto	Otomatik
 Auto-hide	Otomatik gizle
 Auto-switch profiles	Auto-switch profiles
@@ -141,6 +141,7 @@ Client credentials saved (DPAPI).	Client credentials saved (DPAPI).
 Clipboard	Pano
 Clipboard & snippets	Pano ve parçacıklar
 Clipboard history	Pano geçmişi
+Clipboard history (Alt+V)	Pano geçmişi (Alt+V)
 Clipboard history, screenshots and wallpapers	Pano geçmişi, ekran görüntüleri ve duvar kağıtları
 Clipboard settings	Pano ayarları
 Clock	Saat
@@ -150,6 +151,7 @@ Clock while music plays	Müzik çalarken saat
 Clocks	Clocks
 Close	Kapat
 Close after leaving	Ayrılınca kapanma süresi
+Close all open apps	Açık tüm uygulamaları kapat
 Close all windows	Tüm pencereleri kapat
 Close window	Pencereyi kapat
 Closed corners	Köşeler (kapalı)
@@ -157,7 +159,6 @@ Closed height	Yükseklik (kapalı)
 Closed width	Genişlik (kapalı)
 Closing…	Kapatılıyor…
 Cloudy	Bulutlu
-Color Picker (Ctrl+Alt+C), Pixel Ruler, Keep Awake, Power Plan, Bluetooth battery, Ping, and per-app audio mixer.	Renk seçici (Ctrl+Alt+C), Piksel cetveli, Uyanık tut, Güç planı, Bluetooth pili, Ping ve ses karıştırıcı.
 Color filters	Renk filtreleri
 Color picker	Renk seçici
 Colors	Renkler
@@ -239,6 +240,7 @@ Drag out again anywhere	Drag out again anywhere
 Drag over an area, or click a window  ·  Enter takes everything  ·  Esc	Alan seçin veya pencereye tıklayın  ·  Enter tüm ekranı yakalar  ·  Esc
 Drag to measure pixels · Shift snaps axis · Esc	Piksel ölçmek için sürükle · Shift ekseni kilitler · Esc
 Drag widget pills directly on the dock to reorder them	Drag widget pills directly on the dock to reorder them
+Drag-and-drop virtual subsections in the sidebar, Daily Note (Today), Meeting Notes, and 10-min alerts with Join/Note.	Kenar çubuğunda sürükle-bırak sanal alt bölümler, Günlük Not (Bugün), Toplantı Notları ve Katıl/Not düğmeli 10 dk uyarıları.
 Drive {}	Sürücü {}
 Drives	Sürücüler
 Drizzle	Çisenti
@@ -280,7 +282,7 @@ Five-dot segmented battery level	Five-dot segmented battery level
 Flip	Flip
 Flip clock	Flip clock
 Floating	Yüzen
-Floating search for apps, files, notes, snippets, calculator, and quick commands from any screen.	Her ekrandan uygulama, dosya, not, parçacık, hesap makinesi ve komut araması.
+Floating Clips (Alt+V)	Kayan Clips (Alt+V)
 Floating shape only	Yalnızca yüzen biçimde
 Focus	Focus
 Focus session complete — time for a break	Focus session complete — time for a break
@@ -373,8 +375,6 @@ Install update	Güncellemeyi yükle
 Installed apps	Yüklü uygulamalar
 Installing. Windows asks for your permission for notifications…	Yükleniyor. Windows bildirimler için izninizi istiyor…
 Installing…	Yükleniyor…
-Instant Search Palette (Alt+Space)	Hızlı Arama Paleti (Alt+Space)
-Instant search, Active tab, grouped style cards, and one-click presets (Minimalist, Work, Designer, Gamer).	Anlık arama, Etkin sekmesi, gruplanmış stiller ve tek tıkla hazır ayarlar.
 Into Word it needs Office or LibreOffice	Word'e dönüştürmek için Office veya LibreOffice gerekir
 Into another format	Başka bir biçime
 Invalid backup file: {}	Geçersiz yedek dosyası: {}
@@ -393,6 +393,7 @@ Its settings are kept for the next time.	Ayarları bir sonraki sefer için sakla
 JSON imported — opening browser for Google sign-in…	JSON imported — opening browser for Google sign-in…
 JSON saved (DPAPI) — opening browser for Google sign-in…	JSON saved (DPAPI) — opening browser for Google sign-in…
 Jan	Oca
+Join	Katıl
 Jul	Tem
 Jun	Haz
 Keep awake	Uyanık tut
@@ -489,6 +490,7 @@ Muted apps	Sessize alınan uygulamalar
 NET	AĞ
 NVIDIA GPU temperature monitor	NVIDIA GPU sıcaklık göstergesi
 Narrator	Ekran Okuyucusu
+Native OCR Capture & Pin to Screen	Yerleşik OCR Yakalama ve Ekrana Sabitleme
 Nearby sharing	Yakındaki paylaşım
 Needs Office or LibreOffice (free)	Office veya LibreOffice (ücretsiz) gerekir
 Needs a password: opening Windows' Wi-Fi list	Parola gerekiyor: Windows Wi-Fi listesi açılıyor
@@ -636,16 +638,19 @@ Partly cloudy	Parçalı bulutlu
 Paste JSON	Paste JSON
 Paste email & password	Paste email & password
 Paste link	Bağlantıyı yapıştır
+Paste next in queue	Sıradakini yapıştır
 Paste on click	Tıklayınca yapıştır
 Pause	Pause
 Pause in games	Oyunlarda duraklat
 Pause island	Adayı duraklat
 Paused	Duraklatıldı
+Peek & Lock + Supercharged Palette	Peek & Lock + Gelişmiş Palet
 Permission wasn't given	izin verilmedi
 Pick an area or a window, from any app	Herhangi bir uygulamadan bir alan veya pencere seçin
 Pick any screen pixel as HEX/RGB with magnifier loupe	Büyüteçle ekrandan herhangi bir pikseli HEX/RGB al
 Pick color from screen	Ekrandan renk seç
 Pill	Hap
+Pin screen region	Ekran bölgesini sabitle
 Pin to taskbar	Görev çubuğuna sabitle
 Pin your favorite apps and add live widgets. Drag widgets directly on the Dock to reorder them.	Favori uygulamalarınızı sabitleyin ve canlı widget'lar ekleyin. Sürükleyerek sıralayın.
 Ping latency	Ping gecikmesi
@@ -687,6 +692,7 @@ Project	Yansıt
 Push the pointer against the edge to bring the dock back	Dock'u geri getirmek için işaretçiyi kenara doğru itin
 Quick	Hızlı
 Quick Controls	Quick controls
+Quick Preview in Shelf/Alt+Space, File Locksmith, Always on Top + opacity on Dock, Quicklinks, n <note>, pc, and Ctrl+K.	Raf/Alt+Space'te Hızlı Önizleme, File Locksmith, Her Zaman Üstte + Dock saydamlığı, Quicklinks, n <not>, pc ve Ctrl+K.
 Quick controls	Quick controls
 Quick countdown presets (5, 15, 25, 60 min) in one click	Quick countdown presets (5, 15, 25, 60 min) in one click
 Quick launcher for notes, Canvas boards and Graph view	Notlar, Canvas ve Grafik görünümüne hızlı erişim
@@ -703,6 +709,8 @@ Quit	Çıkış
 RAM	RAM
 Rain	Yağmur
 Read	Read
+Read text on screen (Ctrl+Shift+T) with Windows.Media.Ocr + Daily Note, and pin floating snips (Ctrl+Shift+P).	Windows.Media.Ocr ile ekran metnini oku (Ctrl+Shift+T) + Günlük Not ve kayan ekran kesitlerini sabitle (Ctrl+Shift+P).
+Read text on screen (OCR)	Ekrandaki metni oku (OCR)
 Reading drives…	Sürücüler okunuyor…
 Ready to paste; each one is saved in your Screenshots folder too	Yapıştırmaya hazır; her biri Ekran Görüntüleri klasörünüze de kaydedilir
 Recent	Son kullanılanlar
@@ -729,6 +737,7 @@ Reset	Reset
 Reset failed: {}	Sıfırlama başarısız: {}
 Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.	Açmak için işaretçiyi ekranın üstündeki adanın üzerinde bekletin. Windows ile başlar; bu ve diğer her şey Ayarlar'dadır.
 Restart	Yeniden başlat
+Restart PC	Bilgisayarı yeniden başlat
 Restore defaults	Varsayılanlara dön
 Retro split-flap dark tiles for hours and minutes	Retro split-flap dark tiles for hours and minutes
 Reverted to Windows notifications mode.	Reverted to Windows notifications mode.
@@ -768,13 +777,13 @@ Segment	Segment
 Segment clock	Segment clock
 Select or create a Markdown note	Select or create a Markdown note
 Semicircular arc battery gauge	Semicircular arc battery gauge
+Sent to shelf	Rafa gönderildi
 Sep	Eyl
 Set a city in the Widgets tab	Set a city in the Widgets tab
 Set up	Ayarla
 Set up IMAP App Password in Settings for live inbox sync	Set up IMAP App Password in Settings for live inbox sync
 Setting up	Ayarlanıyor
 Settings	Ayarlar
-Settings 2.0 & Multi-DPI polish	Ayarlar 2.0 ve Multi-DPI iyileştirmeleri
 Settings and clipboard history live here	Ayarlar ve pano geçmişi burada durur
 Settings error	Ayar hatası
 Settings exported successfully.	Ayarlar başarıyla dışa aktarıldı.
@@ -800,8 +809,8 @@ Shown when you have more than one; a click switches	Birden fazla klavye dili var
 Shows item count with quick open and empty actions	Öğe sayısını ve hızlı açma/boşaltma işlemlerini gösterir
 Shows when it's muted or in use; a click opens its settings	Mikrofon sessizdeyken veya kullanımdayken görünür. Ayarları açmak için tıklayın
 Shrink to a thin line so it never covers tabs	Sekmelerin üzerini örtmemek için ince bir çizgiye dönüşür
+Shut down PC	Bilgisayarı kapat
 Side	Kenar
-Sidebar search, visible scrollbar, Esc to close, Weather city, Shortcuts guide, Backup/Reset, and smoother animations.	Kenar çubuğu araması, kaydırma çubuğu, Esc, hava şehri, kısayol rehberi, yedekleme ve akıcı animasyonlar.
 Sign in securely with Google to view, create, and edit events.	Etkinlikleri görmek, oluşturmak ve düzenlemek için Google ile giriş yapın.
 Sign-in options	Oturum açma seçenekleri
 Silence Windows notification toasts in one click	Silence Windows notification toasts in one click
@@ -923,6 +932,7 @@ To-dos	To-dos
 Today	Bugün
 Today & forecast	Today & forecast
 Today {} to {}	Bugün {} / {}
+Today's daily note	Bugünün günlük notu
 Today's high and low temperatures with 3-day outlook	Today's high and low temperatures with 3-day outlook
 Today's sunrise and sunset times	Today's sunrise and sunset times
 Todo	Yapılacaklar
@@ -979,6 +989,7 @@ Using Windows notifications (no sign-in needed). Optional: connect Gmail directl
 VPN	VPN
 Vault	Vault
 Version {}	Sürüm {}
+Vertical history near your text cursor with Colors, Format JSON, HTML→MD, Send to Note/Canvas, and Sequential Queue.	Metin imlecinin yanında Renkler, JSON biçimlendirme, HTML→MD, Not/Tuval'e gönderme ve Sıralı Kuyruk içeren dikey geçmiş.
 Violet	Mor
 Visual dot progress for the day, month or year	Gün, ay veya yıl için görsel ilerleme
 Visual dot progress of the current day	Visual dot progress of the current day
@@ -1023,7 +1034,6 @@ Wi-Fi is off	Wi-Fi kapalı
 Wi-Fi or cable; a click shows how fast it is	Wi-Fi veya kablolu bağlantı hızını görmek için tıklayın
 Wider while music plays, with the title and artist beside the cover	Müzik çalarken daha geniş; kapağın yanında şarkı adı ve sanatçı
 Widget	Widget
-Widget Gallery 2.0 & Presets	Araç Galerisi 2.0 ve Hazır Ayarlar
 Widget gallery	Widget gallery
 Widgets	Pencere öğeleri
 Windows	Windows
@@ -1117,4 +1127,4 @@ there is no app to update	güncellenecek uygulama yok
 {}d	{} g
 {}h	{} sa
 {}m	{} dk
-↑↓ Navigate  ·  Enter Run  ·  > Commands  ·  Ctrl+Enter Folder  ·  Esc Close	↑↓ Gezin  ·  Enter Çalıştır  ·  > Komutlar  ·  Ctrl+Enter Klasör  ·  Esc Kapat
+↑↓ Navigate  ·  Enter Run  ·  Ctrl+K Actions  ·  n Note  ·  pc System  ·  > Commands  ·  Esc Close	↑↓ Gezin  ·  Enter Çalıştır  ·  Ctrl+K Eylemler  ·  n Not  ·  pc Sistem  ·  > Komutlar  ·  Esc Kapat

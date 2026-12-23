@@ -1,7 +1,6 @@
 +Weather	+天気
 +{} more	+{} 件
 1 event	1 件の予定
-10 new native widgets & tools	10種類の新規ネイティブウィジェットとツール
 7 days	7日間
 A note before events	予定の前に通知
 A thin strip at the end of the dock	ドックの端にある細いバー
@@ -61,6 +60,7 @@ Aurari Dock's controls on the island, or Windows' quick settings	アイランド
 Aurari Dock's own dock	Aurari Dock 独自のドック
 Aurari Studio	Aurari Studio
 Aurari Studio (Ctrl+Alt+N)	Aurari Studio (Ctrl+Alt+N)
+Aurari Studio: Virtual Groups & Flow	Aurari Studio: 仮想グループとフロー
 Auto	自動
 Auto-hide	自動的に隠す
 Auto-switch profiles	Auto-switch profiles
@@ -141,6 +141,7 @@ Client credentials saved (DPAPI).	Client credentials saved (DPAPI).
 Clipboard	クリップボード
 Clipboard & snippets	クリップボードとスニペット
 Clipboard history	クリップボードの履歴
+Clipboard history (Alt+V)	クリップボード履歴 (Alt+V)
 Clipboard history, screenshots and wallpapers	クリップボードの履歴、スクリーンショット、壁紙
 Clipboard settings	クリップボードの設定
 Clock	時計
@@ -150,6 +151,7 @@ Clock while music plays	音楽再生中も時計を表示
 Clocks	Clocks
 Close	閉じる
 Close after leaving	離れてから閉じるまで
+Close all open apps	開いているアプリをすべて閉じる
 Close all windows	すべてのウィンドウを閉じる
 Close window	ウィンドウを閉じる
 Closed corners	閉じたときの角
@@ -157,7 +159,6 @@ Closed height	閉じたときの高さ
 Closed width	閉じたときの幅
 Closing…	閉じています…
 Cloudy	くもり
-Color Picker (Ctrl+Alt+C), Pixel Ruler, Keep Awake, Power Plan, Bluetooth battery, Ping, and per-app audio mixer.	カラーピッカー (Ctrl+Alt+C)、ピクセル定規、スリープ防止、電源プラン、Bluetooth電池、Ping、音量ミキサー。
 Color filters	カラー フィルター
 Color picker	カラーピッカー
 Colors	色
@@ -239,6 +240,7 @@ Drag out again anywhere	Drag out again anywhere
 Drag over an area, or click a window  ·  Enter takes everything  ·  Esc	範囲をドラッグするか、ウィンドウをクリック  ·  Enter で全体  ·  Esc
 Drag to measure pixels · Shift snaps axis · Esc	ドラッグしてピクセル計測 · Shiftで軸固定 · Esc
 Drag widget pills directly on the dock to reorder them	Drag widget pills directly on the dock to reorder them
+Drag-and-drop virtual subsections in the sidebar, Daily Note (Today), Meeting Notes, and 10-min alerts with Join/Note.	サイドバーでのドラッグ＆ドロップ仮想グループ、デイリーノート（今日）、会議ノート、参加/ノートボタン付き10分前通知。
 Drive {}	ドライブ {}
 Drives	ドライブ
 Drizzle	霧雨
@@ -280,7 +282,7 @@ Five-dot segmented battery level	Five-dot segmented battery level
 Flip	フリップ
 Flip clock	フリップ時計
 Floating	フローティング
-Floating search for apps, files, notes, snippets, calculator, and quick commands from any screen.	どの画面からでもアプリ・ファイル・ノート・スニペット・電卓・コマンドを素早く検索。
+Floating Clips (Alt+V)	フローティング Clips (Alt+V)
 Floating shape only	フローティングのみ
 Focus	Focus
 Focus session complete — time for a break	Focus session complete — time for a break
@@ -373,8 +375,6 @@ Install update	更新をインストール
 Installed apps	インストールされているアプリ
 Installing. Windows asks for your permission for notifications…	インストール中です。Windows から通知の許可を求められます…
 Installing…	インストール中…
-Instant Search Palette (Alt+Space)	クイック検索パレット (Alt+Space)
-Instant search, Active tab, grouped style cards, and one-click presets (Minimalist, Work, Designer, Gamer).	即時検索・有効タブ・スタイル統合カード・ワンクリックプリセットに対応。
 Into Word it needs Office or LibreOffice	Word への変換には Office か LibreOffice が必要です
 Into another format	別の形式に
 Invalid backup file: {}	無効なバックアップファイル: {}
@@ -393,6 +393,7 @@ Its settings are kept for the next time.	設定は次回のために残してあ
 JSON imported — opening browser for Google sign-in…	JSON imported — opening browser for Google sign-in…
 JSON saved (DPAPI) — opening browser for Google sign-in…	JSON saved (DPAPI) — opening browser for Google sign-in…
 Jan	1月
+Join	参加
 Jul	7月
 Jun	6月
 Keep awake	スリープ防止
@@ -489,6 +490,7 @@ Muted apps	ミュートしたアプリ
 NET	ネット
 NVIDIA GPU temperature monitor	NVIDIA GPU 温度モニター
 Narrator	ナレーター
+Native OCR Capture & Pin to Screen	ネイティブ OCR キャプチャと画面ピン留め
 Nearby sharing	近距離共有
 Needs Office or LibreOffice (free)	Office または LibreOffice（無料）が必要です
 Needs a password: opening Windows' Wi-Fi list	パスワードが必要です：Windows の Wi-Fi 一覧を開きます
@@ -636,16 +638,19 @@ Partly cloudy	晴れ時々くもり
 Paste JSON	Paste JSON
 Paste email & password	Paste email & password
 Paste link	リンクを貼り付け
+Paste next in queue	キューの次を貼り付け
 Paste on click	クリックで貼り付け
 Pause	Pause
 Pause in games	ゲーム中は一時停止
 Pause island	アイランドを一時停止
 Paused	一時停止中
+Peek & Lock + Supercharged Palette	Peek & Lock + 強化パレット
 Permission wasn't given	許可されませんでした
 Pick an area or a window, from any app	どのアプリからでも範囲やウィンドウを選択
 Pick any screen pixel as HEX/RGB with magnifier loupe	ルーペで画面の色を HEX/RGB で取得
 Pick color from screen	画面から色を取得
 Pill	ピル
+Pin screen region	画面領域をピン留め
 Pin to taskbar	タスクバーにピン留めする
 Pin your favorite apps and add live widgets. Drag widgets directly on the Dock to reorder them.	よく使うアプリをピン留めし、ライブウィジェットを追加できます。ドック上でドラッグして並べ替え可能です。
 Ping latency	Ping 遅延
@@ -687,6 +692,7 @@ Project	投影
 Push the pointer against the edge to bring the dock back	ポインターを端に押し当てるとドックが戻ります
 Quick	速い
 Quick Controls	Quick controls
+Quick Preview in Shelf/Alt+Space, File Locksmith, Always on Top + opacity on Dock, Quicklinks, n <note>, pc, and Ctrl+K.	シェルフ/Alt+Spaceでのクイックプレビュー、File Locksmith、常に最前面＋Dock透明度、Quicklinks、n <メモ>、pc、Ctrl+K。
 Quick controls	Quick controls
 Quick countdown presets (5, 15, 25, 60 min) in one click	Quick countdown presets (5, 15, 25, 60 min) in one click
 Quick launcher for notes, Canvas boards and Graph view	ノート・Canvas・グラフビューを素早く開く
@@ -703,6 +709,8 @@ Quit	終了
 RAM	RAM
 Rain	雨
 Read	Read
+Read text on screen (Ctrl+Shift+T) with Windows.Media.Ocr + Daily Note, and pin floating snips (Ctrl+Shift+P).	Windows.Media.Ocr で画面テキストを読み取り (Ctrl+Shift+T) デイリーノートへ送信。切り抜きをフローティングピン留め (Ctrl+Shift+P)。
+Read text on screen (OCR)	画面の文字を読み取る (OCR)
 Reading drives…	ドライブを読み込み中…
 Ready to paste; each one is saved in your Screenshots folder too	すぐに貼り付け可能。スクリーンショット フォルダーにも保存されます
 Recent	最近
@@ -729,6 +737,7 @@ Reset	Reset
 Reset failed: {}	リセット失敗: {}
 Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.	画面上部のアイランドにポインターを置くと開きます。Windows と一緒に起動します。これを含むすべての項目は設定にあります。
 Restart	再起動
+Restart PC	PC を再起動
 Restore defaults	既定値に戻す
 Retro split-flap dark tiles for hours and minutes	Retro split-flap dark tiles for hours and minutes
 Reverted to Windows notifications mode.	Reverted to Windows notifications mode.
@@ -768,13 +777,13 @@ Segment	セグメント
 Segment clock	セグメント時計
 Select or create a Markdown note	Select or create a Markdown note
 Semicircular arc battery gauge	Semicircular arc battery gauge
+Sent to shelf	シェルフに送りました
 Sep	9月
 Set a city in the Widgets tab	ウィジェットタブで都市を設定してください
 Set up	設定する
 Set up IMAP App Password in Settings for live inbox sync	Set up IMAP App Password in Settings for live inbox sync
 Setting up	設定中
 Settings	設定
-Settings 2.0 & Multi-DPI polish	設定 2.0 と Multi-DPI 改善
 Settings and clipboard history live here	設定とクリップボードの履歴がここに保存されます
 Settings error	設定エラー
 Settings exported successfully.	設定をエクスポートしました。
@@ -800,8 +809,8 @@ Shown when you have more than one; a click switches	キーボードの言語が�
 Shows item count with quick open and empty actions	項目数を表示し、開く・空にする操作をすぐに行えます
 Shows when it's muted or in use; a click opens its settings	マイクのミュート中や使用中に表示し、クリックでマイクの設定を開きます
 Shrink to a thin line so it never covers tabs	細い線に縮めて、タブを隠さないようにします
+Shut down PC	PC をシャットダウン
 Side	位置
-Sidebar search, visible scrollbar, Esc to close, Weather city, Shortcuts guide, Backup/Reset, and smoother animations.	サイドバー検索、スクロールバー、Esc終了、天気都市、ショートカット一覧、バックアップに対応。
 Sign in securely with Google to view, create, and edit events.	Google で安全にログインし、予定の表示・作成・編集ができます。
 Sign-in options	サインイン オプション
 Silence Windows notification toasts in one click	Silence Windows notification toasts in one click
@@ -923,6 +932,7 @@ To-dos	To-dos
 Today	今日
 Today & forecast	今日と予報
 Today {} to {}	今日 {}～{}
+Today's daily note	今日のデイリーノート
 Today's high and low temperatures with 3-day outlook	Today's high and low temperatures with 3-day outlook
 Today's sunrise and sunset times	Today's sunrise and sunset times
 Todo	ToDo
@@ -979,6 +989,7 @@ Using Windows notifications (no sign-in needed). Optional: connect Gmail directl
 VPN	VPN
 Vault	Vault
 Version {}	バージョン {}
+Vertical history near your text cursor with Colors, Format JSON, HTML→MD, Send to Note/Canvas, and Sequential Queue.	テキストカーソル付近に表示される縦型履歴。カラー、JSON整形、HTML→MD、ノート/キャンバス送信、連続貼り付けキューに対応。
 Violet	バイオレット
 Visual dot progress for the day, month or year	日・月・年の経過をドットで表示
 Visual dot progress of the current day	Visual dot progress of the current day
@@ -1023,7 +1034,6 @@ Wi-Fi is off	Wi-Fi はオフです
 Wi-Fi or cable; a click shows how fast it is	Wi-Fi または有線の接続を表示し、クリックで通信速度を表示します
 Wider while music plays, with the title and artist beside the cover	音楽の再生中は幅を広げ、ジャケットの横に曲名とアーティストを表示
 Widget	ウィジェット
-Widget Gallery 2.0 & Presets	ウィジェットギャラリー 2.0 とプリセット
 Widget gallery	Widget gallery
 Widgets	ウィジェット
 Windows	Windows
@@ -1117,4 +1127,4 @@ there is no app to update	更新するアプリがありません
 {}d	{}日
 {}h	{}時間
 {}m	{}分
-↑↓ Navigate  ·  Enter Run  ·  > Commands  ·  Ctrl+Enter Folder  ·  Esc Close	↑↓ 移動  ·  Enter 実行  ·  > コマンド  ·  Ctrl+Enter フォルダ  ·  Esc 閉じる
+↑↓ Navigate  ·  Enter Run  ·  Ctrl+K Actions  ·  n Note  ·  pc System  ·  > Commands  ·  Esc Close	↑↓ 移動  ·  Enter 実行  ·  Ctrl+K アクション  ·  n ノート  ·  pc システム  ·  > コマンド  ·  Esc 閉じる

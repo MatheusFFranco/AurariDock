@@ -1,7 +1,6 @@
 +Weather	+날씨
 +{} more	+{}개 더
 1 event	일정 1개
-10 new native widgets & tools	10개의 새 네이티브 위젯 및 도구
 7 days	7일
 A note before events	일정 전 알림
 A thin strip at the end of the dock	독 끝의 얇은 막대
@@ -61,6 +60,7 @@ Aurari Dock's controls on the island, or Windows' quick settings	아일랜드의
 Aurari Dock's own dock	Aurari Dock 전용 독
 Aurari Studio	Aurari Studio
 Aurari Studio (Ctrl+Alt+N)	Aurari Studio (Ctrl+Alt+N)
+Aurari Studio: Virtual Groups & Flow	Aurari Studio: 가상 그룹 및 플로우
 Auto	자동
 Auto-hide	자동 숨기기
 Auto-switch profiles	Auto-switch profiles
@@ -141,6 +141,7 @@ Client credentials saved (DPAPI).	Client credentials saved (DPAPI).
 Clipboard	클립보드
 Clipboard & snippets	클립보드 및 스니펫
 Clipboard history	클립보드 기록
+Clipboard history (Alt+V)	클립보드 기록 (Alt+V)
 Clipboard history, screenshots and wallpapers	클립보드 기록, 스크린샷, 배경 화면
 Clipboard settings	클립보드 설정
 Clock	시계
@@ -150,6 +151,7 @@ Clock while music plays	음악 재생 중에도 시계 표시
 Clocks	Clocks
 Close	닫기
 Close after leaving	벗어난 후 닫기
+Close all open apps	열린 앱 모두 닫기
 Close all windows	모든 창 닫기
 Close window	창 닫기
 Closed corners	닫힘 상태 모서리
@@ -157,7 +159,6 @@ Closed height	닫힘 상태 높이
 Closed width	닫힘 상태 너비
 Closing…	닫는 중…
 Cloudy	흐림
-Color Picker (Ctrl+Alt+C), Pixel Ruler, Keep Awake, Power Plan, Bluetooth battery, Ping, and per-app audio mixer.	색상 추출기 (Ctrl+Alt+C), 픽셀 눈금자, 화면 켜짐, 전원 옵션, Bluetooth 배터리, 핑, 앱별 믹서.
 Color filters	색 필터
 Color picker	색상 추출기
 Colors	색
@@ -239,6 +240,7 @@ Drag out again anywhere	Drag out again anywhere
 Drag over an area, or click a window  ·  Enter takes everything  ·  Esc	영역을 드래그하거나 창을 클릭  ·  Enter: 전체 화면  ·  Esc
 Drag to measure pixels · Shift snaps axis · Esc	드래그하여 픽셀 측정 · Shift 축 고정 · Esc
 Drag widget pills directly on the dock to reorder them	Drag widget pills directly on the dock to reorder them
+Drag-and-drop virtual subsections in the sidebar, Daily Note (Today), Meeting Notes, and 10-min alerts with Join/Note.	사이드바 드래그 앤 드롭 가상 섹션, 데일리 노트(오늘), 회의 노트, 참가/노트 버튼이 있는 10분 전 알림.
 Drive {}	드라이브 {}
 Drives	드라이브
 Drizzle	이슬비
@@ -280,7 +282,7 @@ Five-dot segmented battery level	Five-dot segmented battery level
 Flip	플립
 Flip clock	플립 시계
 Floating	띄우기
-Floating search for apps, files, notes, snippets, calculator, and quick commands from any screen.	어느 화면에서나 앱, 파일, 노트, 스니펫, 계산기 및 명령을 빠르게 검색.
+Floating Clips (Alt+V)	플로팅 클립 (Alt+V)
 Floating shape only	띄우기 모양에만 적용
 Focus	Focus
 Focus session complete — time for a break	Focus session complete — time for a break
@@ -373,8 +375,6 @@ Install update	업데이트 설치
 Installed apps	설치된 앱
 Installing. Windows asks for your permission for notifications…	설치 중입니다. Windows에서 알림 권한을 요청합니다…
 Installing…	설치 중…
-Instant Search Palette (Alt+Space)	빠른 검색 팔레트 (Alt+Space)
-Instant search, Active tab, grouped style cards, and one-click presets (Minimalist, Work, Designer, Gamer).	즉시 검색, 활성 탭, 스타일 그룹 카드 및 원클릭 프리셋 지원.
 Into Word it needs Office or LibreOffice	Word로 변환하려면 Office 또는 LibreOffice가 필요합니다
 Into another format	다른 형식으로
 Invalid backup file: {}	잘못된 백업 파일: {}
@@ -393,6 +393,7 @@ Its settings are kept for the next time.	설정은 다음에 사용할 수 있�
 JSON imported — opening browser for Google sign-in…	JSON imported — opening browser for Google sign-in…
 JSON saved (DPAPI) — opening browser for Google sign-in…	JSON saved (DPAPI) — opening browser for Google sign-in…
 Jan	1월
+Join	참가
 Jul	7월
 Jun	6월
 Keep awake	화면 켜짐 유지
@@ -489,6 +490,7 @@ Muted apps	음소거된 앱
 NET	네트워크
 NVIDIA GPU temperature monitor	NVIDIA GPU 온도 모니터
 Narrator	내레이터
+Native OCR Capture & Pin to Screen	기본 OCR 캡처 및 화면 고정
 Nearby sharing	근거리 공유
 Needs Office or LibreOffice (free)	Office 또는 LibreOffice(무료) 필요
 Needs a password: opening Windows' Wi-Fi list	암호가 필요합니다: Windows Wi-Fi 목록을 엽니다
@@ -636,16 +638,19 @@ Partly cloudy	구름 조금
 Paste JSON	Paste JSON
 Paste email & password	Paste email & password
 Paste link	링크 붙여넣기
+Paste next in queue	대기열 다음 항목 붙여넣기
 Paste on click	클릭하면 붙여넣기
 Pause	Pause
 Pause in games	게임 중 일시 중지
 Pause island	아일랜드 일시 중지
 Paused	일시 중지됨
+Peek & Lock + Supercharged Palette	Peek & Lock + 강화된 팔레트
 Permission wasn't given	권한이 부여되지 않음
 Pick an area or a window, from any app	어느 앱에서나 영역이나 창을 선택
 Pick any screen pixel as HEX/RGB with magnifier loupe	돋보기로 화면 색상을 HEX/RGB로 추출
 Pick color from screen	화면에서 색상 선택
 Pill	알약
+Pin screen region	화면 영역 고정
 Pin to taskbar	작업 표시줄에 고정
 Pin your favorite apps and add live widgets. Drag widgets directly on the Dock to reorder them.	자주 쓰는 앱을 고정하고 실시간 위젯을 추가하세요. Dock에서 끌어 순서를 바꿀 수 있습니다.
 Ping latency	핑 지연 시간
@@ -687,6 +692,7 @@ Project	프로젝트
 Push the pointer against the edge to bring the dock back	포인터를 가장자리로 밀면 독이 다시 나타납니다
 Quick	빠름
 Quick Controls	Quick controls
+Quick Preview in Shelf/Alt+Space, File Locksmith, Always on Top + opacity on Dock, Quicklinks, n <note>, pc, and Ctrl+K.	선반/Alt+Space 빠른 미리보기, File Locksmith, 항상 위 + Dock 투명도, Quicklinks, n <노트>, pc 및 Ctrl+K.
 Quick controls	Quick controls
 Quick countdown presets (5, 15, 25, 60 min) in one click	Quick countdown presets (5, 15, 25, 60 min) in one click
 Quick launcher for notes, Canvas boards and Graph view	노트, Canvas 및 그래프 보기 빠른 실행
@@ -703,6 +709,8 @@ Quit	종료
 RAM	RAM
 Rain	비
 Read	Read
+Read text on screen (Ctrl+Shift+T) with Windows.Media.Ocr + Daily Note, and pin floating snips (Ctrl+Shift+P).	Windows.Media.Ocr로 화면 텍스트를 읽고(Ctrl+Shift+T) 데일리 노트에 저장하며 캡처를 화면에 고정(Ctrl+Shift+P).
+Read text on screen (OCR)	화면 텍스트 읽기 (OCR)
 Reading drives…	드라이브 읽는 중…
 Ready to paste; each one is saved in your Screenshots folder too	바로 붙여넣기 가능, 스크린샷 폴더에도 저장됩니다
 Recent	최근 항목
@@ -729,6 +737,7 @@ Reset	Reset
 Reset failed: {}	초기화 실패: {}
 Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.	화면 위쪽의 아일랜드에 포인터를 올리면 열립니다. Windows와 함께 시작되며, 이 옵션을 비롯한 모든 항목은 설정에 있습니다.
 Restart	다시 시작
+Restart PC	PC 다시 시작
 Restore defaults	기본값 복원
 Retro split-flap dark tiles for hours and minutes	Retro split-flap dark tiles for hours and minutes
 Reverted to Windows notifications mode.	Reverted to Windows notifications mode.
@@ -768,13 +777,13 @@ Segment	세그먼트
 Segment clock	세그먼트 시계
 Select or create a Markdown note	Select or create a Markdown note
 Semicircular arc battery gauge	Semicircular arc battery gauge
+Sent to shelf	선반으로 보냄
 Sep	9월
 Set a city in the Widgets tab	위젯 탭에서 도시를 설정하세요
 Set up	설정
 Set up IMAP App Password in Settings for live inbox sync	Set up IMAP App Password in Settings for live inbox sync
 Setting up	설정 중
 Settings	설정
-Settings 2.0 & Multi-DPI polish	설정 2.0 및 Multi-DPI 개선
 Settings and clipboard history live here	설정과 클립보드 기록이 여기에 저장됩니다
 Settings error	설정 오류
 Settings exported successfully.	설정을 내보냈습니다.
@@ -800,8 +809,8 @@ Shown when you have more than one; a click switches	키보드 언어가 여러 �
 Shows item count with quick open and empty actions	항목 수를 표시하고 빠르게 열기 및 비우기 제공
 Shows when it's muted or in use; a click opens its settings	마이크가 음소거 상태이거나 사용 중일 때 표시됩니다. 클릭하면 마이크 설정이 열립니다
 Shrink to a thin line so it never covers tabs	탭을 가리지 않도록 얇은 선으로 줄어듭니다
+Shut down PC	PC 종료
 Side	위치
-Sidebar search, visible scrollbar, Esc to close, Weather city, Shortcuts guide, Backup/Reset, and smoother animations.	사이드바 검색, 스크롤바, Esc 닫기, 날씨 도시, 단축키 안내, 백업/초기화 및 부드러운 애니메이션.
 Sign in securely with Google to view, create, and edit events.	Google로 안전하게 로그인하여 일정을 보고 추가·수정하세요.
 Sign-in options	로그인 옵션
 Silence Windows notification toasts in one click	Silence Windows notification toasts in one click
@@ -923,6 +932,7 @@ To-dos	To-dos
 Today	오늘
 Today & forecast	오늘 및 예보
 Today {} to {}	오늘 {}~{}
+Today's daily note	오늘의 데일리 노트
 Today's high and low temperatures with 3-day outlook	Today's high and low temperatures with 3-day outlook
 Today's sunrise and sunset times	Today's sunrise and sunset times
 Todo	할 일
@@ -979,6 +989,7 @@ Using Windows notifications (no sign-in needed). Optional: connect Gmail directl
 VPN	VPN
 Vault	Vault
 Version {}	버전 {}
+Vertical history near your text cursor with Colors, Format JSON, HTML→MD, Send to Note/Canvas, and Sequential Queue.	텍스트 커서 근처의 세로형 기록: 색상, JSON 서식 지정, HTML→MD, 노트/캔버스 전송 및 순차 붙여넣기 대기열.
 Violet	바이올렛
 Visual dot progress for the day, month or year	일, 월, 연도의 진행 상태 표시
 Visual dot progress of the current day	Visual dot progress of the current day
@@ -1023,7 +1034,6 @@ Wi-Fi is off	Wi-Fi가 꺼져 있음
 Wi-Fi or cable; a click shows how fast it is	Wi-Fi 또는 유선 연결을 표시합니다. 클릭하면 네트워크 속도가 표시됩니다
 Wider while music plays, with the title and artist beside the cover	음악이 재생되는 동안 넓어지며 커버 옆에 제목과 아티스트를 표시
 Widget	위젯
-Widget Gallery 2.0 & Presets	위젯 갤러리 2.0 및 프리셋
 Widget gallery	Widget gallery
 Widgets	위젯
 Windows	Windows
@@ -1117,4 +1127,4 @@ there is no app to update	업데이트할 앱이 없음
 {}d	{}일
 {}h	{}시간
 {}m	{}분
-↑↓ Navigate  ·  Enter Run  ·  > Commands  ·  Ctrl+Enter Folder  ·  Esc Close	↑↓ 이동  ·  Enter 실행  ·  > 명령  ·  Ctrl+Enter 폴더  ·  Esc 닫기
+↑↓ Navigate  ·  Enter Run  ·  Ctrl+K Actions  ·  n Note  ·  pc System  ·  > Commands  ·  Esc Close	↑↓ 이동  ·  Enter 실행  ·  Ctrl+K 작업  ·  n 노트  ·  pc 시스템  ·  > 명령  ·  Esc 닫기

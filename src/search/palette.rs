@@ -237,8 +237,8 @@ const COMMANDS: &[CmdMeta] = &[
     CmdMeta { id: CmdId::Screenshot, glyph: '\u{E722}', title: k!("Screenshot capture"), keywords: "screenshot capture snip print captura tela" },
     CmdMeta { id: CmdId::OcrCapture, glyph: '\u{E8C1}', title: k!("Read text on screen (OCR)"), keywords: "ocr text read copy ler texto captura" },
     CmdMeta { id: CmdId::PinCapture, glyph: '\u{E718}', title: k!("Pin screen region"), keywords: "pin float topmost fixar captura tela" },
-    CmdMeta { id: CmdId::OpenClipsPopup, glyph: '\u{E77F}', title: k!("Histórico de Clips (Alt+V)"), keywords: "clipboard clips historico colar alt+v" },
-    CmdMeta { id: CmdId::ClipPasteNext, glyph: '\u{E77F}', title: k!("Colar próximo da fila"), keywords: "paste queue next fila colar sequencial clipboard" },
+    CmdMeta { id: CmdId::OpenClipsPopup, glyph: '\u{E77F}', title: k!("Clipboard history (Alt+V)"), keywords: "clipboard clips historico colar alt+v" },
+    CmdMeta { id: CmdId::ClipPasteNext, glyph: '\u{E77F}', title: k!("Paste next in queue"), keywords: "paste queue next fila colar sequencial clipboard" },
     CmdMeta { id: CmdId::ToggleAwake, glyph: '\u{EC32}', title: k!("Keep awake"), keywords: "awake coffee sleep tela acesa" },
     CmdMeta { id: CmdId::ProfileNormal, glyph: '\u{E77B}', title: k!("Profile: Normal"), keywords: "profile normal perfil" },
     CmdMeta { id: CmdId::ProfileWork, glyph: '\u{E821}', title: k!("Profile: Work"), keywords: "profile work trabalho perfil" },
@@ -1384,7 +1384,7 @@ fn paint_palette(
     let fy = h - FOOTER_H;
     p.round_rect(RectF { x: PAD_X, y: fy, w: w - 2.0 * PAD_X, h: 1.0 }, 0.0, Rgba(0xFF, 0xFF, 0xFF, 0x10));
     let fst = TextStyle { size: 11.0, color: Rgba(0xFF, 0xFF, 0xFF, 0x7A), ellipsis: true, ..TextStyle::default() };
-    p.text("↑↓ Navegar · Enter Executar · Ctrl+K Ações · n Nota · pc Sistema · > Comandos · Esc Fechar", RectF { x: PAD_X, y: fy + 2.0, w: w - 2.0 * PAD_X, h: FOOTER_H - 4.0 }, &fst);
+    p.text(tr("↑↓ Navigate  ·  Enter Run  ·  Ctrl+K Actions  ·  n Note  ·  pc System  ·  > Commands  ·  Esc Close"), RectF { x: PAD_X, y: fy + 2.0, w: w - 2.0 * PAD_X, h: FOOTER_H - 4.0 }, &fst);
 }
 
 fn draw_action_menu(

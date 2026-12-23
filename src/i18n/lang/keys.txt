@@ -1,7 +1,6 @@
 +Weather
 +{} more
 1 event
-10 new native widgets & tools
 7 days
 A note before events
 A thin strip at the end of the dock
@@ -61,6 +60,7 @@ Aurari Dock's controls on the island, or Windows' quick settings
 Aurari Dock's own dock
 Aurari Studio
 Aurari Studio (Ctrl+Alt+N)
+Aurari Studio: Virtual Groups & Flow
 Auto
 Auto-hide
 Auto-switch profiles
@@ -141,6 +141,7 @@ Client credentials saved (DPAPI).
 Clipboard
 Clipboard & snippets
 Clipboard history
+Clipboard history (Alt+V)
 Clipboard history, screenshots and wallpapers
 Clipboard settings
 Clock
@@ -150,6 +151,7 @@ Clock while music plays
 Clocks
 Close
 Close after leaving
+Close all open apps
 Close all windows
 Close window
 Closed corners
@@ -157,7 +159,6 @@ Closed height
 Closed width
 Closing…
 Cloudy
-Color Picker (Ctrl+Alt+C), Pixel Ruler, Keep Awake, Power Plan, Bluetooth battery, Ping, and per-app audio mixer.
 Color filters
 Color picker
 Colors
@@ -239,6 +240,7 @@ Drag out again anywhere
 Drag over an area, or click a window  ·  Enter takes everything  ·  Esc
 Drag to measure pixels · Shift snaps axis · Esc
 Drag widget pills directly on the dock to reorder them
+Drag-and-drop virtual subsections in the sidebar, Daily Note (Today), Meeting Notes, and 10-min alerts with Join/Note.
 Drive {}
 Drives
 Drizzle
@@ -280,7 +282,7 @@ Five-dot segmented battery level
 Flip
 Flip clock
 Floating
-Floating search for apps, files, notes, snippets, calculator, and quick commands from any screen.
+Floating Clips (Alt+V)
 Floating shape only
 Focus
 Focus session complete — time for a break
@@ -373,8 +375,6 @@ Install update
 Installed apps
 Installing. Windows asks for your permission for notifications…
 Installing…
-Instant Search Palette (Alt+Space)
-Instant search, Active tab, grouped style cards, and one-click presets (Minimalist, Work, Designer, Gamer).
 Into Word it needs Office or LibreOffice
 Into another format
 Invalid backup file: {}
@@ -393,6 +393,7 @@ Its settings are kept for the next time.
 JSON imported — opening browser for Google sign-in…
 JSON saved (DPAPI) — opening browser for Google sign-in…
 Jan
+Join
 Jul
 Jun
 Keep awake
@@ -489,6 +490,7 @@ Muted apps
 NET
 NVIDIA GPU temperature monitor
 Narrator
+Native OCR Capture & Pin to Screen
 Nearby sharing
 Needs Office or LibreOffice (free)
 Needs a password: opening Windows' Wi-Fi list
@@ -636,16 +638,19 @@ Partly cloudy
 Paste JSON
 Paste email & password
 Paste link
+Paste next in queue
 Paste on click
 Pause
 Pause in games
 Pause island
 Paused
+Peek & Lock + Supercharged Palette
 Permission wasn't given
 Pick an area or a window, from any app
 Pick any screen pixel as HEX/RGB with magnifier loupe
 Pick color from screen
 Pill
+Pin screen region
 Pin to taskbar
 Pin your favorite apps and add live widgets. Drag widgets directly on the Dock to reorder them.
 Ping latency
@@ -687,6 +692,7 @@ Project
 Push the pointer against the edge to bring the dock back
 Quick
 Quick Controls
+Quick Preview in Shelf/Alt+Space, File Locksmith, Always on Top + opacity on Dock, Quicklinks, n <note>, pc, and Ctrl+K.
 Quick controls
 Quick countdown presets (5, 15, 25, 60 min) in one click
 Quick launcher for notes, Canvas boards and Graph view
@@ -703,6 +709,8 @@ Quit
 RAM
 Rain
 Read
+Read text on screen (Ctrl+Shift+T) with Windows.Media.Ocr + Daily Note, and pin floating snips (Ctrl+Shift+P).
+Read text on screen (OCR)
 Reading drives…
 Ready to paste; each one is saved in your Screenshots folder too
 Recent
@@ -729,6 +737,7 @@ Reset
 Reset failed: {}
 Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.
 Restart
+Restart PC
 Restore defaults
 Retro split-flap dark tiles for hours and minutes
 Reverted to Windows notifications mode.
@@ -768,13 +777,13 @@ Segment
 Segment clock
 Select or create a Markdown note
 Semicircular arc battery gauge
+Sent to shelf
 Sep
 Set a city in the Widgets tab
 Set up
 Set up IMAP App Password in Settings for live inbox sync
 Setting up
 Settings
-Settings 2.0 & Multi-DPI polish
 Settings and clipboard history live here
 Settings error
 Settings exported successfully.
@@ -800,8 +809,8 @@ Shown when you have more than one; a click switches
 Shows item count with quick open and empty actions
 Shows when it's muted or in use; a click opens its settings
 Shrink to a thin line so it never covers tabs
+Shut down PC
 Side
-Sidebar search, visible scrollbar, Esc to close, Weather city, Shortcuts guide, Backup/Reset, and smoother animations.
 Sign in securely with Google to view, create, and edit events.
 Sign-in options
 Silence Windows notification toasts in one click
@@ -923,6 +932,7 @@ To-dos
 Today
 Today & forecast
 Today {} to {}
+Today's daily note
 Today's high and low temperatures with 3-day outlook
 Today's sunrise and sunset times
 Todo
@@ -979,6 +989,7 @@ Using Windows notifications (no sign-in needed). Optional: connect Gmail directl
 VPN
 Vault
 Version {}
+Vertical history near your text cursor with Colors, Format JSON, HTML→MD, Send to Note/Canvas, and Sequential Queue.
 Violet
 Visual dot progress for the day, month or year
 Visual dot progress of the current day
@@ -1023,7 +1034,6 @@ Wi-Fi is off
 Wi-Fi or cable; a click shows how fast it is
 Wider while music plays, with the title and artist beside the cover
 Widget
-Widget Gallery 2.0 & Presets
 Widget gallery
 Widgets
 Windows
@@ -1117,4 +1127,4 @@ there is no app to update
 {}d
 {}h
 {}m
-↑↓ Navigate  ·  Enter Run  ·  > Commands  ·  Ctrl+Enter Folder  ·  Esc Close
+↑↓ Navigate  ·  Enter Run  ·  Ctrl+K Actions  ·  n Note  ·  pc System  ·  > Commands  ·  Esc Close
