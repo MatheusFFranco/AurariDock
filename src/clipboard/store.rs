@@ -56,11 +56,11 @@ impl ClipStore {
     /// newest item instead of duplicating it. Returns image files that
     /// pruning dropped, for the caller to delete.
     pub fn add(&mut self, item: ClipItem) -> Vec<String> {
-        if let Some(top) = self.items.first_mut() {
-            if same_content(top, &item) {
-                top.at_ms = item.at_ms;
-                return Vec::new();
-            }
+        if let Some(top) = self.items.first_mut()
+            && same_content(top, &item)
+        {
+            top.at_ms = item.at_ms;
+            return Vec::new();
         }
         self.items.insert(0, item);
         self.prune()

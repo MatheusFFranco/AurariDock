@@ -1070,6 +1070,54 @@ impl Look<'_> {
     }
 }
 
+/// Renders the real Smart Dock (layout + glass surface + real `paint`) into `rect`
+/// for the Design Lab and offscreen WIC PNG exporter.
+#[cfg(feature = "design_lab")]
+pub fn paint_preview(p: &mut Painter, rect: RectF, theme: &Theme, scene: &BarScene, radius: f32) {
+    let widget_lens: Vec<f32> = scene
+        .widgets
+        .iter()
+        .map(|slot| super::slots::measure_slot(slot, &scene.widget_data, false))
+        .collect();
+    let contents = Contents {
+        no_start: !scene.start,
+        tasks: scene.tasks.len(),
+        widgets: &widget_lens,
+        tray: scene.tray.len(),
+        chevron: scene.chevron.is_some(),
+        search: scene.search,
+        mic: scene.mic.is_some(),
+        lang: scene.lang.is_some(),
+        net: scene.net.is_some(),
+        net_speed: scene.net_rates.is_some(),
+        sound: scene.sound.is_some(),
+        quick: scene.quick,
+        battery: scene.battery.is_some(),
+        clock: scene.clock.is_some(),
+        desktop: scene.desktop,
+    };
+    let parts = layout_dock(rect.h, rect.w, false, contents, BUTTON_W);
+    let actual_w = parts.len.min(rect.w);
+    let dx = rect.x + (rect.w - actual_w) * 0.5;
+    let body = RectF { x: dx, y: rect.y, w: actual_w, h: rect.h };
+    let parts = parts.moved(body.x, body.y);
+
+    // Glass body fill (respects ThemeTokens tint & opacity).
+    let fill = Rgba(theme.tint.0, theme.tint.1, theme.tint.2, theme.tint.3.max(0xC8));
+    p.round_rect(body, radius, fill);
+
+    let look = Look {
+        theme,
+        side: Side::Bottom,
+        lens: Lens::default(),
+        hair: 1.0,
+        icons: 1.0,
+        radius,
+        pressed: None,
+    };
+    paint(p, &parts, body, scene, &scene.widgets, &look);
+}
+
 fn paint(p: &mut Painter, parts: &DockParts, body: RectF, scene: &BarScene, eff_widgets: &[super::slots::SlotSpec], look: &Look) {
     let (theme, side, hair) = (look.theme, look.side, look.hair);
     // Subtle Liquid Glass surface finish for floating island docks.

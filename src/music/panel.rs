@@ -520,6 +520,75 @@ impl MusicPanel {
     }
 }
 
+/// Renders the real Music panel layout (art glow + EQ badge, titles, transport
+/// controls, sinusoidal seek wave, timestamps, and volume slider) without spawning
+/// `MusicService`, for the Design Lab and offscreen WIC PNG exporter.
+#[cfg(feature = "design_lab")]
+pub fn paint_preview(p: &mut Painter, area: RectF, title: &str, artist: &str, app_id: &str, playing: bool) {
+    let theme = p.theme.clone();
+    let accent = theme.accent;
+    let s = MediaSnapshot {
+        title: title.into(),
+        artist: artist.into(),
+        album: String::new(),
+        app_id: app_id.into(),
+        playing,
+        position_ms: 82_000,
+        duration_ms: 214_000,
+        updated_at_ms: 0,
+        rate: 1.0,
+        art: None,
+    };
+    let block = ART + SEEK_GAP + 26.0;
+    let top = (area.y + (area.h - block) / 2.0).max(area.y).round();
+    let (art, text, ctl) = row_boxes(area, top);
+    let phase = playing.then_some(1.15f32);
+
+    // Art card with accent glow and EQ badge matching `MusicPanel::draw_art`.
+    if phase.is_some() {
+        p.glow(art.x + art.w / 2.0, art.y + art.h / 2.0, art.w * 0.9, Rgba(accent.0, accent.1, accent.2, GLOW_ALPHA));
+    }
+    p.round_rect(art, ART_RADIUS, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x14));
+    p.icon(GLYPH_MUSIC, art, 28.0, theme.subtext);
+    if phase.is_none() {
+        p.round_rect(art, ART_RADIUS, Rgba(0, 0, 0, PAUSED_SHADE));
+    }
+    let ring = RectF { x: art.x + art.w - 22.0, y: art.y + art.h - 22.0, w: 30.0, h: 30.0 };
+    p.round_rect(ring, 10.0, Rgba(theme.tint.0, theme.tint.1, theme.tint.2, 0xFF));
+    let badge = ring.inset(3.0);
+    p.round_rect(badge, 8.0, accent);
+    let ink = ink_on(accent);
+    let (bar_w, gap, tall) = (2.6, 2.4, badge.h * 0.56);
+    let x0 = badge.x + (badge.w - 3.0 * bar_w - 2.0 * gap) / 2.0;
+    let bottom = badge.y + (badge.h + tall) / 2.0;
+    for (i, h) in eq_bars(phase).into_iter().enumerate() {
+        let x = x0 + i as f32 * (bar_w + gap);
+        p.round_rect(RectF { x, y: bottom - tall * h, w: bar_w, h: tall * h }, bar_w / 2.0, ink);
+    }
+
+    let mut hits = Vec::new();
+    draw_titles(p, text, &s, accent, playing);
+    draw_controls(p, ctl, playing, accent, None, &mut hits);
+
+    // Volume row matching `MusicPanel::draw_volume`.
+    let y = ctl.y + ctl.h - 10.0;
+    let icon = RectF { x: ctl.x + 4.0, y: y - 10.0, w: 20.0, h: 20.0 };
+    p.icon(crate::controls::panel::volume_glyph(0.72, false), icon, 12.0, theme.subtext);
+    let vx = icon.x + icon.w + 8.0;
+    let bar = RectF { x: vx, y: y - 6.0, w: ctl.x + ctl.w - 10.0 - vx, h: 12.0 };
+    p.slider(bar, 0.72, accent);
+
+    // Real sinusoidal seek wave + timestamps.
+    let seek_y = art.y + ART + SEEK_GAP;
+    let frac = s.position_ms as f32 / s.duration_ms as f32;
+    draw_seek(p, RectF { x: area.x, y: seek_y, w: area.w, h: 0.0 }, frac, phase, accent);
+    let times = RectF { x: area.x, y: seek_y + 9.0, w: area.w, h: 18.0 };
+    let mono = TextStyle { size: 12.5, weight: 600, color: theme.subtext, mono: true, ..TextStyle::default() };
+    p.text(&fmt_time(s.position_ms), times, &mono);
+    let rem = format!("-{}", fmt_time(left_ms(s.duration_ms, s.position_ms)));
+    p.text(&rem, times, &TextStyle { align: Align::Right, ..mono });
+}
+
 impl Panel for MusicPanel {
     fn id(&self) -> PanelId {
         PanelId::Music

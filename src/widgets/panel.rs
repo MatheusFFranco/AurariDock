@@ -361,6 +361,53 @@ impl WidgetsPanel {
         }
     }
 
+    /// Renders the real `WidgetsPanel` (Clima, Unidades C/D/G, Temporizador 5/15/25/60 min)
+    /// for the Design Lab and offscreen WIC PNG exporter.
+    #[cfg(feature = "design_lab")]
+    pub fn paint_preview(p: &mut Painter, area: RectF, weather_loaded: bool) {
+        use crate::calendar::dates::Day;
+        let today = Day::today();
+        let report = weather_loaded.then(|| Report {
+            place: "São Paulo".into(),
+            country: "BR".into(),
+            now: 24.0,
+            feels: 25.0,
+            sky: Sky::Partly,
+            words: "Partly cloudy",
+            is_day: true,
+            humidity: Some(62),
+            wind_kmh: Some(12.0),
+            sunrise: Some("05:24".into()),
+            sunset: Some("18:52".into()),
+            hourly: Vec::new(),
+            days: vec![
+                DayAhead { day: today, sky: Sky::Partly, high: 27.0, low: 18.0 },
+                DayAhead { day: Day::from_number(today.number() + 1), sky: Sky::Clear, high: 28.0, low: 19.0 },
+                DayAhead { day: Day::from_number(today.number() + 2), sky: Sky::Partly, high: 25.0, low: 17.0 },
+                DayAhead { day: Day::from_number(today.number() + 3), sky: Sky::Rain, high: 22.0, low: 16.0 },
+            ],
+        });
+        let mut panel = WidgetsPanel {
+            place: String::new(),
+            units: TempUnit::Celsius,
+            field: Field::default(),
+            editing: false,
+            report,
+            trouble: None,
+            asked: None,
+            waiting: false,
+            drives: vec![
+                Drive { letter: 'C', free: "267 GB".into(), value: 0.45 },
+                Drive { letter: 'D', free: "251 GB".into(), value: 0.72 },
+                Drive { letter: 'G', free: "601 GB".into(), value: 0.36 },
+            ],
+            timer: Timer::default(),
+            popups: Vec::new(),
+        };
+        let mut hits = Vec::new();
+        panel.draw(p, area, &mut hits);
+    }
+
     fn save_place(&mut self, place: String, ctx: &Ctx) {
         match save_key("widgets", "place", &toml_string(&place)) {
             Ok(_) => {

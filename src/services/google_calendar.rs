@@ -10,7 +10,7 @@ use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 use chrono::{DateTime, Datelike, Local, NaiveDate, TimeZone, Utc};
 use serde::{Deserialize, Serialize};
@@ -493,9 +493,9 @@ fn run_oauth_flow(client_id: &str, client_secret: &str) -> Result<(String, Strin
     listener.set_nonblocking(true).map_err(|e| e.to_string())?;
     let redirect_uri = format!("http://127.0.0.1:{port}/callback");
 
-    let verifier = generate_verifier();
+    let verifier = generate_verifier()?;
     let challenge = pkce_challenge(&verifier);
-    let csrf = generate_verifier()[..24].to_string();
+    let csrf = random_b64url::<18>()?;
 
     let url = format!(
         "{AUTH_URL}?client_id={}&redirect_uri={}&response_type=code&scope={}&access_type=offline&prompt=consent&code_challenge={}&code_challenge_method=S256&state={}",
@@ -517,12 +517,18 @@ fn run_oauth_flow(client_id: &str, client_secret: &str) -> Result<(String, Strin
                 let req = String::from_utf8_lossy(&buf[..n]);
                 if let Some((got_code, got_state)) = parse_callback_request(&req) {
                     let ok = got_state == csrf;
-                    let html = if ok {
-                        "<html><body style='font-family:Segoe UI,sans-serif;background:#111;color:#fff;text-align:center;padding:60px'><h2>Aurari Dock conectado ao Google Calendar!</h2><p>Pode fechar esta aba.</p></body></html>"
+                    let (status_line, html) = if ok {
+                        (
+                            "HTTP/1.1 200 OK",
+                            "<html><body style='font-family:Segoe UI,sans-serif;background:#111;color:#fff;text-align:center;padding:60px'><h2>Aurari Dock connected to Google Calendar</h2><p>You can close this tab.</p></body></html>",
+                        )
                     } else {
-                        "<html><body style='font-family:Segoe UI,sans-serif;background:#111;color:#ff6b6b;text-align:center;padding:60px'><h2>Falha na validacao OAuth.</h2></body></html>"
+                        (
+                            "HTTP/1.1 403 Forbidden",
+                            "<html><body style='font-family:Segoe UI,sans-serif;background:#111;color:#ff6b6b;text-align:center;padding:60px'><h2>OAuth validation failed</h2><p>Please try signing in again from Settings.</p></body></html>",
+                        )
                     };
-                    let resp = format!("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{html}", html.len());
+                    let resp = format!("{status_line}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{html}", html.len());
                     let _ = stream.write_all(resp.as_bytes());
                     if ok {
                         break got_code;
@@ -732,22 +738,20 @@ fn percent_decode(s: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-/// Generates a 64-character URL-safe PKCE verifier using system entropy + timestamps.
-fn generate_verifier() -> String {
-    let mut seed = [0u8; 48];
-    let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_nanos());
-    let pid = std::process::id() as u128;
-    let mut x = nanos ^ (pid << 64) ^ 0x9E37_79B9_7F4A_7C15_F1EA_5EED;
-    for chunk in seed.chunks_mut(8) {
-        // SplitMix64 mixing
-        x = x.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        let mut z = x as u64;
-        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-        z ^= z >> 31;
-        chunk.copy_from_slice(&z.to_le_bytes());
+/// Generates `N` cryptographically secure random bytes via Windows `BCryptGenRandom` and encodes as base64url.
+fn random_b64url<const N: usize>() -> Result<String, String> {
+    use windows::Win32::Security::Cryptography::{BCRYPT_USE_SYSTEM_PREFERRED_RNG, BCryptGenRandom};
+    let mut seed = [0u8; N];
+    let status = unsafe { BCryptGenRandom(None, &mut seed, BCRYPT_USE_SYSTEM_PREFERRED_RNG) };
+    if status.is_err() {
+        return Err(format!("CSPRNG failed: {status:?}"));
     }
-    base64url(&seed)
+    Ok(base64url(&seed))
+}
+
+/// Generates a 64-character URL-safe PKCE verifier using `BCryptGenRandom`.
+fn generate_verifier() -> Result<String, String> {
+    random_b64url::<48>()
 }
 
 /// Computes RFC 7636 PKCE `S256` challenge = `BASE64URL(SHA256(verifier))`.

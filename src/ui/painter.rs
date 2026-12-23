@@ -3,7 +3,7 @@
 //! All coordinates are DIPs relative to the island content's top-left corner;
 //! they are scaled to the monitor's DPI so text stays crisp.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 
 use windows::Foundation::Numerics::{Matrix3x2, Vector2};
@@ -85,10 +85,11 @@ enum Family {
 }
 
 /// Text formats are cached by (size, weight, family, align, single line,
-/// language): the language's locale picks the glyphs DirectWrite falls back to.
+/// language, rtl) and invalidated when `theme.json` tokens change.
 #[derive(Default)]
 pub struct TextCache {
     formats: RefCell<HashMap<(u32, u16, Family, Align, bool, Lang, bool), IDWriteTextFormat>>,
+    generation: Cell<u64>,
 }
 
 fn d2d_color(c: Rgba) -> D2D1_COLOR_F {
@@ -144,6 +145,24 @@ pub fn draw_on<F: FnOnce(&mut Painter)>(
     }
 }
 
+/// Runs `f` with a `Painter` bound directly to an existing `ID2D1DeviceContext`
+/// (used by the offscreen WIC exporter behind `--features design_lab`).
+#[cfg(feature = "design_lab")]
+pub fn draw_on_ctx<F: FnOnce(&mut Painter)>(
+    ctx: ID2D1DeviceContext,
+    dwrite: &IDWriteFactory,
+    cache: &TextCache,
+    theme: &Theme,
+    f: F,
+) -> Result<()> {
+    unsafe {
+        let brush = ctx.CreateSolidColorBrush(&d2d_color(theme.text), None)?;
+        let mut p = Painter { ctx, theme, dwrite, cache, brush, shapes: None };
+        f(&mut p);
+        Ok(())
+    }
+}
+
 impl Painter<'_> {
     /// From here on, keeps the shapes that are drawn (see `take_shapes`).
     pub fn keep_shapes(&mut self) {
@@ -174,13 +193,26 @@ impl Painter<'_> {
     /// `rtl` lays the text out right to left (Hebrew); `align` still means
     /// the same side of `r`, so layouts made for English stay as they are.
     fn format(&self, size: f32, weight: u16, fam: Family, align: Align, single: bool, rtl: bool) -> Option<IDWriteTextFormat> {
+        let token_gen = crate::config::tokens::generation();
+        if self.cache.generation.get() != token_gen {
+            self.cache.formats.borrow_mut().clear();
+            self.cache.generation.set(token_gen);
+        }
         let lang = crate::i18n::current();
-        let key = ((size * 10.0) as u32, weight, fam, align, single, lang, rtl);
+        let tokens = crate::config::tokens::get();
+        let eff_size = if fam == Family::Text { (size * tokens.effective_font_scale()).max(6.0) } else { size };
+        let eff_weight = if fam == Family::Text {
+            (weight as i32 + tokens.effective_weight_bias()).clamp(100, 900) as u16
+        } else {
+            weight
+        };
+        let key = ((eff_size * 10.0) as u32, eff_weight, fam, align, single, lang, rtl);
         if let Some(f) = self.cache.formats.borrow().get(&key) {
             return Some(f.clone());
         }
+        let custom_family = (fam == Family::Text).then(|| HSTRING::from(tokens.effective_font_family()));
         let family = match fam {
-            Family::Text => w!("Segoe UI Variable Text"),
+            Family::Text => custom_family.as_ref().map_or(w!("Segoe UI Variable Text"), |h| windows::core::PCWSTR(h.as_ptr())),
             Family::Icon => w!("Segoe Fluent Icons"),
             Family::Mono => w!("Consolas"),
         };
@@ -190,10 +222,10 @@ impl Painter<'_> {
                 .CreateTextFormat(
                     family,
                     None,
-                    DWRITE_FONT_WEIGHT(weight as i32),
+                    DWRITE_FONT_WEIGHT(eff_weight as i32),
                     DWRITE_FONT_STYLE_NORMAL,
                     DWRITE_FONT_STRETCH_NORMAL,
-                    size,
+                    eff_size,
                     &HSTRING::from(lang.locale()),
                 )
                 .ok()?;
@@ -239,7 +271,11 @@ impl Painter<'_> {
     /// A rounded rectangle lit from above: `c` at `alpha` at the top fading
     /// to clear at the bottom, as light on glass.
     pub fn sheen(&mut self, r: RectF, radius: f32, c: Rgba, alpha: u8) {
-        let Some(brush) = self.gradient(c, alpha, Vector2 { x: r.x, y: r.y }, Vector2 { x: r.x, y: r.y + r.h }) else { return };
+        let eff_alpha = ((alpha as f32) * crate::config::tokens::get().effective_sheen_scale()).round().clamp(0.0, 255.0) as u8;
+        if eff_alpha == 0 {
+            return;
+        }
+        let Some(brush) = self.gradient(c, eff_alpha, Vector2 { x: r.x, y: r.y }, Vector2 { x: r.x, y: r.y + r.h }) else { return };
         let rr = D2D1_ROUNDED_RECT { rect: d2d_rect(r), radiusX: radius, radiusY: radius };
         unsafe { self.ctx.FillRoundedRectangle(&rr, &brush) }
     }
@@ -632,19 +668,63 @@ impl Painter<'_> {
         }
     }
 
+    /// Runs `f` with a scoped `Painter` bound to a different `Theme` (e.g. so
+    /// Design Lab artboards reflect the live edited theme while Inspector chrome stays legible).
+    #[cfg(feature = "design_lab")]
+    pub fn with_theme(&self, theme: &Theme, f: impl FnOnce(&mut Painter)) {
+        let mut sub = Painter {
+            ctx: self.ctx.clone(),
+            theme,
+            dwrite: self.dwrite,
+            cache: self.cache,
+            brush: self.brush.clone(),
+            shapes: None,
+        };
+        f(&mut sub);
+    }
+
+    /// Uploads premultiplied BGRA pixels directly onto this `Painter`'s own
+    /// `ID2D1DeviceContext` so bitmaps work on both live GPU and offscreen WIC targets.
+    #[cfg(feature = "design_lab")]
+    pub fn upload_bitmap(&self, w: u32, h: u32, pbgra: &[u8]) -> Option<ID2D1Bitmap1> {
+        use windows::Win32::Graphics::Direct2D::Common::{D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_PIXEL_FORMAT, D2D_SIZE_U};
+        use windows::Win32::Graphics::Direct2D::{D2D1_BITMAP_OPTIONS_NONE, D2D1_BITMAP_PROPERTIES1};
+        use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
+        if w == 0 || h == 0 || pbgra.len() < (w * h * 4) as usize {
+            return None;
+        }
+        let props = D2D1_BITMAP_PROPERTIES1 {
+            pixelFormat: D2D1_PIXEL_FORMAT {
+                format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                alphaMode: D2D1_ALPHA_MODE_PREMULTIPLIED,
+            },
+            dpiX: 96.0,
+            dpiY: 96.0,
+            bitmapOptions: D2D1_BITMAP_OPTIONS_NONE,
+            ..Default::default()
+        };
+        unsafe {
+            self.ctx
+                .CreateBitmap(D2D_SIZE_U { width: w, height: h }, Some(pbgra.as_ptr().cast()), w * 4, &props)
+                .ok()
+        }
+    }
+
     /// Rounded-rect radial glow clipped strictly to the pill's rounded corners (zero bleed).
     pub fn pill_glow(&mut self, pill: RectF, radius: f32, c: Rgba) {
-        if c.3 == 0 {
+        let tokens = crate::config::tokens::get();
+        let eff_alpha = ((c.3 as f32) * tokens.effective_glow_intensity()).round().clamp(0.0, 255.0) as u8;
+        if eff_alpha == 0 {
             return;
         }
         let cx = pill.x + pill.w * 0.28;
         let cy = pill.y + pill.h * 0.5;
-        let rad = pill.w.max(pill.h) * 0.68;
+        let rad = pill.w.max(pill.h) * 0.68 * tokens.effective_glow_radius_scale();
         let stop = |position: f32, a: u8| D2D1_GRADIENT_STOP { position, color: d2d_color(Rgba(c.0, c.1, c.2, a)) };
         let rt: &ID2D1RenderTarget = &self.ctx;
         unsafe {
             let Ok(stops) = rt.CreateGradientStopCollection(
-                &[stop(0.0, c.3), stop(0.55, c.3 / 3), stop(1.0, 0)],
+                &[stop(0.0, eff_alpha), stop(0.55, eff_alpha / 3), stop(1.0, 0)],
                 D2D1_GAMMA_2_2,
                 D2D1_EXTEND_MODE_CLAMP,
             ) else {

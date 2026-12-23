@@ -55,6 +55,12 @@ pub struct Reminders {
 }
 
 impl Reminders {
+    /// Creates an in-memory reminders list for Design Lab / WIC previews (never touches disk).
+    #[cfg(feature = "design_lab")]
+    pub fn preview(list: Vec<Reminder>) -> Reminders {
+        Reminders { list, file: None, tx: None }
+    }
+
     /// Those kept in `file`; `ReminderDue` comes when one's time has come.
     pub fn load(file: PathBuf, tx: Option<EventSender>) -> Reminders {
         let r = Reminders { list: without_old(&kept::load::<Vec<Reminder>>(&file), now()), file: Some(file), tx };

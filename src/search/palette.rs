@@ -867,7 +867,6 @@ impl PaletteWin {
     fn redraw(&mut self) {
         let mut hits = Vec::new();
         let (w, h) = self.size;
-        let accent = self.theme.accent;
         let surface = self.surface.clone();
         let dwrite = self.dev.dwrite.clone();
         let theme = self.theme.clone();
@@ -877,97 +876,173 @@ impl PaletteWin {
         let selected = self.selected;
         let scroll = self.scroll;
         let icons = &self.icons;
-        let list_h = self.list_h();
         let blur = crate::render::transparency_enabled();
 
         let _ = draw_on(&surface, &dwrite, &self.text, &theme, self.scale, |p| {
-            // Frosted dark glass body
-            let bg = if blur { Rgba(0x12, 0x13, 0x1A, 0xDC) } else { Rgba(0x14, 0x15, 0x1D, 0xFF) };
-            p.round_rect(RectF { x: 0.0, y: 0.0, w, h }, 14.0, bg);
-            p.sheen(RectF { x: 0.0, y: 0.0, w, h: 64.0 }, 14.0, Rgba(0xFF, 0xFF, 0xFF, 0xFF), 0x0C);
-            p.round_rect_stroke(RectF { x: 0.5, y: 0.5, w: w - 1.0, h: h - 1.0 }, 14.0, 1.0, Rgba(0xFF, 0xFF, 0xFF, 0x24));
-
-            // Search bar
-            let bar = RectF { x: PAD_X, y: SEARCH_Y, w: w - 2.0 * PAD_X, h: SEARCH_H };
-            p.round_rect(bar, 10.0, Rgba(0xFF, 0xFF, 0xFF, 0x0D));
-            p.round_rect_stroke(bar, 10.0, 1.0, Rgba(accent.0, accent.1, accent.2, 0x60));
-            p.icon(GLYPH_SEARCH, RectF { x: bar.x + 10.0, y: bar.y, w: 26.0, h: bar.h }, 16.0, accent);
-
-            let tx = bar.x + 42.0;
-            let tw = (bar.w - 54.0).max(40.0);
-            if query.is_empty() {
-                let st = TextStyle { size: 16.0, color: Rgba(0xFF, 0xFF, 0xFF, 0x6A), ellipsis: true, ..TextStyle::default() };
-                p.text(tr("Search apps, notes, files, or type > for commands…"), RectF { x: tx, y: bar.y, w: tw, h: bar.h }, &st);
-            } else {
-                let st = TextStyle { size: 16.0, weight: 500, color: Rgba(0xFF, 0xFF, 0xFF, 0xFF), ellipsis: true, ..TextStyle::default() };
-                if all_sel {
-                    let mw = p.text_width(query, &st).min(tw);
-                    p.round_rect(RectF { x: tx - 2.0, y: bar.y + 9.0, w: mw + 4.0, h: bar.h - 18.0 }, 4.0, Rgba(accent.0, accent.1, accent.2, 0x55));
-                }
-                p.text(query, RectF { x: tx, y: bar.y, w: tw, h: bar.h }, &st);
-            }
-
-            // Divider
-            p.round_rect(RectF { x: PAD_X, y: LIST_TOP - 4.0, w: w - 2.0 * PAD_X, h: 1.0 }, 0.0, Rgba(0xFF, 0xFF, 0xFF, 0x12));
-
-            // Results list
-            let list = RectF { x: PAD_X - 4.0, y: LIST_TOP, w: w - 2.0 * PAD_X + 8.0, h: list_h };
-            p.push_clip(list);
-            if items.is_empty() {
-                let st = TextStyle { size: 13.0, color: Rgba(0xFF, 0xFF, 0xFF, 0x7A), align: Align::Center, ..TextStyle::default() };
-                p.text(tr("No matches"), list, &st);
-            } else {
-                let first = (scroll / ROW_H) as usize;
-                let into = scroll - first as f32 * ROW_H;
-                let vis = (list_h / ROW_H).ceil() as usize + 2;
-                for (k, i) in (first..items.len()).take(vis).enumerate() {
-                    let item = &items[i];
-                    let r = RectF { x: list.x + 2.0, y: list.y + k as f32 * ROW_H - into, w: list.w - 4.0, h: ROW_H - 2.0 };
-                    let here = i == selected;
-                    if here {
-                        p.round_rect(r, 8.0, Rgba(accent.0, accent.1, accent.2, 0x26));
-                        p.round_rect_stroke(r, 8.0, 1.0, Rgba(accent.0, accent.1, accent.2, 0x65));
-                    }
-                    let icon_rect = RectF { x: r.x + 10.0, y: r.y + (r.h - ICON_DIP) / 2.0, w: ICON_DIP, h: ICON_DIP };
-                    match item.icon_key().and_then(|k| icons.get(&k)) {
-                        Some(bmp) => p.scaled_image(bmp, icon_rect),
-                        None => p.icon(item.glyph, icon_rect, 15.0, if here { accent } else { Rgba(0xFF, 0xFF, 0xFF, 0xB8) }),
-                    }
-
-                    let badge_st = TextStyle { size: 10.5, weight: 600, color: if here { accent } else { Rgba(0xFF, 0xFF, 0xFF, 0x8E) }, align: Align::Center, ..TextStyle::default() };
-                    let bw = (p.text_width(&item.badge, &badge_st).ceil() + 14.0).min(110.0);
-                    let badge_r = RectF { x: r.x + r.w - bw - 8.0, y: r.y + (r.h - 20.0) / 2.0, w: bw, h: 20.0 };
-                    p.round_rect(badge_r, 6.0, Rgba(0xFF, 0xFF, 0xFF, if here { 0x16 } else { 0x0C }));
-                    p.text(&item.badge, badge_r, &badge_st);
-
-                    let rx = icon_rect.x + ICON_DIP + 12.0;
-                    let rw = (badge_r.x - rx - 10.0).max(60.0);
-                    let title_st = TextStyle { size: 13.5, weight: if here { 600 } else { 400 }, color: Rgba(0xFF, 0xFF, 0xFF, 0xFF), ellipsis: true, ..TextStyle::default() };
-                    let title_w = (p.text_width(&item.title, &title_st).ceil() + 4.0).min(rw * 0.72);
-                    p.text(&item.title, RectF { x: rx, y: r.y, w: title_w, h: r.h }, &title_st);
-
-                    if !item.subtitle.is_empty() && rw > title_w + 16.0 {
-                        let sub_st = TextStyle { size: 11.5, color: Rgba(0xFF, 0xFF, 0xFF, 0x84), ellipsis: true, ..TextStyle::default() };
-                        p.text(&item.subtitle, RectF { x: rx + title_w + 8.0, y: r.y, w: rw - title_w - 8.0, h: r.h }, &sub_st);
-                    }
-
-                    if r.y + r.h > list.y && r.y < list.y + list.h {
-                        let cy = r.y.max(list.y);
-                        let ch = (r.y + r.h).min(list.y + list.h) - cy;
-                        hits.push((RectF { y: cy, h: ch, ..r }, i));
-                    }
-                }
-            }
-            p.pop_clip();
-
-            // Footer hint strip
-            let fy = h - FOOTER_H;
-            p.round_rect(RectF { x: PAD_X, y: fy, w: w - 2.0 * PAD_X, h: 1.0 }, 0.0, Rgba(0xFF, 0xFF, 0xFF, 0x10));
-            let fst = TextStyle { size: 11.0, color: Rgba(0xFF, 0xFF, 0xFF, 0x7A), ellipsis: true, ..TextStyle::default() };
-            p.text(tr("↑↓ Navigate  ·  Enter Run  ·  > Commands  ·  Ctrl+Enter Folder  ·  Esc Close"), RectF { x: PAD_X, y: fy + 2.0, w: w - 2.0 * PAD_X, h: FOOTER_H - 4.0 }, &fst);
+            paint_palette(p, (w, h), &theme, query, all_sel, items, selected, scroll, icons, blur, &mut hits);
         });
         self.row_hits = hits;
     }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn paint_palette(
+    p: &mut crate::ui::painter::Painter,
+    (w, h): (f32, f32),
+    theme: &Theme,
+    query: &str,
+    all_sel: bool,
+    items: &[PaletteItem],
+    selected: usize,
+    scroll: f32,
+    icons: &HashMap<String, ID2D1Bitmap1>,
+    blur: bool,
+    hits: &mut Vec<(RectF, usize)>,
+) {
+    let accent = theme.accent;
+    let list_h = (h - LIST_TOP - FOOTER_H).max(ROW_H);
+
+    // Frosted dark glass body
+    let bg = if blur { Rgba(0x12, 0x13, 0x1A, 0xDC) } else { Rgba(0x14, 0x15, 0x1D, 0xFF) };
+    p.round_rect(RectF { x: 0.0, y: 0.0, w, h }, 14.0, bg);
+    p.sheen(RectF { x: 0.0, y: 0.0, w, h: 64.0 }, 14.0, Rgba(0xFF, 0xFF, 0xFF, 0xFF), 0x0C);
+    p.round_rect_stroke(RectF { x: 0.5, y: 0.5, w: w - 1.0, h: h - 1.0 }, 14.0, 1.0, Rgba(0xFF, 0xFF, 0xFF, 0x24));
+
+    // Search bar
+    let bar = RectF { x: PAD_X, y: SEARCH_Y, w: w - 2.0 * PAD_X, h: SEARCH_H };
+    p.round_rect(bar, 10.0, Rgba(0xFF, 0xFF, 0xFF, 0x0D));
+    p.round_rect_stroke(bar, 10.0, 1.0, Rgba(accent.0, accent.1, accent.2, 0x60));
+    p.icon(GLYPH_SEARCH, RectF { x: bar.x + 10.0, y: bar.y, w: 26.0, h: bar.h }, 16.0, accent);
+
+    let tx = bar.x + 42.0;
+    let tw = (bar.w - 54.0).max(40.0);
+    if query.is_empty() {
+        let st = TextStyle { size: 16.0, color: Rgba(0xFF, 0xFF, 0xFF, 0x6A), ellipsis: true, ..TextStyle::default() };
+        p.text(tr("Search apps, notes, files, or type > for commands…"), RectF { x: tx, y: bar.y, w: tw, h: bar.h }, &st);
+    } else {
+        let st = TextStyle { size: 16.0, weight: 500, color: Rgba(0xFF, 0xFF, 0xFF, 0xFF), ellipsis: true, ..TextStyle::default() };
+        if all_sel {
+            let mw = p.text_width(query, &st).min(tw);
+            p.round_rect(RectF { x: tx - 2.0, y: bar.y + 9.0, w: mw + 4.0, h: bar.h - 18.0 }, 4.0, Rgba(accent.0, accent.1, accent.2, 0x55));
+        }
+        p.text(query, RectF { x: tx, y: bar.y, w: tw, h: bar.h }, &st);
+    }
+
+    // Divider
+    p.round_rect(RectF { x: PAD_X, y: LIST_TOP - 4.0, w: w - 2.0 * PAD_X, h: 1.0 }, 0.0, Rgba(0xFF, 0xFF, 0xFF, 0x12));
+
+    // Results list
+    let list = RectF { x: PAD_X - 4.0, y: LIST_TOP, w: w - 2.0 * PAD_X + 8.0, h: list_h };
+    p.push_clip(list);
+    if items.is_empty() {
+        let st = TextStyle { size: 13.0, color: Rgba(0xFF, 0xFF, 0xFF, 0x7A), align: Align::Center, ..TextStyle::default() };
+        p.text(tr("No matches"), list, &st);
+    } else {
+        let first = (scroll / ROW_H) as usize;
+        let into = scroll - first as f32 * ROW_H;
+        let vis = (list_h / ROW_H).ceil() as usize + 2;
+        for (k, i) in (first..items.len()).take(vis).enumerate() {
+            let item = &items[i];
+            let r = RectF { x: list.x + 2.0, y: list.y + k as f32 * ROW_H - into, w: list.w - 4.0, h: ROW_H - 2.0 };
+            let here = i == selected;
+            if here {
+                p.round_rect(r, 8.0, Rgba(accent.0, accent.1, accent.2, 0x26));
+                p.round_rect_stroke(r, 8.0, 1.0, Rgba(accent.0, accent.1, accent.2, 0x65));
+            }
+            let icon_rect = RectF { x: r.x + 10.0, y: r.y + (r.h - ICON_DIP) / 2.0, w: ICON_DIP, h: ICON_DIP };
+            match item.icon_key().and_then(|k| icons.get(&k)) {
+                Some(bmp) => p.scaled_image(bmp, icon_rect),
+                None => p.icon(item.glyph, icon_rect, 15.0, if here { accent } else { Rgba(0xFF, 0xFF, 0xFF, 0xB8) }),
+            }
+
+            let badge_st = TextStyle { size: 10.5, weight: 600, color: if here { accent } else { Rgba(0xFF, 0xFF, 0xFF, 0x8E) }, align: Align::Center, ..TextStyle::default() };
+            let bw = (p.text_width(&item.badge, &badge_st).ceil() + 14.0).min(110.0);
+            let badge_r = RectF { x: r.x + r.w - bw - 8.0, y: r.y + (r.h - 20.0) / 2.0, w: bw, h: 20.0 };
+            p.round_rect(badge_r, 6.0, Rgba(0xFF, 0xFF, 0xFF, if here { 0x16 } else { 0x0C }));
+            p.text(&item.badge, badge_r, &badge_st);
+
+            let rx = icon_rect.x + ICON_DIP + 12.0;
+            let rw = (badge_r.x - rx - 10.0).max(60.0);
+            let title_st = TextStyle { size: 13.5, weight: if here { 600 } else { 400 }, color: Rgba(0xFF, 0xFF, 0xFF, 0xFF), ellipsis: true, ..TextStyle::default() };
+            let title_w = (p.text_width(&item.title, &title_st).ceil() + 4.0).min(rw * 0.72);
+            p.text(&item.title, RectF { x: rx, y: r.y, w: title_w, h: r.h }, &title_st);
+
+            if !item.subtitle.is_empty() && rw > title_w + 16.0 {
+                let sub_st = TextStyle { size: 11.5, color: Rgba(0xFF, 0xFF, 0xFF, 0x84), ellipsis: true, ..TextStyle::default() };
+                p.text(&item.subtitle, RectF { x: rx + title_w + 8.0, y: r.y, w: rw - title_w - 8.0, h: r.h }, &sub_st);
+            }
+
+            if r.y + r.h > list.y && r.y < list.y + list.h {
+                let cy = r.y.max(list.y);
+                let ch = (r.y + r.h).min(list.y + list.h) - cy;
+                hits.push((RectF { y: cy, h: ch, ..r }, i));
+            }
+        }
+    }
+    p.pop_clip();
+
+    // Footer hint strip
+    let fy = h - FOOTER_H;
+    p.round_rect(RectF { x: PAD_X, y: fy, w: w - 2.0 * PAD_X, h: 1.0 }, 0.0, Rgba(0xFF, 0xFF, 0xFF, 0x10));
+    let fst = TextStyle { size: 11.0, color: Rgba(0xFF, 0xFF, 0xFF, 0x7A), ellipsis: true, ..TextStyle::default() };
+    p.text(tr("↑↓ Navigate  ·  Enter Run  ·  > Commands  ·  Ctrl+Enter Folder  ·  Esc Close"), RectF { x: PAD_X, y: fy + 2.0, w: w - 2.0 * PAD_X, h: FOOTER_H - 4.0 }, &fst);
+}
+
+/// Renders the real `Alt+Space` Command Palette into `rect` for the Design Lab
+/// and offscreen WIC PNG exporter.
+#[cfg(feature = "design_lab")]
+pub fn paint_preview(p: &mut crate::ui::painter::Painter, rect: RectF, theme: &Theme) {
+    use windows::Foundation::Numerics::Matrix3x2;
+    let items = [
+        PaletteItem {
+            title: tr("Open Aurari Studio").into(),
+            subtitle: "Notas, Canvas e Grafo".into(),
+            badge: "Ação".into(),
+            glyph: '\u{E81E}',
+            target: PaletteTarget::Command(CmdId::OpenStudio),
+        },
+        PaletteItem {
+            title: tr("Color picker").into(),
+            subtitle: "Capturar HEX/RGB da tela".into(),
+            badge: "Ação".into(),
+            glyph: '\u{EF3C}',
+            target: PaletteTarget::Command(CmdId::ColorPicker),
+        },
+        PaletteItem {
+            title: "Notas de Design.md".into(),
+            subtitle: "Vault / Aurari".into(),
+            badge: "Nota".into(),
+            glyph: GLYPH_NOTE,
+            target: PaletteTarget::Command(CmdId::OpenStudio),
+        },
+        PaletteItem {
+            title: "Arquitetura.canvas".into(),
+            subtitle: "JSON Canvas 1.0".into(),
+            badge: "Canvas".into(),
+            glyph: GLYPH_CANVAS,
+            target: PaletteTarget::Command(CmdId::NewCanvas),
+        },
+        PaletteItem {
+            title: "= 360".into(),
+            subtitle: "24 * 15".into(),
+            badge: "Cálculo".into(),
+            glyph: GLYPH_SUM,
+            target: PaletteTarget::Snippet("360".into()),
+        },
+        PaletteItem {
+            title: tr("Settings").into(),
+            subtitle: "Preferências do Aurari Dock".into(),
+            badge: "Ação".into(),
+            glyph: GLYPH_SETTINGS,
+            target: PaletteTarget::Command(CmdId::OpenSettings),
+        },
+    ];
+    p.push_clip(rect);
+    let prev = p.push_transform(Matrix3x2 { m11: 1.0, m12: 0.0, m21: 0.0, m22: 1.0, m31: rect.x, m32: rect.y });
+    let mut hits = Vec::new();
+    paint_palette(p, (rect.w, rect.h), theme, "", false, &items, 0, 0.0, &HashMap::new(), true, &mut hits);
+    p.pop_transform(prev);
+    p.pop_clip();
 }
 
 fn write_config_key(table: &str, key: &str, value: &str) {

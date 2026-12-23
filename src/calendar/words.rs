@@ -139,11 +139,11 @@ fn find_clock(w: &mut Words) -> Option<(usize, Clock)> {
     // "at 6" / "às 14", unless more follows it ("at 5 Park Street").
     for i in (1..w.low.len()).rev() {
         let ends = i + 1 == w.low.len() || w.used[i + 1];
-        if ends && !w.used[i] && matches!(w.before(i), "at" | "@" | "às" | "as") {
-            if let Some(c) = clock(w.at(i), true) {
-                w.take(i, 1);
-                return Some((i, c));
-            }
+        if ends && !w.used[i] && matches!(w.before(i), "at" | "@" | "às" | "as")
+            && let Some(c) = clock(w.at(i), true)
+        {
+            w.take(i, 1);
+            return Some((i, c));
         }
     }
     None

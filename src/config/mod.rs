@@ -5,6 +5,8 @@
 //! reported instead of silently ignored.
 
 pub mod accent;
+pub mod preview;
+pub mod tokens;
 pub mod watch;
 
 use std::collections::BTreeMap;
@@ -960,6 +962,11 @@ impl Config {
             .or_else(|| self.themes.get("glass"))
             // `add_builtin_themes` always inserts "glass", so this cannot fail.
             .expect("built-in glass theme is always present")
+    }
+
+    /// Returns the active theme with any `data\theme.json` token overrides applied.
+    pub fn effective_theme(&self) -> Theme {
+        tokens::get().apply_to_theme(self.active_theme())
     }
 
     /// Returns the Smart Dock widget slots list for `mode`.

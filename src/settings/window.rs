@@ -35,6 +35,10 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WM_CLOSE, WM_DPICHANGED, WM_GETMINMAXINFO, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCDESTROY,
     WM_SIZE, WNDCLASSEXW, WS_EX_NOREDIRECTIONBITMAP, WS_OVERLAPPEDWINDOW,
 };
+#[cfg(feature = "design_lab")]
+use windows::Win32::UI::WindowsAndMessaging::{WM_KEYUP, WM_MBUTTONDOWN, WM_MBUTTONUP};
+#[cfg(feature = "design_lab")]
+use crate::design_lab_ui::{LabState, LabTab};
 use windows::core::{BOOL, HSTRING, Interface, PCWSTR, Result, w};
 
 use super::apps::{self, AppsHit};
@@ -61,13 +65,17 @@ const START_H: f32 = 660.0;
 const MIN_W: f32 = 640.0;
 const MIN_H: f32 = 420.0;
 const WM_APP_FRAME: u32 = WM_APP + 51;
+#[cfg(feature = "design_lab")]
+const TOP_BAR_H: f32 = 44.0;
+#[cfg(not(feature = "design_lab"))]
+const TOP_BAR_H: f32 = 0.0;
 const SIDEBAR_W: f32 = 236.0;
 const PAD: f32 = 32.0;
 /// Where the page's title and the line under it sit.
-const TITLE_Y: f32 = 26.0;
-const SUBTITLE_Y: f32 = 64.0;
+const TITLE_Y: f32 = 26.0 + TOP_BAR_H;
+const SUBTITLE_Y: f32 = 64.0 + TOP_BAR_H;
 /// Where the page's cards start to show (they scroll under the title).
-const TOP: f32 = 104.0;
+const TOP: f32 = 104.0 + TOP_BAR_H;
 /// Pages get no wider than this, however wide the window.
 const CONTENT_MAX_W: f32 = 1400.0;
 /// Between two cards.
@@ -76,10 +84,10 @@ const CARD_GAP: f32 = 18.0;
 const BOTTOM_ROOM: f32 = 28.0;
 const WHEEL_STEP: f32 = 60.0;
 /// The sidebar's pages: where the first is, how far apart, how tall.
-const NAV_TOP: f32 = 118.0;
+const NAV_TOP: f32 = 118.0 + TOP_BAR_H;
 const NAV_STEP: f32 = 36.0;
 const NAV_H: f32 = 32.0;
-const SIDE_SEARCH_Y: f32 = 78.0;
+const SIDE_SEARCH_Y: f32 = 78.0 + TOP_BAR_H;
 const SIDE_SEARCH_H: f32 = 30.0;
 /// From the window's side to a sidebar line.
 const NAV_X: f32 = 8.0;
@@ -105,6 +113,10 @@ thread_local! {
 #[derive(Clone, Debug)]
 enum Hit {
     Nav(usize),
+    #[cfg(feature = "design_lab")]
+    TabGeneral,
+    #[cfg(feature = "design_lab")]
+    Lab(LabTab),
     Toggle(&'static str, &'static str, bool),
     Choice(&'static str, &'static str, &'static str),
     Language(&'static str),
@@ -160,6 +172,8 @@ struct Win {
     glide: Glide,
     frames: Option<Frames>,
     last_frame: Option<Instant>,
+    #[cfg(feature = "design_lab")]
+    lab: LabState,
 }
 
 /// Which inline text input currently receives keyboard typing.
@@ -448,6 +462,8 @@ impl Win {
             glide: Glide::default(),
             frames: None,
             last_frame: None,
+            #[cfg(feature = "design_lab")]
+            lab: LabState::default(),
         })
     }
 
@@ -470,6 +486,22 @@ impl Win {
             }
             WM_LBUTTONDOWN => {
                 let at = self.dip(lparam);
+                #[cfg(feature = "design_lab")]
+                if self.lab.active.is_some() && at.1 >= TOP_BAR_H {
+                    let area = RectF { x: 0.0, y: TOP_BAR_H, w: self.view.size.0.max(160.0), h: (self.view.size.1 - TOP_BAR_H).max(160.0) };
+                    let canvas = LabState::canvas_rect(area);
+                    let action = self.lab.on_left_down(at.0, at.1, &self.view.cfg, canvas);
+                    if action.reload_cfg {
+                        self.view.cfg = read_config();
+                    }
+                    if action.capture {
+                        unsafe {
+                            SetCapture(self.hwnd);
+                        }
+                    }
+                    self.redraw();
+                    return Some(LRESULT(0));
+                }
                 // A finger lost on the way never lifted: start afresh.
                 self.finger = None;
                 self.view.ptr = Pointer { at: Some(at), down: true };
@@ -482,6 +514,26 @@ impl Win {
                     self.redraw();
                 } else {
                     self.on_down(at);
+                }
+            }
+            #[cfg(feature = "design_lab")]
+            WM_MBUTTONDOWN if self.lab.active == Some(LabTab::Canvas) => {
+                let at = self.dip(lparam);
+                if at.1 >= TOP_BAR_H {
+                    self.lab.on_middle_down(at.0, at.1);
+                    unsafe {
+                        SetCapture(self.hwnd);
+                    }
+                    self.redraw();
+                }
+            }
+            #[cfg(feature = "design_lab")]
+            WM_MBUTTONUP if self.lab.active == Some(LabTab::Canvas) => {
+                if self.lab.on_up() {
+                    unsafe {
+                        let _ = ReleaseCapture();
+                    }
+                    self.redraw();
                 }
             }
             WM_MOUSEMOVE if self.finger.is_some() => {
@@ -514,6 +566,10 @@ impl Win {
             WM_CAPTURECHANGED => {
                 self.finger = None;
                 self.view.scroll_drag = None;
+                #[cfg(feature = "design_lab")]
+                {
+                    let _ = self.lab.on_up();
+                }
                 if self.view.drag.is_some() {
                     self.on_drag_end();
                 }
@@ -537,8 +593,23 @@ impl Win {
             }
             WM_MOUSEMOVE if self.view.drag.is_some() => self.on_drag(self.dip(lparam).0),
             WM_LBUTTONUP if self.view.drag.is_some() => self.on_drag_end(),
-            WM_MOUSEMOVE => self.on_hover(self.dip(lparam), wparam.0 & MK_LBUTTON != 0),
+            WM_MOUSEMOVE => {
+                let at = self.dip(lparam);
+                #[cfg(feature = "design_lab")]
+                if self.lab.active.is_some() && self.lab.on_move(at.0, at.1, self.view.cfg.active_theme()) {
+                    self.redraw();
+                    return Some(LRESULT(0));
+                }
+                self.on_hover(at, wparam.0 & MK_LBUTTON != 0);
+            }
             WM_LBUTTONUP => {
+                #[cfg(feature = "design_lab")]
+                if self.lab.on_up() {
+                    unsafe {
+                        let _ = ReleaseCapture();
+                    }
+                    self.redraw();
+                }
                 if self.view.ptr.down {
                     self.view.ptr.down = false;
                     self.redraw();
@@ -548,6 +619,21 @@ impl Win {
             WM_MOUSEWHEEL => {
                 let delta = ((wparam.0 >> 16) & 0xFFFF) as i16 as i32;
                 let over_sidebar = self.view.ptr.at.is_some_and(|(x, _)| x < SIDEBAR_W);
+                #[cfg(feature = "design_lab")]
+                if self.lab.active == Some(LabTab::Canvas) {
+                    let area = RectF { x: 0.0, y: TOP_BAR_H, w: self.view.size.0.max(160.0), h: (self.view.size.1 - TOP_BAR_H).max(160.0) };
+                    let canvas = LabState::canvas_rect(area);
+                    let (mx, my) = self.view.ptr.at.unwrap_or((canvas.x + canvas.w * 0.5, canvas.y + canvas.h * 0.5));
+                    if my >= TOP_BAR_H {
+                        if mx >= canvas.x + canvas.w {
+                            self.lab.on_inspector_wheel(delta);
+                        } else {
+                            self.lab.on_wheel(mx, my, delta);
+                        }
+                        self.redraw();
+                        return Some(LRESULT(0));
+                    }
+                }
                 if over_sidebar {
                     let step = nav_step(self.view.size.1);
                     let max_nav = (self.view.pages.len() as f32 * step - (self.view.size.1 - NAV_TOP - 16.0)).max(0.0);
@@ -597,6 +683,37 @@ impl Win {
             }
             WM_KEYDOWN => {
                 let vk = wparam.0 as u16;
+                #[cfg(feature = "design_lab")]
+                if self.lab.active == Some(LabTab::Canvas) && self.view.text_focus == TextFocus::None {
+                    if self.lab.is_typing() {
+                        if vk == VK_ESCAPE.0 {
+                            self.lab.unfocus();
+                            self.redraw();
+                            return Some(LRESULT(0));
+                        }
+                        let ctrl = unsafe { GetKeyState(VK_CONTROL.0 as i32) < 0 };
+                        if ctrl && vk == 0x56 {
+                            let text = crate::clipboard::watch::read_text(self.hwnd).unwrap_or_default();
+                            if self.lab.on_paste(&text, self.view.cfg.active_theme()) {
+                                self.redraw();
+                            }
+                            return Some(LRESULT(0));
+                        }
+                    } else {
+                        if vk == 0x20 {
+                            // VK_SPACE: hold to pan the infinite canvas.
+                            self.lab.space_down = true;
+                            return Some(LRESULT(0));
+                        }
+                        if vk == 0x30 || vk == 0x60 {
+                            // '0' or Numpad 0: fit all artboards.
+                            let area = RectF { x: 0.0, y: TOP_BAR_H, w: self.view.size.0.max(160.0), h: (self.view.size.1 - TOP_BAR_H).max(160.0) };
+                            self.lab.fit_all(LabState::canvas_rect(area));
+                            self.redraw();
+                            return Some(LRESULT(0));
+                        }
+                    }
+                }
                 if let Some(slot) = self.view.recording_hotkey {
                     if vk == VK_ESCAPE.0 {
                         self.view.recording_hotkey = None;
@@ -667,6 +784,15 @@ impl Win {
             }
             WM_CHAR => {
                 let Some(ch) = char::from_u32(wparam.0 as u32) else { return None };
+                #[cfg(feature = "design_lab")]
+                if self.lab.active == Some(LabTab::Canvas) && self.lab.is_typing() {
+                    let action = self.lab.on_char(ch, &self.view.cfg);
+                    if action.reload_cfg {
+                        self.view.cfg = read_config();
+                    }
+                    self.redraw();
+                    return Some(LRESULT(0));
+                }
                 match self.view.text_focus {
                     TextFocus::GallerySearch => {
                         if ch == '\u{08}' {
@@ -712,9 +838,20 @@ impl Win {
                     TextFocus::None => return None,
                 }
             }
-            WM_CLOSE => unsafe {
-                let _ = DestroyWindow(self.hwnd);
-            },
+            #[cfg(feature = "design_lab")]
+            WM_KEYUP => {
+                if (wparam.0 as u16) == 0x20 {
+                    self.lab.space_down = false;
+                }
+                return None;
+            }
+            WM_CLOSE => {
+                #[cfg(feature = "design_lab")]
+                self.lab.leave();
+                unsafe {
+                    let _ = DestroyWindow(self.hwnd);
+                }
+            }
             _ => return None,
         }
         Some(LRESULT(0))
@@ -812,7 +949,27 @@ impl Win {
         self.view.clamp_scroll();
         let blur = crate::render::transparency_enabled();
         let view = &self.view;
-        let res = draw_on(&surface, &dwrite, &self.text, &theme, self.scale, |p| view.draw(p, !blur, &mut hits));
+        #[cfg(feature = "design_lab")]
+        let lab = &mut self.lab;
+        let res = draw_on(&surface, &dwrite, &self.text, &theme, self.scale, |p| {
+            #[cfg(feature = "design_lab")]
+            {
+                let (w, h) = view.size;
+                if !blur {
+                    p.round_rect(RectF { x: 0.0, y: 0.0, w, h }, 0.0, SOLID);
+                }
+                draw_top_tabs(p, w, lab.active, &view.ptr, &mut hits);
+                if lab.active.is_some() {
+                    let area = RectF { x: 0.0, y: TOP_BAR_H, w: w.max(160.0), h: (h - TOP_BAR_H).max(160.0) };
+                    lab.draw(p, area, &view.cfg);
+                } else {
+                    view.draw_sidebar(p, h, &mut hits);
+                    view.draw_page(p, RectF { x: SIDEBAR_W, y: 0.0, w: w - SIDEBAR_W, h }, &mut hits);
+                }
+            }
+            #[cfg(not(feature = "design_lab"))]
+            view.draw(p, !blur, &mut hits);
+        });
         if let Err(e) = res {
             log::debug(&format!("settings draw failed: {e}"));
         }
@@ -845,7 +1002,18 @@ impl Win {
             self.view.recording_hotkey = None;
         }
         match hit {
+            #[cfg(feature = "design_lab")]
+            Hit::TabGeneral => {
+                self.lab.leave();
+            }
+            #[cfg(feature = "design_lab")]
+            Hit::Lab(tab) => {
+                self.view.settings_query.clear();
+                self.lab.enter(tab);
+            }
             Hit::Nav(i) => {
+                #[cfg(feature = "design_lab")]
+                self.lab.leave();
                 self.view.page = i;
                 self.view.settings_query.clear();
                 self.view.scroll = 0.0;
@@ -854,6 +1022,8 @@ impl Win {
                 self.last_frame = None;
             }
             Hit::JumpPage(i) => {
+                #[cfg(feature = "design_lab")]
+                self.lab.leave();
                 self.view.page = i;
                 self.view.settings_query.clear();
                 self.view.scroll = 0.0;
@@ -1203,6 +1373,7 @@ impl Win {
 
 impl View {
     /// The whole window; `backdrop` when Windows paints no glass behind it.
+    #[cfg_attr(feature = "design_lab", allow(dead_code))]
     fn draw(&self, p: &mut Painter, backdrop: bool, hits: &mut Vec<(RectF, Hit)>) {
         let (w, h) = self.size;
         if backdrop {
@@ -1453,7 +1624,13 @@ impl View {
             }
         }
         p.pop_clip();
-        hits.retain(|(r, h)| matches!(h, Hit::Nav(_) | Hit::FocusSettingsSearch | Hit::ClearSettingsSearch) || shows(*r));
+        hits.retain(|(r, h)| {
+            #[cfg(feature = "design_lab")]
+            if matches!(h, Hit::TabGeneral | Hit::Lab(_)) {
+                return true;
+            }
+            matches!(h, Hit::Nav(_) | Hit::FocusSettingsSearch | Hit::ClearSettingsSearch) || shows(*r)
+        });
         self.draw_scrollbar(p, area, hits);
     }
 
@@ -1756,11 +1933,49 @@ fn nav_item(p: &mut Painter, r: RectF, look: Look, on: bool, colour: Rgba, glyph
     p.text(name, RectF { x: r.x + 44.0, w: r.w - 50.0, ..r }, &st);
 }
 
+/// Fixed 44 DIP top tab bar for unified Settings + Design Lab + Asset Exporter.
+#[cfg(feature = "design_lab")]
+fn draw_top_tabs(p: &mut Painter, w: f32, active: Option<LabTab>, ptr: &Pointer, hits: &mut Vec<(RectF, Hit)>) {
+    let bar = RectF { x: 0.0, y: 0.0, w, h: TOP_BAR_H };
+    p.round_rect(bar, 0.0, Rgba(0x0E, 0x10, 0x17, 0xEE));
+    widgets::hairline(p, 0.0, TOP_BAR_H - 1.0, w);
+
+    let tabs = [
+        ("Configurações Gerais", None, Hit::TabGeneral),
+        ("Design Lab", Some(LabTab::Canvas), Hit::Lab(LabTab::Canvas)),
+        ("Exportador de Assets", Some(LabTab::Exporter), Hit::Lab(LabTab::Exporter)),
+    ];
+    let mut x = 16.0;
+    for (label, target, hit) in tabs {
+        let on = active == target;
+        let st = TextStyle {
+            size: 12.5,
+            weight: if on { 600 } else { 500 },
+            color: if on { WHITE } else { faint(0xA8) },
+            align: Align::Center,
+            ..TextStyle::default()
+        };
+        let tw = (p.text_width(label, &st).ceil() + 28.0).max(110.0);
+        let r = RectF { x, y: 6.0, w: tw, h: TOP_BAR_H - 12.0 };
+        let look = ptr.look(r);
+        if on {
+            p.round_rect(r, 8.0, Rgba(p.theme.accent.0, p.theme.accent.1, p.theme.accent.2, 0x20));
+            let line = RectF { x: r.x + 12.0, y: TOP_BAR_H - 3.0, w: r.w - 24.0, h: 2.5 };
+            p.round_rect(line, 1.25, p.theme.accent);
+        } else if look != Look::Idle {
+            p.round_rect(r, 8.0, faint(if look == Look::Pressed { 0x18 } else { 0x0E }));
+        }
+        p.text(label, r, &st);
+        hits.push((r, hit));
+        x += tw + 8.0;
+    }
+}
+
 /// The full Aurari wordmark logo over "Settings" at the top-left of the sidebar.
 fn draw_brand(p: &mut Painter) {
-    crate::ui::brand::draw_aurari_full(p, RectF { x: 20.0, y: 18.0, w: 146.0, h: 38.0 }, true);
+    crate::ui::brand::draw_aurari_full(p, RectF { x: 20.0, y: 18.0 + TOP_BAR_H, w: 146.0, h: 38.0 }, true);
     let sub = TextStyle { size: 12.0, color: faint(0xA8), ..TextStyle::default() };
-    p.text(tr("Settings"), RectF { x: 22.0, y: 56.0, w: 160.0, h: 16.0 }, &sub);
+    p.text(tr("Settings"), RectF { x: 22.0, y: 56.0 + TOP_BAR_H, w: 160.0, h: 16.0 }, &sub);
 }
 
 /// The page's title, large as Windows' Settings has it, with its one line under it.

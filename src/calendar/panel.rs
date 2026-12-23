@@ -178,6 +178,21 @@ impl CalendarPanel {
         }
     }
 
+    /// Renders the real `CalendarPanel` with two in-memory PT-BR reminders for
+    /// the Design Lab and offscreen WIC PNG exporter.
+    #[cfg(feature = "design_lab")]
+    pub fn paint_preview(p: &mut Painter, area: RectF) {
+        let mut panel = Self::bare();
+        let today = Day::today();
+        let base = today.number() * DAY_MIN;
+        panel.reminders = Reminders::preview(vec![
+            Reminder { what: "Revisão de design".into(), at: base + 14 * 60 + 30, said: false, seen: false },
+            Reminder { what: "Publicar v1.2".into(), at: base + 17 * 60, said: false, seen: false },
+        ]);
+        let mut hits = Vec::new();
+        panel.draw(p, area, &mut hits);
+    }
+
     /// They are waited for from the start, whether the tab is opened or not.
     pub fn new(tx: &EventSender) -> Self {
         feeds::start(tx.clone());

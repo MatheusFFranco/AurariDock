@@ -658,18 +658,14 @@ pub fn open_touch_keyboard() {
     }
 }
 
-/// Locks the Windows session immediately.
+/// Locks the Windows session immediately without spawning `rundll32.exe`.
 pub fn lock_workstation() {
-    if let Some(exe) = crate::controls::system::system32("rundll32.exe") {
-        let _ = std::process::Command::new(exe).args(["user32.dll,LockWorkStation"]).spawn();
-    }
+    let _ = unsafe { windows::Win32::System::Shutdown::LockWorkStation() };
 }
 
-/// Puts the PC into Modern Standby / Sleep.
+/// Puts the PC into Modern Standby / Sleep without spawning `rundll32.exe`.
 pub fn sleep_pc() {
-    if let Some(exe) = crate::controls::system::system32("rundll32.exe") {
-        let _ = std::process::Command::new(exe).args(["powrprof.dll,SetSuspendState", "0,1,0"]).spawn();
-    }
+    let _ = unsafe { windows::Win32::System::Power::SetSuspendState(0, 1, 0) };
 }
 
 /// Terminates a user-mode process by PID (never PID 0, 4, or Aurari Dock itself).

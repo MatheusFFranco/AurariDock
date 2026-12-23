@@ -16,3 +16,7 @@ google_calendar.json
 gmail_imap.json
 AurariDock-Keys/
 PixelPerch-Keys/
+
+# Local Design Lab exports & scratch audit notes
+docs/assets-lab/
+auditoria_codigo_v1_2.md

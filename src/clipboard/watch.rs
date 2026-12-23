@@ -203,7 +203,7 @@ pub fn files_in(drop: HDROP) -> Vec<String> {
 
 fn text() -> Option<String> {
     let b = bytes_of(CF_UNICODETEXT.0 as u32)?;
-    let wide: Vec<u16> = b.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).take_while(|&u| u != 0).collect();
+    let wide: Vec<u16> = b.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).take_while(|&u| u != 0).collect();
     Some(String::from_utf16_lossy(&wide))
 }
 

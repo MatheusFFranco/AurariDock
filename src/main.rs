@@ -12,6 +12,10 @@ mod controls;
 mod notes;
 mod notifications;
 mod config;
+#[cfg(feature = "design_lab")]
+mod design_lab;
+#[cfg(feature = "design_lab")]
+mod design_lab_ui;
 mod events;
 mod kept;
 mod layout;
@@ -82,6 +86,10 @@ fn run() -> Result<()> {
     }
     // The words' language, for the setup window too.
     i18n::apply(&app::load_startup_config().0.general.language);
+    #[cfg(feature = "design_lab")]
+    if let Some(code) = design_lab::maybe_run_cli(&args) {
+        std::process::exit(code);
+    }
     // Installing, updating, removing.
     let exe = std::env::current_exe().unwrap_or_default();
     if let Some(job) = setup::job(&exe, &args[1.min(args.len())..]) {

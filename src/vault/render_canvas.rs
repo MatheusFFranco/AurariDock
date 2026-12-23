@@ -20,7 +20,7 @@ fn faint(c: Rgba, a: u8) -> Rgba {
 
 /// True when `c` has perceptual brightness >= 50%.
 pub fn is_light_color(c: Rgba) -> bool {
-    ((c.0 as u16 * 299 + c.1 as u16 * 587 + c.2 as u16 * 114) / 1000) >= 128
+    ((c.0 as u32 * 299 + c.1 as u32 * 587 + c.2 as u32 * 114) / 1000) >= 128
 }
 
 fn blend_opaque(base: Rgba, tint: Rgba, t: f32) -> Rgba {

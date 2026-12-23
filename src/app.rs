@@ -333,6 +333,13 @@ fn draw_indicator(p: &mut Painter, ind: &crate::panels::StripIndicator, slot: Re
     }
 }
 
+/// Preview wrapper for the Design Lab / Asset Exporter using the real `draw_idle`.
+#[cfg(feature = "design_lab")]
+pub fn draw_idle_preview(p: &mut Painter, area: RectF, theme: &crate::config::Theme) {
+    let dot = Some(crate::panels::StripIndicator { glyph: '\u{EA8F}', color: theme.accent, badge: Some("2".into()) });
+    draw_idle(p, area, theme, dot, None);
+}
+
 /// The closed island with nothing going on: the time, the day (or what is
 /// left of a running timer), and a dot for unread notifications.
 fn draw_idle(p: &mut Painter, area: RectF, theme: &crate::config::Theme, dot: Option<crate::panels::StripIndicator>, countdown: Option<String>) {
@@ -458,6 +465,8 @@ impl App {
         crate::calendar::feeds::set_notes(cfg.calendar.notes);
         crate::music::session::set_player(&cfg.music.player);
         let panels = arrange_panels(&panel_ids(&cfg), Vec::new(), &tx);
+        config::tokens::reload_from_dir(&config::data_dir());
+        config::preview::set(config::preview::PreviewState::from_args(std::env::args()));
         config::watch::spawn(config::data_dir(), tx.clone());
         let mut app = App {
             cfg: ConfigHolder { current: cfg },
@@ -603,10 +612,10 @@ impl App {
         if p.brightness && self.brightness.is_none() {
             self.brightness_primed = false;
             self.brightness = sources::register_brightness(hwnd);
-        } else if !p.brightness {
-            if let Some(h) = self.brightness.take() {
-                sources::unregister_brightness(h);
-            }
+        } else if !p.brightness
+            && let Some(h) = self.brightness.take()
+        {
+            sources::unregister_brightness(h);
         }
         if p.bluetooth || p.bluetooth_gone {
             if self.bluetooth.is_none() {
@@ -1647,8 +1656,13 @@ impl App {
 
     /// Re-reads config.toml; on a parse error the last good config stays.
     fn reload_config(&mut self) {
+        let theme_changed = config::tokens::reload_from_dir(&config::data_dir());
         let text = read_config_text();
         if text == self.config_text {
+            if theme_changed {
+                self.apply_config();
+                self.redraw();
+            }
             return;
         }
         self.config_text = text;
@@ -1856,12 +1870,12 @@ impl App {
         let fg = unsafe { GetForegroundWindow().0 as isize };
         if fg != 0 && fg != self.last_foreground {
             self.last_foreground = fg;
-            if self.cfg.current.general.follow == FollowMode::Focused {
-                if let Some(m) = monitors::focused_monitor() {
-                    self.edge_monitor = None;
-                    if m.id != self.monitor.id {
-                        self.refresh_monitor();
-                    }
+            if self.cfg.current.general.follow == FollowMode::Focused
+                && let Some(m) = monitors::focused_monitor()
+            {
+                self.edge_monitor = None;
+                if m.id != self.monitor.id {
+                    self.refresh_monitor();
                 }
             }
         }
@@ -2172,16 +2186,16 @@ impl App {
             WM_LBUTTONDOWN => {
                 let (x, y) = self.dip_from_lparam(lparam);
                 // A mouse may drag a tab; a finger swipes between them.
-                if self.size == SizeClass::Expanded && y < TAB_ROW_HEIGHT && !touch::from_finger() {
-                    if let Some(Action::SelectTab(id)) = hit_test(&self.hits, x, y).map(|h| h.action.clone()) {
-                        self.tab_drag = Some((id, x, false));
-                        self.press = None;
-                        self.touch = None;
-                        unsafe {
-                            SetCapture(self.hwnd());
-                        }
-                        return Some(LRESULT(0));
+                if self.size == SizeClass::Expanded && y < TAB_ROW_HEIGHT && !touch::from_finger()
+                    && let Some(Action::SelectTab(id)) = hit_test(&self.hits, x, y).map(|h| h.action.clone())
+                {
+                    self.tab_drag = Some((id, x, false));
+                    self.press = None;
+                    self.touch = None;
+                    unsafe {
+                        SetCapture(self.hwnd());
                     }
+                    return Some(LRESULT(0));
                 }
                 if let Some(h) = hit_test(&self.hits, x, y).filter(|h| h.drag).cloned() {
                     unsafe {
