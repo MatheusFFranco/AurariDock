@@ -12,16 +12,16 @@ use std::time::Instant;
 
 use windows::Foundation::Numerics::Vector2;
 use windows::UI::Composition::Desktop::DesktopWindowTarget;
-use windows::UI::Composition::{CompositionDrawingSurface, CompositionStretch, SpriteVisual};
+use windows::UI::Composition::{
+    CompositionBrush, CompositionDrawingSurface, CompositionRoundedRectangleGeometry, CompositionStretch, SpriteVisual,
+};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::Graphics::Direct2D::ID2D1Bitmap1;
 use windows::Win32::Graphics::Dwm::{
-    DWMSBT_MAINWINDOW, DWMWA_SYSTEMBACKDROP_TYPE, DWMWA_USE_IMMERSIVE_DARK_MODE,
-    DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmExtendFrameIntoClientArea, DwmSetWindowAttribute,
+    DWMWA_USE_HOSTBACKDROPBRUSH, DWMWA_USE_IMMERSIVE_DARK_MODE, DwmSetWindowAttribute,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::WinRT::Composition::ICompositorDesktopInterop;
-use windows::Win32::UI::Controls::MARGINS;
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetKeyState, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VK_CONTROL, VK_DOWN, VK_ESCAPE, VK_NEXT, VK_PRIOR,
@@ -122,6 +122,10 @@ pub enum CmdId {
     ToggleTheme,
     ToggleDnd,
     OpenSettings,
+    SnapLeft,
+    SnapRight,
+    SnapCenter,
+    SnapMax,
     LockPc,
     SleepPc,
     CloseAllApps,
@@ -248,6 +252,10 @@ const COMMANDS: &[CmdMeta] = &[
     CmdMeta { id: CmdId::PlanHigh, glyph: '\u{E945}', title: k!("Power plan: High performance"), keywords: "power high performance turbo energia desempenho" },
     CmdMeta { id: CmdId::ToggleTheme, glyph: '\u{E793}', title: k!("Toggle Dark / Light mode"), keywords: "dark light theme mode tema escuro claro" },
     CmdMeta { id: CmdId::ToggleDnd, glyph: '\u{E708}', title: k!("Toggle Do Not Disturb"), keywords: "dnd disturb silence mute nao perturbe" },
+    CmdMeta { id: CmdId::SnapLeft, glyph: '\u{E737}', title: k!("Left"), keywords: "snap left half window janela esquerda metade" },
+    CmdMeta { id: CmdId::SnapRight, glyph: '\u{E737}', title: k!("Right"), keywords: "snap right half window janela direita metade" },
+    CmdMeta { id: CmdId::SnapCenter, glyph: '\u{E737}', title: k!("Center"), keywords: "snap center window janela centro" },
+    CmdMeta { id: CmdId::SnapMax, glyph: '\u{E740}', title: k!("Maximize"), keywords: "snap maximize window janela maximizar" },
     CmdMeta { id: CmdId::OpenSettings, glyph: '\u{E713}', title: k!("Open Aurari Dock Settings"), keywords: "settings config preferences configuracoes" },
     CmdMeta { id: CmdId::LockPc, glyph: '\u{E72E}', title: k!("Lock PC"), keywords: "lock screen pc bloquear" },
     CmdMeta { id: CmdId::SleepPc, glyph: '\u{E708}', title: k!("Sleep PC"), keywords: "sleep suspend pc suspender" },
@@ -417,7 +425,7 @@ fn build_items(
         });
     }
 
-    // 1. Live Calculator answer at the very top
+    // 1. Live Calculator answer (or Smart Converter fallback) at the very top
     if let Some(val) = calc::eval(trimmed) {
         let ans = calc::shown(val);
         out.push(PaletteItem {
@@ -426,6 +434,14 @@ fn build_items(
             badge: tr("Calculator").to_string(),
             glyph: GLYPH_SUM,
             target: PaletteTarget::Search(Target::Answer(ans)),
+        });
+    } else if let Some(conv) = calc::convert(trimmed, crate::services::currency::latest().as_ref()) {
+        out.push(PaletteItem {
+            title: format!("= {}", conv.display),
+            subtitle: if conv.detail.is_empty() { tr("Press Enter to copy").to_string() } else { conv.detail },
+            badge: tr("Calculator").to_string(),
+            glyph: GLYPH_SUM,
+            target: PaletteTarget::Search(Target::Answer(conv.copy_value)),
         });
     }
 
@@ -515,9 +531,13 @@ fn found_to_item(f: &Found) -> PaletteItem {
 
 struct PaletteWin {
     hwnd: HWND,
+    prev_hwnd: isize,
     dev: RenderDevice,
     tx: EventSender,
     _target: DesktopWindowTarget,
+    clip_geo: CompositionRoundedRectangleGeometry,
+    backdrop: SpriteVisual,
+    last_blur: bool,
     content: SpriteVisual,
     surface: CompositionDrawingSurface,
     text: TextCache,
@@ -569,7 +589,8 @@ pub fn on_search_news(news: &News) {
     if raw == 0 {
         return;
     }
-    let Some(w) = state(HWND(raw as *mut _)) else { return };
+    let Some(cell) = state(HWND(raw as *mut _)) else { return };
+    let Ok(mut w) = cell.try_borrow_mut() else { return };
     match news {
         News::Apps(list) => {
             w.apps = list.clone();
@@ -593,13 +614,14 @@ pub fn on_search_news(news: &News) {
     }
 }
 
-fn state(hwnd: HWND) -> Option<&'static mut PaletteWin> {
-    let p = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } as *mut PaletteWin;
-    unsafe { p.as_mut() }
+fn state(hwnd: HWND) -> Option<&'static std::cell::RefCell<PaletteWin>> {
+    let p = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } as *const std::cell::RefCell<PaletteWin>;
+    unsafe { p.as_ref() }
 }
 
 fn create(dev: &RenderDevice, tx: EventSender, cfg: &Config) -> Result<()> {
     unsafe {
+        let prev_hwnd = windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow().0 as isize;
         let instance = GetModuleHandleW(None)?;
         let wc = WNDCLASSEXW {
             cbSize: size_of::<WNDCLASSEXW>() as u32,
@@ -631,28 +653,37 @@ fn create(dev: &RenderDevice, tx: EventSender, cfg: &Config) -> Result<()> {
         let (x, y, pw, ph) = palette_rect_px(work, scale);
         let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), x, y, pw, ph, SWP_NOACTIVATE | SWP_SHOWWINDOW);
 
-        // Dark mode + rounded corners + Mica backdrop
+        // Dark mode + host backdrop opt-in; rounded clip is driven by Composition to match VisualStyle.
         let dark = BOOL(1);
         let _ = DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, (&dark as *const BOOL).cast(), size_of::<BOOL>() as u32);
-        let corner = DWMWCP_ROUND;
-        let _ = DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &corner as *const _ as *const std::ffi::c_void, size_of_val(&corner) as u32);
-        let kind = DWMSBT_MAINWINDOW;
-        let _ = DwmSetWindowAttribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, &kind as *const _ as *const std::ffi::c_void, size_of_val(&kind) as u32);
-        let m = MARGINS { cxLeftWidth: -1, cxRightWidth: -1, cyTopHeight: -1, cyBottomHeight: -1 };
-        let _ = DwmExtendFrameIntoClientArea(hwnd, &m);
+        let _ = DwmSetWindowAttribute(hwnd, DWMWA_USE_HOSTBACKDROPBRUSH, (&dark as *const BOOL).cast(), size_of::<BOOL>() as u32);
 
         let c = &dev.compositor;
         let interop: ICompositorDesktopInterop = c.cast()?;
         let target = interop.CreateDesktopWindowTarget(hwnd, false)?;
         let root = c.CreateContainerVisual()?;
         root.SetRelativeSizeAdjustment(Vector2 { x: 1.0, y: 1.0 })?;
+        let clip_geo = c.CreateRoundedRectangleGeometry()?;
+        let clip = c.CreateGeometricClipWithGeometry(&clip_geo)?;
+        root.SetClip(&clip)?;
         target.SetRoot(&root)?;
+        let backdrop = c.CreateSpriteVisual()?;
+        backdrop.SetRelativeSizeAdjustment(Vector2 { x: 1.0, y: 1.0 })?;
+        let initial_blur = crate::render::transparency_enabled();
+        if initial_blur {
+            let back: CompositionBrush = c.CreateHostBackdropBrush()?.cast()?;
+            backdrop.SetBrush(&back)?;
+        }
+        root.Children()?.InsertAtTop(&backdrop)?;
         let content = c.CreateSpriteVisual()?;
         root.Children()?.InsertAtTop(&content)?;
 
         let mut rc = RECT::default();
         let _ = GetClientRect(hwnd, &mut rc);
         let (cw, ch) = ((rc.right - rc.left).max(1) as f32, (rc.bottom - rc.top).max(1) as f32);
+        let shell_r = crate::config::style::current_spec().island_radius.min(22.0);
+        clip_geo.SetSize(Vector2 { x: cw, y: ch })?;
+        clip_geo.SetCornerRadius(Vector2 { x: shell_r * scale, y: shell_r * scale })?;
         let surface = dev.create_surface(cw, ch)?;
         let brush = c.CreateSurfaceBrushWithSurface(&surface)?;
         brush.SetStretch(CompositionStretch::None)?;
@@ -680,9 +711,13 @@ fn create(dev: &RenderDevice, tx: EventSender, cfg: &Config) -> Result<()> {
 
         let mut win = Box::new(PaletteWin {
             hwnd,
+            prev_hwnd,
             dev: dev.clone(),
             tx,
             _target: target,
+            clip_geo,
+            backdrop,
+            last_blur: initial_blur,
             content,
             surface,
             text: TextCache::default(),
@@ -715,7 +750,7 @@ fn create(dev: &RenderDevice, tx: EventSender, cfg: &Config) -> Result<()> {
         });
         win.refresh();
         win.redraw();
-        SetWindowLongPtrW(hwnd, GWLP_USERDATA, Box::into_raw(win) as isize);
+        SetWindowLongPtrW(hwnd, GWLP_USERDATA, Box::into_raw(Box::new(std::cell::RefCell::new(*win))) as isize);
         OPEN.with(|o| o.set(hwnd.0 as isize));
         let _ = AllowSetForegroundWindow(ASFW_ANY);
         let _ = SetForegroundWindow(hwnd);
@@ -725,9 +760,9 @@ fn create(dev: &RenderDevice, tx: EventSender, cfg: &Config) -> Result<()> {
 
 extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     if msg == WM_NCDESTROY {
-        let p = unsafe { SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0) } as *mut PaletteWin;
+        let p = unsafe { SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0) } as *mut std::cell::RefCell<PaletteWin>;
         if !p.is_null() {
-            let win = unsafe { Box::from_raw(p) };
+            let win = unsafe { Box::from_raw(p).into_inner() };
             let dev = win.dev.clone();
             drop(win);
             dev.trim_memory(true);
@@ -735,10 +770,18 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
         OPEN.with(|o| o.set(0));
         return unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) };
     }
-    match state(hwnd) {
-        Some(w) => w.handle(msg, wparam, lparam).unwrap_or_else(|| unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }),
-        None => unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) },
+    if msg == WM_CLOSE {
+        unsafe {
+            let _ = DestroyWindow(hwnd);
+        }
+        return LRESULT(0);
     }
+    if let Some(cell) = state(hwnd)
+        && let Ok(mut w) = cell.try_borrow_mut()
+    {
+        return w.handle(msg, wparam, lparam).unwrap_or_else(|| unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) });
+    }
+    unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
 }
 
 impl PaletteWin {
@@ -751,9 +794,6 @@ impl PaletteWin {
                 }
                 return None;
             }
-            WM_CLOSE => unsafe {
-                let _ = DestroyWindow(self.hwnd);
-            },
             WM_KEYDOWN => {
                 let vk = wparam.0 as u16;
                 let ctrl = unsafe { GetKeyState(VK_CONTROL.0 as i32) } < 0;
@@ -1229,6 +1269,26 @@ impl PaletteWin {
             CmdId::ToggleDnd => {
                 metrics::toggle_dnd();
             }
+            CmdId::SnapLeft => {
+                if self.prev_hwnd != 0 {
+                    crate::tools::snap::snap_window(HWND(self.prev_hwnd as _), crate::tools::snap::SnapZone::LeftHalf);
+                }
+            }
+            CmdId::SnapRight => {
+                if self.prev_hwnd != 0 {
+                    crate::tools::snap::snap_window(HWND(self.prev_hwnd as _), crate::tools::snap::SnapZone::RightHalf);
+                }
+            }
+            CmdId::SnapCenter => {
+                if self.prev_hwnd != 0 {
+                    crate::tools::snap::snap_window(HWND(self.prev_hwnd as _), crate::tools::snap::SnapZone::Center75);
+                }
+            }
+            CmdId::SnapMax => {
+                if self.prev_hwnd != 0 {
+                    crate::tools::snap::snap_window(HWND(self.prev_hwnd as _), crate::tools::snap::SnapZone::Maximize);
+                }
+            }
             CmdId::OpenSettings => self.tx.send(AppEvent::Run(TrayCommand::OpenSettings)),
             CmdId::LockPc => metrics::lock_workstation(),
             CmdId::SleepPc => metrics::sleep_pc(),
@@ -1257,6 +1317,21 @@ impl PaletteWin {
         let confirm_pc = self.confirm_pc;
         let action_menu = self.action_menu.as_ref();
         let blur = crate::render::transparency_enabled();
+        let shell_r = crate::config::style::current_spec().island_radius.min(22.0);
+        let _ = self.clip_geo.SetSize(Vector2 { x: w * self.scale, y: h * self.scale });
+        let _ = self.clip_geo.SetCornerRadius(Vector2 { x: shell_r * self.scale, y: shell_r * self.scale });
+        if blur != self.last_blur {
+            self.last_blur = blur;
+            if blur {
+                if let Ok(back) = self.dev.compositor.CreateHostBackdropBrush()
+                    && let Ok(b) = back.cast::<CompositionBrush>()
+                {
+                    let _ = self.backdrop.SetBrush(&b);
+                }
+            } else {
+                let _ = self.backdrop.SetBrush(None::<&CompositionBrush>);
+            }
+        }
 
         let _ = draw_on(&surface, &dwrite, &self.text, &theme, self.scale, |p| {
             paint_palette(p, (w, h), &theme, query, all_sel, items, selected, scroll, icons, blur, confirm_pc, action_menu, &mut hits, &mut menu_hits);
@@ -1284,27 +1359,30 @@ fn paint_palette(
     menu_hits: &mut Vec<(RectF, usize)>,
 ) {
     let accent = theme.accent;
+    let spec = p.style();
     let list_h = (h - LIST_TOP - FOOTER_H).max(ROW_H);
+    let shell_r = spec.island_radius.min(22.0);
+    let ctrl_r = spec.control_radius.min(10.0);
 
-    // Frosted dark glass body
-    let bg = if blur { Rgba(0x12, 0x13, 0x1A, 0xDC) } else { Rgba(0x14, 0x15, 0x1D, 0xFF) };
-    p.round_rect(RectF { x: 0.0, y: 0.0, w, h }, 14.0, bg);
-    p.sheen(RectF { x: 0.0, y: 0.0, w, h: 64.0 }, 14.0, Rgba(0xFF, 0xFF, 0xFF, 0xFF), 0x0C);
-    p.round_rect_stroke(RectF { x: 0.5, y: 0.5, w: w - 1.0, h: h - 1.0 }, 14.0, 1.0, Rgba(0xFF, 0xFF, 0xFF, 0x24));
+    // Styled glass body respecting VisualStyle + Theme
+    let alpha = if blur { spec.adaptive_opacity.unwrap_or(theme.tint.3.max(0xCC)) } else { 0xFF };
+    let bg = Rgba(theme.tint.0, theme.tint.1, theme.tint.2, alpha);
+    p.round_rect(RectF { x: 0.0, y: 0.0, w, h }, shell_r, bg);
+    p.draw_surface_chrome(RectF { x: 0.0, y: 0.0, w, h }, shell_r, accent);
 
     // Search bar
     let bar = RectF { x: PAD_X, y: SEARCH_Y, w: w - 2.0 * PAD_X, h: SEARCH_H };
-    p.round_rect(bar, 10.0, Rgba(0xFF, 0xFF, 0xFF, 0x0D));
-    p.round_rect_stroke(bar, 10.0, 1.0, Rgba(accent.0, accent.1, accent.2, 0x60));
+    p.round_rect(bar, ctrl_r, p.well_bg());
+    p.round_rect_stroke(bar, ctrl_r, 1.0, Rgba(accent.0, accent.1, accent.2, 0x60));
     p.icon(GLYPH_SEARCH, RectF { x: bar.x + 10.0, y: bar.y, w: 26.0, h: bar.h }, 16.0, accent);
 
     let tx = bar.x + 42.0;
     let tw = (bar.w - 54.0).max(40.0);
     if query.is_empty() {
-        let st = TextStyle { size: 16.0, color: Rgba(0xFF, 0xFF, 0xFF, 0x6A), ellipsis: true, ..TextStyle::default() };
+        let st = TextStyle { size: 16.0, color: theme.subtext, ellipsis: true, ..TextStyle::default() };
         p.text(tr("Search apps, notes, files, or type > for commands…"), RectF { x: tx, y: bar.y, w: tw, h: bar.h }, &st);
     } else {
-        let st = TextStyle { size: 16.0, weight: 500, color: Rgba(0xFF, 0xFF, 0xFF, 0xFF), ellipsis: true, ..TextStyle::default() };
+        let st = TextStyle { size: 16.0, weight: 500, color: theme.text, ellipsis: true, ..TextStyle::default() };
         if all_sel {
             let mw = p.text_width(query, &st).min(tw);
             p.round_rect(RectF { x: tx - 2.0, y: bar.y + 9.0, w: mw + 4.0, h: bar.h - 18.0 }, 4.0, Rgba(accent.0, accent.1, accent.2, 0x55));
@@ -1313,46 +1391,52 @@ fn paint_palette(
     }
 
     // Divider
-    p.round_rect(RectF { x: PAD_X, y: LIST_TOP - 4.0, w: w - 2.0 * PAD_X, h: 1.0 }, 0.0, Rgba(0xFF, 0xFF, 0xFF, 0x12));
+    p.round_rect(RectF { x: PAD_X, y: LIST_TOP - 4.0, w: w - 2.0 * PAD_X, h: 1.0 }, 0.0, p.inner_border());
 
     // Results list
     let list = RectF { x: PAD_X - 4.0, y: LIST_TOP, w: w - 2.0 * PAD_X + 8.0, h: list_h };
     p.push_clip(list);
     if items.is_empty() {
-        let st = TextStyle { size: 13.0, color: Rgba(0xFF, 0xFF, 0xFF, 0x7A), align: Align::Center, ..TextStyle::default() };
+        let st = TextStyle { size: 13.0, color: theme.subtext, align: Align::Center, ..TextStyle::default() };
         p.text(tr("No matches"), list, &st);
     } else {
         let first = (scroll / ROW_H) as usize;
         let into = scroll - first as f32 * ROW_H;
         let vis = (list_h / ROW_H).ceil() as usize + 2;
+        let row_r = spec.control_radius.min(8.0);
         for (k, i) in (first..items.len()).take(vis).enumerate() {
             let item = &items[i];
             let r = RectF { x: list.x + 2.0, y: list.y + k as f32 * ROW_H - into, w: list.w - 4.0, h: ROW_H - 2.0 };
             let here = i == selected;
             if here {
-                p.round_rect(r, 8.0, Rgba(accent.0, accent.1, accent.2, 0x26));
-                p.round_rect_stroke(r, 8.0, 1.0, Rgba(accent.0, accent.1, accent.2, 0x65));
+                p.round_rect(r, row_r, p.active_fill());
+                if !spec.solid_active {
+                    p.round_rect_stroke(r, row_r, 1.0, Rgba(accent.0, accent.1, accent.2, 0x65));
+                }
             }
+            let row_fg = if here { p.active_ink() } else { theme.text };
+            let row_sub = if here && spec.solid_active { row_fg.with_alpha(0xC8) } else { theme.subtext };
             let icon_rect = RectF { x: r.x + 10.0, y: r.y + (r.h - ICON_DIP) / 2.0, w: ICON_DIP, h: ICON_DIP };
             match item.icon_key().and_then(|k| icons.get(&k)) {
                 Some(bmp) => p.scaled_image(bmp, icon_rect),
-                None => p.icon(item.glyph, icon_rect, 15.0, if here { accent } else { Rgba(0xFF, 0xFF, 0xFF, 0xB8) }),
+                None => p.icon(item.glyph, icon_rect, 15.0, if here && spec.solid_active { row_fg } else if here { accent } else { theme.subtext }),
             }
 
-            let badge_st = TextStyle { size: 10.5, weight: 600, color: if here { accent } else { Rgba(0xFF, 0xFF, 0xFF, 0x8E) }, align: Align::Center, ..TextStyle::default() };
+            let badge_fg = if here && spec.solid_active { row_fg } else if here { accent } else { theme.subtext };
+            let badge_st = TextStyle { size: 10.5, weight: 600, color: badge_fg, align: Align::Center, ..TextStyle::default() };
             let bw = (p.text_width(&item.badge, &badge_st).ceil() + 14.0).min(110.0);
             let badge_r = RectF { x: r.x + r.w - bw - 8.0, y: r.y + (r.h - 20.0) / 2.0, w: bw, h: 20.0 };
-            p.round_rect(badge_r, 6.0, Rgba(0xFF, 0xFF, 0xFF, if here { 0x16 } else { 0x0C }));
+            p.round_rect(badge_r, spec.control_radius.min(6.0), row_fg.with_alpha(if here { 0x1A } else { 0x0E }));
             p.text(&item.badge, badge_r, &badge_st);
 
             let rx = icon_rect.x + ICON_DIP + 12.0;
             let rw = (badge_r.x - rx - 10.0).max(60.0);
-            let title_st = TextStyle { size: 13.5, weight: if here { 600 } else { 400 }, color: Rgba(0xFF, 0xFF, 0xFF, 0xFF), ellipsis: true, ..TextStyle::default() };
+            let title_st = TextStyle { size: 13.5, weight: if here { 600 } else { 400 }, color: row_fg, ellipsis: true, ..TextStyle::default() };
             let title_w = (p.text_width(&item.title, &title_st).ceil() + 4.0).min(rw * 0.72);
             p.text(&item.title, RectF { x: rx, y: r.y, w: title_w, h: r.h }, &title_st);
 
             if !item.subtitle.is_empty() && rw > title_w + 16.0 {
-                let sub_st = TextStyle { size: 11.5, color: Rgba(0xFF, 0xFF, 0xFF, 0x84), ellipsis: true, ..TextStyle::default() };
+                let sub_st = TextStyle { size: 11.5, color: row_sub, ellipsis: true, ..TextStyle::default() };
                 p.text(&item.subtitle, RectF { x: rx + title_w + 8.0, y: r.y, w: rw - title_w - 8.0, h: r.h }, &sub_st);
             }
 
@@ -1368,8 +1452,8 @@ fn paint_palette(
     // Confirmation banner for destructive PC actions
     if let Some(pc) = confirm_pc {
         let br = RectF { x: PAD_X, y: h - FOOTER_H - 36.0, w: w - 2.0 * PAD_X, h: 30.0 };
-        p.round_rect(br, 8.0, Rgba(0xC8, 0x3C, 0x32, 0xE6));
-        p.round_rect_stroke(br, 8.0, 1.0, Rgba(0xFF, 0x8A, 0x80, 0xB0));
+        p.round_rect(br, spec.control_radius.min(8.0), Rgba(0xC8, 0x3C, 0x32, 0xE6));
+        p.round_rect_stroke(br, spec.control_radius.min(8.0), 1.0, Rgba(0xFF, 0x8A, 0x80, 0xB0));
         let msg = format!("Pressione Enter novamente para: {} (Esc cancela)", pc.label());
         let st = TextStyle { size: 12.0, weight: 600, color: Rgba(0xFF, 0xFF, 0xFF, 0xFF), align: Align::Center, ellipsis: true, ..TextStyle::default() };
         p.text(&msg, br, &st);
@@ -1382,8 +1466,8 @@ fn paint_palette(
 
     // Footer hint strip
     let fy = h - FOOTER_H;
-    p.round_rect(RectF { x: PAD_X, y: fy, w: w - 2.0 * PAD_X, h: 1.0 }, 0.0, Rgba(0xFF, 0xFF, 0xFF, 0x10));
-    let fst = TextStyle { size: 11.0, color: Rgba(0xFF, 0xFF, 0xFF, 0x7A), ellipsis: true, ..TextStyle::default() };
+    p.round_rect(RectF { x: PAD_X, y: fy, w: w - 2.0 * PAD_X, h: 1.0 }, 0.0, p.inner_border());
+    let fst = TextStyle { size: 11.0, color: theme.subtext, ellipsis: true, ..TextStyle::default() };
     p.text(tr("↑↓ Navigate  ·  Enter Run  ·  Ctrl+K Actions  ·  n Note  ·  pc System  ·  > Commands  ·  Esc Close"), RectF { x: PAD_X, y: fy + 2.0, w: w - 2.0 * PAD_X, h: FOOTER_H - 4.0 }, &fst);
 }
 
@@ -1403,21 +1487,32 @@ fn draw_action_menu(
     let my = (h - FOOTER_H - mh - 8.0).max(LIST_TOP);
     let box_r = RectF { x: mx, y: my, w: mw, h: mh };
 
-    p.round_rect(RectF { x: mx + 2.0, y: my + 4.0, w: mw, h: mh }, 10.0, Rgba(0, 0, 0, 0x78));
-    p.round_rect(box_r, 10.0, Rgba(0x18, 0x1A, 0x24, 0xF5));
-    p.round_rect_stroke(box_r, 10.0, 1.0, Rgba(accent.0, accent.1, accent.2, 0x70));
+    let spec = p.style();
+    let menu_r = spec.card_radius.clamp(4.0, 10.0);
+    let row_r = spec.control_radius.min(7.0);
+    p.round_rect(RectF { x: mx + 2.0, y: my + 4.0, w: mw, h: mh }, menu_r, Rgba(0, 0, 0, 0x78));
+    p.round_rect(box_r, menu_r, Rgba(theme.tint.0, theme.tint.1, theme.tint.2, 0xF5));
+    p.draw_surface_chrome(box_r, menu_r, accent);
 
-    let hst = TextStyle { size: 10.5, weight: 600, color: Rgba(0xFF, 0xFF, 0xFF, 0x8A), ..TextStyle::default() };
+    let hst = TextStyle { size: 10.5, weight: 600, color: theme.subtext, ..TextStyle::default() };
     p.text("Ações rápidas (Ctrl+K)", RectF { x: mx + 12.0, y: my + 6.0, w: mw - 24.0, h: 16.0 }, &hst);
 
     for (i, (label, glyph, _)) in menu.entries.iter().enumerate() {
         let r = RectF { x: mx + 6.0, y: my + head_h + i as f32 * row_h, w: mw - 12.0, h: row_h - 2.0 };
         let on = i == menu.selected;
         if on {
-            p.round_rect(r, 7.0, Rgba(accent.0, accent.1, accent.2, 0x30));
+            p.round_rect(r, row_r, p.active_fill());
         }
-        p.icon(*glyph, RectF { x: r.x + 8.0, w: 18.0, ..r }, 13.0, if on { accent } else { Rgba(0xFF, 0xFF, 0xFF, 0xB8) });
-        let st = TextStyle { size: 12.5, weight: if on { 600 } else { 400 }, color: Rgba(0xFF, 0xFF, 0xFF, 0xFF), ellipsis: true, ..TextStyle::default() };
+        let fg = if on { p.active_ink() } else { theme.text };
+        let gcol = if on && spec.solid_active {
+            fg
+        } else if on {
+            accent
+        } else {
+            theme.subtext
+        };
+        p.icon(*glyph, RectF { x: r.x + 8.0, w: 18.0, ..r }, 13.0, gcol);
+        let st = TextStyle { size: 12.5, weight: if on { 600 } else { 400 }, color: fg, ellipsis: true, ..TextStyle::default() };
         p.text(label, RectF { x: r.x + 30.0, w: r.w - 36.0, ..r }, &st);
         menu_hits.push((r, i));
     }

@@ -8,16 +8,16 @@ use std::time::Instant;
 
 use windows::Foundation::Numerics::Vector2;
 use windows::UI::Composition::Desktop::DesktopWindowTarget;
-use windows::UI::Composition::{CompositionDrawingSurface, CompositionStretch, SpriteVisual};
+use windows::UI::Composition::{
+    CompositionBrush, CompositionDrawingSurface, CompositionRoundedRectangleGeometry, CompositionStretch, SpriteVisual,
+};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::Graphics::Direct2D::ID2D1Bitmap1;
 use windows::Win32::Graphics::Dwm::{
-    DWMSBT_MAINWINDOW, DWMWA_SYSTEMBACKDROP_TYPE, DWMWA_USE_IMMERSIVE_DARK_MODE,
-    DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmExtendFrameIntoClientArea, DwmSetWindowAttribute,
+    DWMWA_USE_HOSTBACKDROPBRUSH, DWMWA_USE_IMMERSIVE_DARK_MODE, DwmSetWindowAttribute,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::WinRT::Composition::ICompositorDesktopInterop;
-use windows::Win32::UI::Controls::MARGINS;
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetKeyState, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VK_CONTROL, VK_DOWN, VK_ESCAPE,
@@ -115,6 +115,9 @@ struct ClipPopup {
     tx: EventSender,
     cfg: ClipboardCfg,
     _target: DesktopWindowTarget,
+    clip_geo: CompositionRoundedRectangleGeometry,
+    backdrop: SpriteVisual,
+    last_blur: bool,
     _content: SpriteVisual,
     surface: CompositionDrawingSurface,
     text: TextCache,
@@ -156,15 +159,17 @@ pub fn refresh_if_open() {
     if raw == 0 {
         return;
     }
-    if let Some(w) = state(HWND(raw as *mut _)) {
+    if let Some(cell) = state(HWND(raw as *mut _))
+        && let Ok(mut w) = cell.try_borrow_mut()
+    {
         w.reload_items();
         w.redraw();
     }
 }
 
-fn state(hwnd: HWND) -> Option<&'static mut ClipPopup> {
-    let p = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } as *mut ClipPopup;
-    unsafe { p.as_mut() }
+fn state(hwnd: HWND) -> Option<&'static std::cell::RefCell<ClipPopup>> {
+    let p = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } as *const std::cell::RefCell<ClipPopup>;
+    unsafe { p.as_ref() }
 }
 
 fn create(dev: &RenderDevice, tx: EventSender, cfg: &crate::config::Config) -> Result<()> {
@@ -210,25 +215,34 @@ fn create(dev: &RenderDevice, tx: EventSender, cfg: &crate::config::Config) -> R
 
         let dark = BOOL(1);
         let _ = DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, (&dark as *const BOOL).cast(), size_of::<BOOL>() as u32);
-        let corner = DWMWCP_ROUND;
-        let _ = DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &corner as *const _ as *const std::ffi::c_void, size_of_val(&corner) as u32);
-        let kind = DWMSBT_MAINWINDOW;
-        let _ = DwmSetWindowAttribute(hwnd, DWMWA_SYSTEMBACKDROP_TYPE, &kind as *const _ as *const std::ffi::c_void, size_of_val(&kind) as u32);
-        let m = MARGINS { cxLeftWidth: -1, cxRightWidth: -1, cyTopHeight: -1, cyBottomHeight: -1 };
-        let _ = DwmExtendFrameIntoClientArea(hwnd, &m);
+        let _ = DwmSetWindowAttribute(hwnd, DWMWA_USE_HOSTBACKDROPBRUSH, (&dark as *const BOOL).cast(), size_of::<BOOL>() as u32);
 
         let c = &dev.compositor;
         let interop: ICompositorDesktopInterop = c.cast()?;
         let target = interop.CreateDesktopWindowTarget(hwnd, false)?;
         let root = c.CreateContainerVisual()?;
         root.SetRelativeSizeAdjustment(Vector2 { x: 1.0, y: 1.0 })?;
+        let clip_geo = c.CreateRoundedRectangleGeometry()?;
+        let clip = c.CreateGeometricClipWithGeometry(&clip_geo)?;
+        root.SetClip(&clip)?;
         target.SetRoot(&root)?;
+        let backdrop = c.CreateSpriteVisual()?;
+        backdrop.SetRelativeSizeAdjustment(Vector2 { x: 1.0, y: 1.0 })?;
+        let initial_blur = crate::render::transparency_enabled();
+        if initial_blur {
+            let back: CompositionBrush = c.CreateHostBackdropBrush()?.cast()?;
+            backdrop.SetBrush(&back)?;
+        }
+        root.Children()?.InsertAtTop(&backdrop)?;
         let content = c.CreateSpriteVisual()?;
         root.Children()?.InsertAtTop(&content)?;
 
         let mut rc = RECT::default();
         let _ = GetClientRect(hwnd, &mut rc);
         let (cw, ch) = ((rc.right - rc.left).max(1) as f32, (rc.bottom - rc.top).max(1) as f32);
+        let shell_r = crate::config::style::current_spec().island_radius.min(20.0);
+        clip_geo.SetSize(Vector2 { x: cw, y: ch })?;
+        clip_geo.SetCornerRadius(Vector2 { x: shell_r * scale, y: shell_r * scale })?;
         let surface = dev.create_surface(cw, ch)?;
         let brush = c.CreateSurfaceBrushWithSurface(&surface)?;
         brush.SetStretch(CompositionStretch::None)?;
@@ -252,6 +266,9 @@ fn create(dev: &RenderDevice, tx: EventSender, cfg: &crate::config::Config) -> R
             tx,
             cfg: cfg.clipboard.clone(),
             _target: target,
+            clip_geo,
+            backdrop,
+            last_blur: initial_blur,
             _content: content,
             surface,
             text: TextCache::default(),
@@ -274,7 +291,7 @@ fn create(dev: &RenderDevice, tx: EventSender, cfg: &crate::config::Config) -> R
         });
         win.reload_items();
         win.redraw();
-        SetWindowLongPtrW(hwnd, GWLP_USERDATA, Box::into_raw(win) as isize);
+        SetWindowLongPtrW(hwnd, GWLP_USERDATA, Box::into_raw(Box::new(std::cell::RefCell::new(*win))) as isize);
         OPEN.with(|o| o.set(hwnd.0 as isize));
         let _ = AllowSetForegroundWindow(ASFW_ANY);
         let _ = SetForegroundWindow(hwnd);
@@ -284,9 +301,9 @@ fn create(dev: &RenderDevice, tx: EventSender, cfg: &crate::config::Config) -> R
 
 extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     if msg == WM_NCDESTROY {
-        let p = unsafe { SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0) } as *mut ClipPopup;
+        let p = unsafe { SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0) } as *mut std::cell::RefCell<ClipPopup>;
         if !p.is_null() {
-            let win = unsafe { Box::from_raw(p) };
+            let win = unsafe { Box::from_raw(p).into_inner() };
             let dev = win.dev.clone();
             drop(win);
             dev.trim_memory(true);
@@ -294,10 +311,18 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
         OPEN.with(|o| o.set(0));
         return unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) };
     }
-    match state(hwnd) {
-        Some(w) => w.handle(msg, wparam, lparam).unwrap_or_else(|| unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }),
-        None => unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) },
+    if msg == WM_CLOSE {
+        unsafe {
+            let _ = DestroyWindow(hwnd);
+        }
+        return LRESULT(0);
     }
+    if let Some(cell) = state(hwnd)
+        && let Ok(mut w) = cell.try_borrow_mut()
+    {
+        return w.handle(msg, wparam, lparam).unwrap_or_else(|| unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) });
+    }
+    unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
 }
 
 impl ClipPopup {
@@ -312,9 +337,6 @@ impl ClipPopup {
                 }
                 return None;
             }
-            WM_CLOSE => unsafe {
-                let _ = DestroyWindow(self.hwnd);
-            },
             WM_KEYDOWN => {
                 let vk = wparam.0 as u16;
                 let ctrl = unsafe { GetKeyState(VK_CONTROL.0 as i32) } < 0;
@@ -619,7 +641,6 @@ impl ClipPopup {
         let surface = self.surface.clone();
         let dwrite = self.dev.dwrite.clone();
         let theme = self.theme.clone();
-        let accent = theme.accent;
         let query = &self.query;
         let all_sel = self.all_selected;
         let tab = self.tab;
@@ -636,223 +657,389 @@ impl ClipPopup {
         });
         let clear_armed = clear_confirmed(self.clear_armed, tick_ms());
         let blur = crate::render::transparency_enabled();
+        let shell_r = crate::config::style::current_spec().island_radius.min(20.0);
+        let _ = self.clip_geo.SetSize(Vector2 { x: w * self.scale, y: h * self.scale });
+        let _ = self.clip_geo.SetCornerRadius(Vector2 { x: shell_r * self.scale, y: shell_r * self.scale });
+        if blur != self.last_blur {
+            self.last_blur = blur;
+            if blur {
+                if let Ok(back) = self.dev.compositor.CreateHostBackdropBrush()
+                    && let Ok(b) = back.cast::<CompositionBrush>()
+                {
+                    let _ = self.backdrop.SetBrush(&b);
+                }
+            } else {
+                let _ = self.backdrop.SetBrush(None::<&CompositionBrush>);
+            }
+        }
         let now = now_unix_ms();
         let mut hits = Vec::new();
 
         let _ = draw_on(&surface, &dwrite, &self.text, &theme, self.scale, |p| {
-            let bg = if blur { Rgba(0x12, 0x14, 0x1C, 0xE2) } else { Rgba(0x14, 0x16, 0x1E, 0xFF) };
-            p.round_rect(RectF { x: 0.0, y: 0.0, w, h }, 14.0, bg);
-            p.sheen(RectF { x: 0.0, y: 0.0, w, h: 52.0 }, 14.0, Rgba(0xFF, 0xFF, 0xFF, 0xFF), 0x0B);
-            p.round_rect_stroke(RectF { x: 0.5, y: 0.5, w: w - 1.0, h: h - 1.0 }, 14.0, 1.0, Rgba(0xFF, 0xFF, 0xFF, 0x24));
-
-            // Search bar + pause + clear unpinned
-            let clear_w = if clear_armed { 64.0 } else { 28.0 };
-            let clear_r = RectF { x: w - PAD - clear_w, y: SEARCH_Y + 4.0, w: clear_w, h: SEARCH_H - 8.0 };
-            if clear_armed {
-                p.round_rect(clear_r, 8.0, Rgba(DANGER.0, DANGER.1, DANGER.2, 0x38));
-                let st = TextStyle { size: 11.0, weight: 700, color: DANGER, align: Align::Center, ..TextStyle::default() };
-                p.text("Limpar?", clear_r, &st);
-            } else {
-                p.round_rect(clear_r, 8.0, Rgba(0xFF, 0xFF, 0xFF, 0x0E));
-                p.icon(GLYPH_DELETE, clear_r, 12.0, theme.subtext);
-            }
-            hits.push((clear_r, PopHit::ClearUnpinned));
-
-            let pause_r = RectF { x: clear_r.x - 32.0, y: SEARCH_Y + 4.0, w: 28.0, h: SEARCH_H - 8.0 };
-            p.round_rect(pause_r, 8.0, Rgba(0xFF, 0xFF, 0xFF, if paused { 0x1E } else { 0x0E }));
-            p.icon(if paused { GLYPH_RECORD } else { GLYPH_PAUSE }, pause_r, 12.0, if paused { accent } else { theme.subtext });
-            hits.push((pause_r, PopHit::Pause));
-
-            let bar = RectF { x: PAD, y: SEARCH_Y, w: (pause_r.x - PAD - 6.0).max(80.0), h: SEARCH_H };
-            p.round_rect(bar, 10.0, Rgba(0xFF, 0xFF, 0xFF, 0x0D));
-            p.round_rect_stroke(bar, 10.0, 1.0, Rgba(accent.0, accent.1, accent.2, 0x58));
-            p.icon(GLYPH_SEARCH, RectF { x: bar.x + 8.0, y: bar.y, w: 22.0, h: bar.h }, 13.5, accent);
-            let tx = bar.x + 32.0;
-            let tw = (bar.w - 40.0).max(30.0);
-            if query.is_empty() {
-                let st = TextStyle { size: 13.0, color: Rgba(0xFF, 0xFF, 0xFF, 0x6A), ellipsis: true, ..TextStyle::default() };
-                p.text(if paused { "Captura pausada…" } else { "Filtrar histórico…" }, RectF { x: tx, y: bar.y, w: tw, h: bar.h }, &st);
-            } else {
-                let st = TextStyle { size: 13.5, weight: 500, color: Rgba(0xFF, 0xFF, 0xFF, 0xFF), ellipsis: true, ..TextStyle::default() };
-                if all_sel {
-                    let mw = p.text_width(query, &st).min(tw);
-                    p.round_rect(RectF { x: tx - 2.0, y: bar.y + 7.0, w: mw + 4.0, h: bar.h - 14.0 }, 4.0, Rgba(accent.0, accent.1, accent.2, 0x50));
-                }
-                p.text(query, RectF { x: tx, y: bar.y, w: tw, h: bar.h }, &st);
-            }
-
-            // Filter tabs
-            let mut tx_tab = PAD;
-            for (lbl, kind) in TABS {
-                let on = tab == kind;
-                let st = TextStyle { size: 11.0, weight: 600, color: if on { Rgba(0x12, 0x14, 0x1C, 0xFF) } else { theme.subtext }, align: Align::Center, ..TextStyle::default() };
-                let tw_tab = (p.text_width(lbl, &st).ceil() + 14.0).max(40.0);
-                let pill = RectF { x: tx_tab, y: TABS_Y, w: tw_tab, h: TABS_H };
-                if on {
-                    p.round_rect(pill, TABS_H / 2.0, accent);
-                } else {
-                    p.round_rect(pill, TABS_H / 2.0, Rgba(0xFF, 0xFF, 0xFF, 0x0A));
-                }
-                p.text(lbl, pill, &st);
-                hits.push((pill, PopHit::Tab(kind)));
-                tx_tab += tw_tab + 5.0;
-            }
-
-            // Optional Sequential Queue banner
-            if queue_len > 0 {
-                let qy = TABS_Y + TABS_H + 8.0;
-                let clear_q = RectF { x: w - PAD - 24.0, y: qy + 1.0, w: 24.0, h: QUEUE_H - 2.0 };
-                let qp = RectF { x: PAD, y: qy, w: clear_q.x - PAD - 6.0, h: QUEUE_H };
-                p.round_rect(qp, 8.0, Rgba(accent.0, accent.1, accent.2, 0x26));
-                p.round_rect_stroke(qp, 8.0, 1.0, Rgba(accent.0, accent.1, accent.2, 0x62));
-                let qst = TextStyle { size: 11.5, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() };
-                p.text(&format!("Fila ({queue_len}) · Clique para colar próximo"), qp, &qst);
-                p.round_rect(clear_q, 8.0, Rgba(0xFF, 0xFF, 0xFF, 0x12));
-                p.icon(GLYPH_CLOSE, clear_q, 9.5, theme.subtext);
-                hits.push((qp, PopHit::PasteNext));
-                hits.push((clear_q, PopHit::ClearQueue));
-            }
-
-            // Vertical cards list
-            let list = RectF { x: PAD, y: list_top, w: w - 2.0 * PAD, h: list_h };
-            p.push_clip(list);
-            if items.is_empty() {
-                let st = TextStyle { size: 12.5, color: Rgba(0xFF, 0xFF, 0xFF, 0x76), align: Align::Center, ..TextStyle::default() };
-                p.text(if query.is_empty() { "Nenhum item copiado ainda" } else { "Nenhum resultado" }, list, &st);
-            } else {
-                for (i, it) in items.iter().enumerate() {
-                    let ry = list.y + i as f32 * (ROW_H + ROW_GAP) - scroll;
-                    if ry + ROW_H < list.y || ry > list.y + list.h {
-                        continue;
-                    }
-                    let r = RectF { x: list.x, y: ry, w: list.w, h: ROW_H };
-                    let is_sel = i == selected;
-                    let is_hov = hovered_card == Some(it.id);
-                    p.round_rect(r, 10.0, if is_sel { Rgba(accent.0, accent.1, accent.2, 0x22) } else { Rgba(0xFF, 0xFF, 0xFF, if is_hov { 0x12 } else { 0x0A }) });
-                    if is_sel {
-                        p.round_rect_stroke(r, 10.0, 1.0, Rgba(accent.0, accent.1, accent.2, 0x62));
-                    }
-
-                    // Clipped card click target
-                    let cy = r.y.max(list.y);
-                    let ch = (r.y + r.h).min(list.y + list.h) - cy;
-                    if ch > 0.0 {
-                        hits.push((RectF { y: cy, h: ch, ..r }, PopHit::Card(it.id)));
-                    }
-
-                    // Right action buttons: Delete (hover/sel), Menu (`···`), Pin
-                    let btn_y = r.y + (r.h - 22.0) / 2.0;
-                    let mut rx = r.x + r.w - 6.0;
-                    let del_r = RectF { x: rx - 22.0, y: btn_y, w: 22.0, h: 22.0 };
-                    if is_sel || is_hov {
-                        p.icon(GLYPH_DELETE, del_r, 10.5, theme.subtext);
-                        hits.push((del_r, PopHit::Delete(it.id)));
-                        rx = del_r.x - 2.0;
-                    }
-                    let more_r = RectF { x: rx - 22.0, y: btn_y, w: 22.0, h: 22.0 };
-                    p.icon(GLYPH_MORE, more_r, 11.5, if is_sel { theme.text } else { theme.subtext });
-                    hits.push((more_r, PopHit::Menu(it.id)));
-                    rx = more_r.x - 2.0;
-                    let pin_r = RectF { x: rx - 22.0, y: btn_y, w: 22.0, h: 22.0 };
-                    p.icon(if it.pinned { GLYPH_PINNED } else { GLYPH_PIN }, pin_r, 10.5, if it.pinned { accent } else { Rgba(0xFF, 0xFF, 0xFF, 0x6A) });
-                    hits.push((pin_r, PopHit::Pin(it.id, !it.pinned)));
-                    rx = pin_r.x - 6.0;
-
-                    if let Some(&qpos) = queue_positions.get(&it.id) {
-                        let tag = format!("#{}", qpos + 1);
-                        let bst = TextStyle { size: 9.5, weight: 700, color: Rgba(0x12, 0x14, 0x1C, 0xFF), align: Align::Center, ..TextStyle::default() };
-                        let bw = (p.text_width(&tag, &bst).ceil() + 8.0).max(20.0);
-                        let br = RectF { x: rx - bw, y: r.y + (r.h - 17.0) / 2.0, w: bw, h: 17.0 };
-                        p.round_rect(br, 8.5, accent);
-                        p.text(&tag, br, &bst);
-                        rx = br.x - 6.0;
-                    }
-
-                    // Left icon / swatch / thumbnail
-                    let box_x = r.x + 8.0;
-                    let box_w = 38.0;
-                    let text_x = box_x + box_w + 10.0;
-                    let text_w = (rx - text_x).max(40.0);
-                    let age = relative_time(now, it.at_ms);
-
-                    match it.kind {
-                        ClipKind::Text | ClipKind::Link | ClipKind::Color if it.private => {
-                            let ic = RectF { x: box_x, y: r.y + 10.0, w: 36.0, h: 36.0 };
-                            p.round_rect(ic, 8.0, Rgba(accent.0, accent.1, accent.2, 0x20));
-                            p.icon(GLYPH_LOCK, ic, 14.0, accent);
-                            p.text(&"\u{2022}".repeat(10), RectF { x: text_x, y: r.y + 10.0, w: text_w, h: 19.0 }, &TextStyle { size: 14.0, weight: 700, color: theme.text, ..TextStyle::default() });
-                            p.text(&format!("Senha oculta · {age}"), RectF { x: text_x, y: r.y + 30.0, w: text_w, h: 16.0 }, &TextStyle { size: 10.5, color: theme.subtext, ellipsis: true, ..TextStyle::default() });
-                        }
-                        ClipKind::Color => {
-                            let raw = it.text.as_deref().unwrap_or("").trim();
-                            let (cr, cg, cb) = parse_color_text(raw).unwrap_or((0x88, 0x88, 0x88));
-                            let sw = RectF { x: box_x + 2.0, y: r.y + 12.0, w: 34.0, h: 34.0 };
-                            p.round_rect(sw, 9.0, Rgba(cr, cg, cb, 0xFF));
-                            p.round_rect_stroke(sw, 9.0, 1.0, Rgba(0xFF, 0xFF, 0xFF, 0x2E));
-                            let hex = format!("#{cr:02X}{cg:02X}{cb:02X}");
-                            p.text(&hex, RectF { x: text_x, y: r.y + 10.0, w: text_w, h: 19.0 }, &TextStyle { size: 13.0, weight: 700, color: theme.text, mono: true, ..TextStyle::default() });
-                            p.text(&format!("rgb({cr}, {cg}, {cb}) · {age}"), RectF { x: text_x, y: r.y + 30.0, w: text_w, h: 16.0 }, &TextStyle { size: 10.5, color: theme.subtext, mono: true, ellipsis: true, ..TextStyle::default() });
-                        }
-                        ClipKind::Image => {
-                            let img_r = RectF { x: box_x, y: r.y + 8.0, w: 42.0, h: 42.0 };
-                            match thumbs.get(&it.id) {
-                                Some(bmp) => p.image(bmp, img_r, 8.0),
-                                None => {
-                                    p.round_rect(img_r, 8.0, Rgba(0xFF, 0xFF, 0xFF, 0x0E));
-                                    p.icon(GLYPH_IMAGE, img_r, 16.0, theme.subtext);
-                                }
-                            }
-                            p.text("Imagem", RectF { x: text_x + 4.0, y: r.y + 11.0, w: text_w - 4.0, h: 18.0 }, &TextStyle { size: 12.5, weight: 600, color: theme.text, ..TextStyle::default() });
-                            p.text(&age, RectF { x: text_x + 4.0, y: r.y + 30.0, w: text_w - 4.0, h: 16.0 }, &TextStyle { size: 10.5, color: theme.subtext, ..TextStyle::default() });
-                        }
-                        ClipKind::Link => {
-                            let url = it.text.as_deref().unwrap_or("").trim();
-                            let ic = RectF { x: box_x, y: r.y + 10.0, w: 36.0, h: 36.0 };
-                            p.round_rect(ic, 8.0, Rgba(accent.0, accent.1, accent.2, 0x1A));
-                            p.icon(GLYPH_LINK, ic, 14.0, accent);
-                            p.text(link_host(url), RectF { x: text_x, y: r.y + 10.0, w: text_w, h: 18.0 }, &TextStyle { size: 12.5, weight: 600, color: theme.text, ellipsis: true, ..TextStyle::default() });
-                            p.text(&format!("{url}"), RectF { x: text_x, y: r.y + 30.0, w: text_w, h: 16.0 }, &TextStyle { size: 10.5, color: accent, ellipsis: true, ..TextStyle::default() });
-                        }
-                        ClipKind::Files => {
-                            let ic = RectF { x: box_x + 2.0, y: r.y + 12.0, w: 34.0, h: 34.0 };
-                            match thumbs.get(&it.id) {
-                                Some(bmp) => p.image(bmp, ic, 4.0),
-                                None => {
-                                    p.round_rect(ic, 8.0, Rgba(0xFF, 0xFF, 0xFF, 0x0E));
-                                    p.icon(GLYPH_FILES, ic, 15.0, accent);
-                                }
-                            }
-                            let first = it.files.first().map_or("", |f| f.rsplit(['\\', '/']).next().unwrap_or(f));
-                            let sub = if it.files.len() > 1 { format!("+{} arquivo(s) · {age}", it.files.len() - 1) } else { age };
-                            p.text(first, RectF { x: text_x, y: r.y + 10.0, w: text_w, h: 18.0 }, &TextStyle { size: 12.2, weight: 600, color: theme.text, ellipsis: true, ..TextStyle::default() });
-                            p.text(&sub, RectF { x: text_x, y: r.y + 30.0, w: text_w, h: 16.0 }, &TextStyle { size: 10.5, color: theme.subtext, ellipsis: true, ..TextStyle::default() });
-                        }
-                        ClipKind::Text => {
-                            let ic = RectF { x: box_x, y: r.y + 11.0, w: 36.0, h: 36.0 };
-                            p.round_rect(ic, 8.0, Rgba(0xFF, 0xFF, 0xFF, 0x0D));
-                            p.icon(GLYPH_TEXT, ic, 14.0, theme.subtext);
-                            let raw = it.text.as_deref().unwrap_or("").trim();
-                            let first_line = raw.lines().find(|l| !l.trim().is_empty()).unwrap_or(raw).trim();
-                            let second_line = raw.lines().skip(1).find(|l| !l.trim().is_empty()).map(str::trim);
-                            p.text(first_line, RectF { x: text_x, y: r.y + 10.0, w: text_w, h: 19.0 }, &TextStyle { size: 12.2, weight: 500, color: theme.text, ellipsis: true, ..TextStyle::default() });
-                            let sub = match second_line {
-                                Some(s) => format!("{s} · {age}"),
-                                None => age,
-                            };
-                            p.text(&sub, RectF { x: text_x, y: r.y + 30.0, w: text_w, h: 16.0 }, &TextStyle { size: 10.5, color: theme.subtext, ellipsis: true, ..TextStyle::default() });
-                        }
-                    }
-                    let _ = GLYPH_COLOR;
-                }
-            }
-            p.pop_clip();
-
-            // Footer
-            let fy = h - FOOTER_H;
-            p.round_rect(RectF { x: PAD, y: fy, w: w - 2.0 * PAD, h: 1.0 }, 0.0, Rgba(0xFF, 0xFF, 0xFF, 0x10));
-            let fst = TextStyle { size: 10.5, color: Rgba(0xFF, 0xFF, 0xFF, 0x7A), align: Align::Center, ellipsis: true, ..TextStyle::default() };
-            p.text("↑↓ Navegar · Enter Colar · Ctrl+K Ações · Esc Fechar", RectF { x: PAD, y: fy + 2.0, w: w - 2.0 * PAD, h: FOOTER_H - 4.0 }, &fst);
+            paint_popup_body(
+                p,
+                RectF { x: 0.0, y: 0.0, w, h },
+                &theme,
+                query,
+                all_sel,
+                tab,
+                selected,
+                hovered_card,
+                scroll,
+                items,
+                thumbs,
+                list_top,
+                list_h,
+                paused,
+                queue_len,
+                &queue_positions,
+                clear_armed,
+                blur,
+                now,
+                &mut hits,
+            );
         });
         self.hits = hits;
     }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn paint_popup_body(
+    p: &mut crate::ui::painter::Painter,
+    bounds: RectF,
+    theme: &Theme,
+    query: &str,
+    all_sel: bool,
+    tab: Option<ClipKind>,
+    selected: usize,
+    hovered_card: Option<u64>,
+    scroll: f32,
+    items: &[ClipItem],
+    thumbs: &HashMap<u64, ID2D1Bitmap1>,
+    list_top: f32,
+    list_h: f32,
+    paused: bool,
+    queue_len: usize,
+    queue_positions: &HashMap<u64, usize>,
+    clear_armed: bool,
+    blur: bool,
+    now: i64,
+    hits: &mut Vec<(RectF, PopHit)>,
+) {
+    let ox = bounds.x;
+    let oy = bounds.y;
+    let w = bounds.w;
+    let h = bounds.h;
+    let accent = theme.accent;
+    let spec = p.style();
+    let shell_r = spec.island_radius.min(20.0);
+    let ctrl_r = spec.control_radius.min(10.0);
+    let tab_r = spec.pill_radius.min(TABS_H / 2.0);
+    let alpha = if blur { spec.adaptive_opacity.unwrap_or(theme.tint.3.max(0xCC)) } else { 0xFF };
+    let bg = Rgba(theme.tint.0, theme.tint.1, theme.tint.2, alpha);
+    p.round_rect(bounds, shell_r, bg);
+    p.draw_surface_chrome(bounds, shell_r, accent);
+
+    // Search bar + pause + clear unpinned
+    let clear_w = if clear_armed { 64.0 } else { 28.0 };
+    let clear_r = RectF { x: ox + w - PAD - clear_w, y: oy + SEARCH_Y + 4.0, w: clear_w, h: SEARCH_H - 8.0 };
+    if clear_armed {
+        p.round_rect(clear_r, ctrl_r, Rgba(DANGER.0, DANGER.1, DANGER.2, 0x38));
+        let st = TextStyle { size: 11.0, weight: 700, color: DANGER, align: Align::Center, ..TextStyle::default() };
+        p.text("Limpar?", clear_r, &st);
+    } else {
+        p.round_rect(clear_r, ctrl_r, spec.well_bg);
+        p.icon(GLYPH_DELETE, clear_r, 12.0, theme.subtext);
+    }
+    hits.push((clear_r, PopHit::ClearUnpinned));
+
+    let pause_r = RectF { x: clear_r.x - 32.0, y: oy + SEARCH_Y + 4.0, w: 28.0, h: SEARCH_H - 8.0 };
+    p.round_rect(pause_r, ctrl_r, if paused { p.active_fill() } else { p.well_bg() });
+    p.icon(if paused { GLYPH_RECORD } else { GLYPH_PAUSE }, pause_r, 12.0, if paused { p.active_ink() } else { theme.subtext });
+    hits.push((pause_r, PopHit::Pause));
+
+    let bar = RectF { x: ox + PAD, y: oy + SEARCH_Y, w: (pause_r.x - (ox + PAD) - 6.0).max(80.0), h: SEARCH_H };
+    p.round_rect(bar, ctrl_r, p.well_bg());
+    p.round_rect_stroke(bar, ctrl_r, 1.0, Rgba(accent.0, accent.1, accent.2, 0x58));
+    p.icon(GLYPH_SEARCH, RectF { x: bar.x + 8.0, y: bar.y, w: 22.0, h: bar.h }, 13.5, accent);
+    let tx = bar.x + 32.0;
+    let tw = (bar.w - 40.0).max(30.0);
+    if query.is_empty() {
+        let st = TextStyle { size: 13.0, color: theme.subtext, ellipsis: true, ..TextStyle::default() };
+        p.text(if paused { "Captura pausada…" } else { "Filtrar histórico…" }, RectF { x: tx, y: bar.y, w: tw, h: bar.h }, &st);
+    } else {
+        let st = TextStyle { size: 13.5, weight: 500, color: theme.text, ellipsis: true, ..TextStyle::default() };
+        if all_sel {
+            let mw = p.text_width(query, &st).min(tw);
+            p.round_rect(RectF { x: tx - 2.0, y: bar.y + 7.0, w: mw + 4.0, h: bar.h - 14.0 }, 4.0, Rgba(accent.0, accent.1, accent.2, 0x50));
+        }
+        p.text(query, RectF { x: tx, y: bar.y, w: tw, h: bar.h }, &st);
+    }
+
+    // Filter tabs
+    let mut tx_tab = ox + PAD;
+    for (lbl, kind) in TABS {
+        let on = tab == kind;
+        let st = TextStyle { size: 11.0, weight: 600, color: if on { p.active_ink() } else { theme.subtext }, align: Align::Center, ..TextStyle::default() };
+        let tw_tab = (p.text_width(lbl, &st).ceil() + 14.0).max(40.0);
+        let pill = RectF { x: tx_tab, y: oy + TABS_Y, w: tw_tab, h: TABS_H };
+        if on {
+            p.round_rect(pill, tab_r, p.active_fill());
+        } else {
+            p.round_rect(pill, tab_r, p.well_bg());
+            p.round_rect_stroke(pill, tab_r, 0.8, p.inner_border());
+        }
+        p.text(lbl, pill, &st);
+        hits.push((pill, PopHit::Tab(kind)));
+        tx_tab += tw_tab + 5.0;
+    }
+
+    // Optional Sequential Queue banner
+    if queue_len > 0 {
+        let qy = oy + TABS_Y + TABS_H + 8.0;
+        let clear_q = RectF { x: ox + w - PAD - 24.0, y: qy + 1.0, w: 24.0, h: QUEUE_H - 2.0 };
+        let qp = RectF { x: ox + PAD, y: qy, w: clear_q.x - (ox + PAD) - 6.0, h: QUEUE_H };
+        p.round_rect(qp, spec.control_radius.min(8.0), Rgba(accent.0, accent.1, accent.2, 0x26));
+        p.round_rect_stroke(qp, spec.control_radius.min(8.0), 1.0, Rgba(accent.0, accent.1, accent.2, 0x62));
+        let qst = TextStyle { size: 11.5, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() };
+        p.text(&format!("Fila ({queue_len}) · Clique para colar próximo"), qp, &qst);
+        p.round_rect(clear_q, spec.control_radius.min(8.0), p.well_bg());
+        p.icon(GLYPH_CLOSE, clear_q, 9.5, theme.subtext);
+        hits.push((qp, PopHit::PasteNext));
+        hits.push((clear_q, PopHit::ClearQueue));
+    }
+
+    // Vertical cards list
+    let list = RectF { x: ox + PAD, y: oy + list_top, w: w - 2.0 * PAD, h: list_h };
+    p.push_clip(list);
+    if items.is_empty() {
+        let st = TextStyle { size: 12.5, color: theme.subtext, align: Align::Center, ..TextStyle::default() };
+        p.text(if query.is_empty() { "Nenhum item copiado ainda" } else { "Nenhum resultado" }, list, &st);
+    } else {
+        let card_r = spec.card_radius.clamp(4.0, 14.0);
+        for (i, it) in items.iter().enumerate() {
+            let ry = list.y + i as f32 * (ROW_H + ROW_GAP) - scroll;
+            if ry + ROW_H < list.y || ry > list.y + list.h {
+                continue;
+            }
+            let r = RectF { x: list.x, y: ry, w: list.w, h: ROW_H };
+            let is_sel = i == selected;
+            let is_hov = hovered_card == Some(it.id);
+            if is_sel {
+                p.round_rect(r, card_r, Rgba(accent.0, accent.1, accent.2, 0x22));
+                p.round_rect_stroke(r, card_r, 1.0, Rgba(accent.0, accent.1, accent.2, 0x62));
+            } else {
+                p.panel_card(r);
+                if is_hov {
+                    p.round_rect(r, card_r, theme.text.with_alpha(0x0A));
+                }
+            }
+
+            let cy = r.y.max(list.y);
+            let ch = (r.y + r.h).min(list.y + list.h) - cy;
+            if ch > 0.0 {
+                hits.push((RectF { y: cy, h: ch, ..r }, PopHit::Card(it.id)));
+            }
+
+            let btn_y = r.y + (r.h - 22.0) / 2.0;
+            let mut rx = r.x + r.w - 6.0;
+            let del_r = RectF { x: rx - 22.0, y: btn_y, w: 22.0, h: 22.0 };
+            if is_sel || is_hov {
+                p.icon(GLYPH_DELETE, del_r, 10.5, theme.subtext);
+                hits.push((del_r, PopHit::Delete(it.id)));
+                rx = del_r.x - 2.0;
+            }
+            let more_r = RectF { x: rx - 22.0, y: btn_y, w: 22.0, h: 22.0 };
+            p.icon(GLYPH_MORE, more_r, 11.5, if is_sel { theme.text } else { theme.subtext });
+            hits.push((more_r, PopHit::Menu(it.id)));
+            rx = more_r.x - 2.0;
+            let pin_r = RectF { x: rx - 22.0, y: btn_y, w: 22.0, h: 22.0 };
+            p.icon(if it.pinned { GLYPH_PINNED } else { GLYPH_PIN }, pin_r, 10.5, if it.pinned { accent } else { theme.subtext });
+            hits.push((pin_r, PopHit::Pin(it.id, !it.pinned)));
+            rx = pin_r.x - 6.0;
+
+            if let Some(&qpos) = queue_positions.get(&it.id) {
+                let tag = format!("#{}", qpos + 1);
+                let bst = TextStyle { size: 9.5, weight: 700, color: p.ink_on(accent), align: Align::Center, ..TextStyle::default() };
+                let bw = (p.text_width(&tag, &bst).ceil() + 8.0).max(20.0);
+                let br = RectF { x: rx - bw, y: r.y + (r.h - 17.0) / 2.0, w: bw, h: 17.0 };
+                p.round_rect(br, spec.pill_radius.min(8.5), accent);
+                p.text(&tag, br, &bst);
+                rx = br.x - 6.0;
+            }
+
+            let box_x = r.x + 8.0;
+            let box_w = 38.0;
+            let text_x = box_x + box_w + 10.0;
+            let text_w = (rx - text_x).max(40.0);
+            let age = relative_time(now, it.at_ms);
+
+            match it.kind {
+                ClipKind::Text | ClipKind::Link | ClipKind::Color if it.private => {
+                    let ic = RectF { x: box_x, y: r.y + 10.0, w: 36.0, h: 36.0 };
+                    p.round_rect(ic, 8.0, Rgba(accent.0, accent.1, accent.2, 0x20));
+                    p.icon(GLYPH_LOCK, ic, 14.0, accent);
+                    p.text(&"\u{2022}".repeat(10), RectF { x: text_x, y: r.y + 10.0, w: text_w, h: 19.0 }, &TextStyle { size: 14.0, weight: 700, color: theme.text, ..TextStyle::default() });
+                    p.text(&format!("Senha oculta · {age}"), RectF { x: text_x, y: r.y + 30.0, w: text_w, h: 16.0 }, &TextStyle { size: 10.5, color: theme.subtext, ellipsis: true, ..TextStyle::default() });
+                }
+                ClipKind::Color => {
+                    let raw = it.text.as_deref().unwrap_or("").trim();
+                    let (cr, cg, cb) = parse_color_text(raw).unwrap_or((0x88, 0x88, 0x88));
+                    let sw = RectF { x: box_x + 2.0, y: r.y + 12.0, w: 34.0, h: 34.0 };
+                    p.round_rect(sw, 9.0, Rgba(cr, cg, cb, 0xFF));
+                    p.round_rect_stroke(sw, 9.0, 1.0, Rgba(0xFF, 0xFF, 0xFF, 0x2E));
+                    let hex = format!("#{cr:02X}{cg:02X}{cb:02X}");
+                    p.text(&hex, RectF { x: text_x, y: r.y + 10.0, w: text_w, h: 19.0 }, &TextStyle { size: 13.0, weight: 700, color: theme.text, mono: true, ..TextStyle::default() });
+                    p.text(&format!("rgb({cr}, {cg}, {cb}) · {age}"), RectF { x: text_x, y: r.y + 30.0, w: text_w, h: 16.0 }, &TextStyle { size: 10.5, color: theme.subtext, mono: true, ellipsis: true, ..TextStyle::default() });
+                }
+                ClipKind::Image => {
+                    let img_r = RectF { x: box_x, y: r.y + 8.0, w: 42.0, h: 42.0 };
+                    match thumbs.get(&it.id) {
+                        Some(bmp) => p.image(bmp, img_r, 8.0),
+                        None => {
+                            p.round_rect(img_r, 8.0, Rgba(0xFF, 0xFF, 0xFF, 0x0E));
+                            p.icon(GLYPH_IMAGE, img_r, 16.0, theme.subtext);
+                        }
+                    }
+                    p.text("Imagem", RectF { x: text_x + 4.0, y: r.y + 11.0, w: text_w - 4.0, h: 18.0 }, &TextStyle { size: 12.5, weight: 600, color: theme.text, ..TextStyle::default() });
+                    p.text(&age, RectF { x: text_x + 4.0, y: r.y + 30.0, w: text_w - 4.0, h: 16.0 }, &TextStyle { size: 10.5, color: theme.subtext, ..TextStyle::default() });
+                }
+                ClipKind::Link => {
+                    let url = it.text.as_deref().unwrap_or("").trim();
+                    let ic = RectF { x: box_x, y: r.y + 10.0, w: 36.0, h: 36.0 };
+                    p.round_rect(ic, 8.0, Rgba(accent.0, accent.1, accent.2, 0x1A));
+                    p.icon(GLYPH_LINK, ic, 14.0, accent);
+                    p.text(link_host(url), RectF { x: text_x, y: r.y + 10.0, w: text_w, h: 18.0 }, &TextStyle { size: 12.5, weight: 600, color: theme.text, ellipsis: true, ..TextStyle::default() });
+                    p.text(url, RectF { x: text_x, y: r.y + 30.0, w: text_w, h: 16.0 }, &TextStyle { size: 10.5, color: accent, ellipsis: true, ..TextStyle::default() });
+                }
+                ClipKind::Files => {
+                    let ic = RectF { x: box_x + 2.0, y: r.y + 12.0, w: 34.0, h: 34.0 };
+                    match thumbs.get(&it.id) {
+                        Some(bmp) => p.image(bmp, ic, 4.0),
+                        None => {
+                            p.round_rect(ic, 8.0, Rgba(0xFF, 0xFF, 0xFF, 0x0E));
+                            p.icon(GLYPH_FILES, ic, 15.0, accent);
+                        }
+                    }
+                    let first = it.files.first().map_or("", |f| f.rsplit(['\\', '/']).next().unwrap_or(f));
+                    let sub = if it.files.len() > 1 { format!("+{} arquivo(s) · {age}", it.files.len() - 1) } else { age };
+                    p.text(first, RectF { x: text_x, y: r.y + 10.0, w: text_w, h: 18.0 }, &TextStyle { size: 12.2, weight: 600, color: theme.text, ellipsis: true, ..TextStyle::default() });
+                    p.text(&sub, RectF { x: text_x, y: r.y + 30.0, w: text_w, h: 16.0 }, &TextStyle { size: 10.5, color: theme.subtext, ellipsis: true, ..TextStyle::default() });
+                }
+                ClipKind::Text => {
+                    let ic = RectF { x: box_x, y: r.y + 11.0, w: 36.0, h: 36.0 };
+                    p.round_rect(ic, 8.0, Rgba(0xFF, 0xFF, 0xFF, 0x0D));
+                    p.icon(GLYPH_TEXT, ic, 14.0, theme.subtext);
+                    let raw = it.text.as_deref().unwrap_or("").trim();
+                    let first_line = raw.lines().find(|l| !l.trim().is_empty()).unwrap_or(raw).trim();
+                    let second_line = raw.lines().skip(1).find(|l| !l.trim().is_empty()).map(str::trim);
+                    p.text(first_line, RectF { x: text_x, y: r.y + 10.0, w: text_w, h: 19.0 }, &TextStyle { size: 12.2, weight: 500, color: theme.text, ellipsis: true, ..TextStyle::default() });
+                    let sub = match second_line {
+                        Some(s) => format!("{s} · {age}"),
+                        None => age,
+                    };
+                    p.text(&sub, RectF { x: text_x, y: r.y + 30.0, w: text_w, h: 16.0 }, &TextStyle { size: 10.5, color: theme.subtext, ellipsis: true, ..TextStyle::default() });
+                }
+            }
+            let _ = GLYPH_COLOR;
+        }
+    }
+    p.pop_clip();
+
+    // Footer
+    let fy = oy + h - FOOTER_H;
+    p.round_rect(RectF { x: ox + PAD, y: fy, w: w - 2.0 * PAD, h: 1.0 }, 0.0, Rgba(0xFF, 0xFF, 0xFF, 0x10));
+    let fst = TextStyle { size: 10.5, color: Rgba(0xFF, 0xFF, 0xFF, 0x7A), align: Align::Center, ellipsis: true, ..TextStyle::default() };
+    p.text("↑↓ Navegar · Enter Colar · Ctrl+K Ações · Esc Fechar", RectF { x: ox + PAD, y: fy + 2.0, w: w - 2.0 * PAD, h: FOOTER_H - 4.0 }, &fst);
+}
+
+#[cfg(feature = "design_lab")]
+pub fn paint_preview(p: &mut crate::ui::painter::Painter, r: RectF, theme: &Theme) {
+    let now = now_unix_ms();
+    let sample = vec![
+        ClipItem {
+            id: 1,
+            kind: ClipKind::Color,
+            text: Some("#D9B9AE".into()),
+            files: Vec::new(),
+            image_file: None,
+            pinned: true,
+            at_ms: now - 45_000,
+            private: false,
+            app: Some("Figma".into()),
+        },
+        ClipItem {
+            id: 2,
+            kind: ClipKind::Text,
+            text: Some("{\"theme\":\"aurari\",\"native\":true}".into()),
+            files: Vec::new(),
+            image_file: None,
+            pinned: false,
+            at_ms: now - 180_000,
+            private: false,
+            app: Some("VS Code".into()),
+        },
+        ClipItem {
+            id: 3,
+            kind: ClipKind::Link,
+            text: Some("https://github.com/MatheusFFranco/AurariDock".into()),
+            files: Vec::new(),
+            image_file: None,
+            pinned: false,
+            at_ms: now - 420_000,
+            private: false,
+            app: Some("Edge".into()),
+        },
+        ClipItem {
+            id: 4,
+            kind: ClipKind::Text,
+            text: Some("segredo".into()),
+            files: Vec::new(),
+            image_file: None,
+            pinned: false,
+            at_ms: now - 900_000,
+            private: true,
+            app: Some("Bitwarden".into()),
+        },
+        ClipItem {
+            id: 5,
+            kind: ClipKind::Files,
+            text: None,
+            files: vec!["D:\\Design\\Aurari-Spec.pdf".into(), "D:\\Design\\logo.svg".into()],
+            image_file: None,
+            pinned: false,
+            at_ms: now - 1_500_000,
+            private: false,
+            app: Some("Explorer".into()),
+        },
+    ];
+    let mut qpos = HashMap::new();
+    qpos.insert(1, 0);
+    qpos.insert(2, 1);
+    let thumbs = HashMap::new();
+    let list_top = TABS_Y + TABS_H + 8.0 + QUEUE_H + 8.0;
+    let list_h = (r.h - list_top - FOOTER_H - 6.0).max(60.0);
+    let mut hits = Vec::new();
+    paint_popup_body(
+        p,
+        r,
+        theme,
+        "",
+        false,
+        None,
+        0,
+        None,
+        0.0,
+        &sample,
+        &thumbs,
+        list_top,
+        list_h,
+        false,
+        2,
+        &qpos,
+        false,
+        true,
+        now,
+        &mut hits,
+    );
 }

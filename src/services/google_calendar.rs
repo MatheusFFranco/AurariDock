@@ -750,8 +750,10 @@ fn percent_decode(s: &str) -> String {
     let mut i = 0;
     while i < bytes.len() {
         if bytes[i] == b'%' && i + 2 < bytes.len() {
-            if let Ok(hex) = u8::from_str_radix(&s[i + 1..i + 3], 16) {
-                out.push(hex);
+            if let Ok(hex) = std::str::from_utf8(&bytes[i + 1..i + 3])
+                && let Ok(val) = u8::from_str_radix(hex, 16)
+            {
+                out.push(val);
                 i += 3;
                 continue;
             }
@@ -913,5 +915,11 @@ mod tests {
         assert!(!evs[0].all_day);
         assert_eq!(evs[1].title.as_ref(), "Feriado");
         assert!(evs[1].all_day);
+    }
+
+    #[test]
+    fn percent_decode_handles_non_ascii_after_percent_without_panic() {
+        assert_eq!(percent_decode("%é"), "%é");
+        assert_eq!(percent_decode("%🔥"), "%🔥");
     }
 }

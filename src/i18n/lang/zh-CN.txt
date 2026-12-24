@@ -229,6 +229,7 @@ Disconnected	已断开
 Disconnected from Google Calendar.	Disconnected from Google Calendar.
 Display	屏幕
 Display brightness level with interactive slider panel	带调节面板的屏幕亮度
+Distinct look for the dock, island and windows	为 Dock、灵动岛与窗口提供独特视觉风格
 Divider	分隔线
 Do Not Disturb	勿扰模式
 Dock widgets	Dock 小组件
@@ -995,6 +996,7 @@ Visual dot progress for the day, month or year	日、月、年的可视化圆点
 Visual dot progress of the current day	Visual dot progress of the current day
 Visual dot progress of the current month	Visual dot progress of the current month
 Visual dot progress of the current year	Visual dot progress of the current year
+Visual style	视觉风格
 Voice access	语音访问
 Volume	音量
 Volume bar and one-click audio output switcher	音量条与一键切换音频输出设备
@@ -1128,3 +1130,8 @@ there is no app to update	没有要更新的应用
 {}h	{}小时
 {}m	{}分钟
 ↑↓ Navigate  ·  Enter Run  ·  Ctrl+K Actions  ·  n Note  ·  pc System  ·  > Commands  ·  Esc Close	↑↓ 选择  ·  Enter 运行  ·  Ctrl+K 操作  ·  n 笔记  ·  pc 系统  ·  > 命令  ·  Esc 关闭
+Center	居中
+Focus shield	专注护盾
+Maximize	最大化
+Snap active window to halves, quarters or center	将当前窗口贴靠到半屏、四分之一或居中
+Window snap	窗口贴靠

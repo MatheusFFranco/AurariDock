@@ -65,6 +65,8 @@ struct Shared {
     rects: Mutex<Vec<(TrayId, RectI)>>,
     /// Set by `stop`; any other `WM_CLOSE` is not ours to act on.
     stopping: AtomicBool,
+    stop_lock: Mutex<()>,
+    stop_cv: std::sync::Condvar,
     tx: EventSender,
 }
 
@@ -80,7 +82,7 @@ thread_local! {
 const ADOPT_AFTER: [Duration; 4] = [Duration::from_secs(3), Duration::from_secs(5), Duration::from_secs(15), Duration::from_secs(40)];
 /// After that, how often the icons only Windows' taskbar is told about are
 /// checked: Explorer adds and removes its own (Bluetooth's) without us.
-const FOLLOW_EVERY: Duration = Duration::from_secs(5);
+const FOLLOW_EVERY: Duration = Duration::from_secs(15);
 /// How long Windows' taskbar gets to answer a passed-on message.
 const FORWARD_MS: u32 = 2000;
 /// `COPYDATASTRUCT::dwData` of an icon message.
@@ -107,6 +109,8 @@ impl TrayHost {
             store: Mutex::new(TrayStore::default()),
             rects: Mutex::new(Vec::new()),
             stopping: AtomicBool::new(false),
+            stop_lock: Mutex::new(()),
+            stop_cv: std::sync::Condvar::new(),
             tx,
         });
         let (ready_tx, ready_rx) = mpsc::channel::<Result<isize, String>>();
@@ -144,18 +148,14 @@ impl TrayHost {
         let (shared, hwnd) = (self.shared.clone(), self.hwnd);
         let spawned = std::thread::Builder::new().name("tray-held".into()).spawn(move || {
             for wait in ADOPT_AFTER {
-                std::thread::sleep(wait);
-                if shared.stopping.load(Ordering::SeqCst) {
+                if sleep_or_stop(&shared, wait) {
                     return;
                 }
                 adopt_missing(&shared);
                 ask_silent(&shared, HWND(hwnd as *mut _));
             }
-            while !shared.stopping.load(Ordering::SeqCst) {
-                std::thread::sleep(FOLLOW_EVERY);
-                if !shared.stopping.load(Ordering::SeqCst) {
-                    follow_explorer(&shared, HWND(hwnd as *mut _));
-                }
+            while !sleep_or_stop(&shared, FOLLOW_EVERY) {
+                follow_explorer(&shared, HWND(hwnd as *mut _));
             }
         });
         if let Err(e) = spawned {
@@ -213,6 +213,7 @@ impl TrayHost {
 impl Drop for TrayHost {
     fn drop(&mut self) {
         self.shared.stopping.store(true, Ordering::SeqCst);
+        self.shared.stop_cv.notify_all();
         unsafe {
             let _ = PostMessageW(Some(self.hwnd()), WM_CLOSE, WPARAM(0), LPARAM(0));
         }
@@ -220,6 +221,16 @@ impl Drop for TrayHost {
             let _ = t.join();
         }
     }
+}
+
+/// Sleeps up to `d`, waking immediately when `stopping` becomes true.
+fn sleep_or_stop(shared: &Shared, d: Duration) -> bool {
+    let guard = lock(&shared.stop_lock);
+    if shared.stopping.load(Ordering::SeqCst) {
+        return true;
+    }
+    let _ = shared.stop_cv.wait_timeout(guard, d);
+    shared.stopping.load(Ordering::SeqCst)
 }
 
 /// A lock that survives a panic elsewhere (the data stays usable).

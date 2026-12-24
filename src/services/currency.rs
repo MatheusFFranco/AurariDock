@@ -1,11 +1,31 @@
 //! Keyless public currency rates (`USD/BRL`, `EUR/BRL`, `GBP/BRL`) fetched from
 //! `open.er-api.com` with 30-minute caching and graceful offline fallback.
 
+use std::sync::{OnceLock, RwLock};
+
 use serde_json::Value;
 
 use crate::events::{AppEvent, EventSender};
 use crate::log;
 use crate::net::{self, Net};
+
+static LATEST: OnceLock<RwLock<Option<Rates>>> = OnceLock::new();
+
+fn slot() -> &'static RwLock<Option<Rates>> {
+    LATEST.get_or_init(|| RwLock::new(None))
+}
+
+/// Stores the latest fetched exchange rates for instant inline conversions in Search.
+pub fn set_latest(rates: Rates) {
+    if let Ok(mut g) = slot().write() {
+        *g = Some(rates);
+    }
+}
+
+/// Returns the most recently cached exchange rates, if any.
+pub fn latest() -> Option<Rates> {
+    slot().read().ok().and_then(|g| g.clone())
+}
 
 /// Cached exchange rates relative to Brazilian Real (`BRL`).
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -50,7 +70,10 @@ pub fn fetch(tx: EventSender) {
             parse_rates(&json, now)
         })();
         match res {
-            Some(rates) => tx.send(AppEvent::Currency(rates)),
+            Some(rates) => {
+                set_latest(rates.clone());
+                tx.send(AppEvent::Currency(rates));
+            }
             None => log::debug("currency: fetch failed"),
         }
     });

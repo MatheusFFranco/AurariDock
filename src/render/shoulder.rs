@@ -111,6 +111,34 @@ pub fn body_clip(hang: Option<Edge>, size: Vector2, radius: f32, shoulder: f32) 
     }
 }
 
+/// Closed `t`-px-thick curved stroke band tracing the concave edge of a shoulder
+/// from radius `s` out to `s + t` (clipped at the screen edge `y = 0`), meeting
+/// the body's `t`-px border cleanly at `(s, s)..=(s + t, s)` for `Edge::Top, first = true`.
+pub fn shoulder_stroke_piece(edge: Edge, s: f32, t: f32, first: bool) -> Vec<Vector2> {
+    const ARC_STEPS: usize = 24;
+    let w = s + t;
+    let mirror = |x: f32| if first { x } else { w - x };
+    let mut pts = Vec::with_capacity(ARC_STEPS * 2 + 2);
+    // Outer concave arc: from body junction (s, s) up to screen edge (0, 0).
+    for i in 0..=ARC_STEPS {
+        let ang = -FRAC_PI_2 * i as f32 / ARC_STEPS as f32;
+        pts.push(Vector2 { x: mirror(s * ang.cos()), y: s + s * ang.sin() });
+    }
+    // Inner arc: from screen edge (y = 0) back down to body junction (s + t, s).
+    let ang_top = -(s / w).clamp(0.0, 1.0).asin();
+    for i in 0..=ARC_STEPS {
+        let ang = ang_top * (1.0 - i as f32 / ARC_STEPS as f32);
+        pts.push(Vector2 { x: mirror(w * ang.cos()), y: s + w * ang.sin() });
+    }
+    let map = |p: Vector2| match edge {
+        Edge::Top => p,
+        Edge::Bottom => Vector2 { x: p.x, y: s - p.y },
+        Edge::Left => Vector2 { x: p.y, y: p.x },
+        Edge::Right => Vector2 { x: s - p.y, y: p.x },
+    };
+    pts.into_iter().map(map).collect()
+}
+
 fn path(factory: &ID2D1Factory1, pts: &[Vector2]) -> Result<CompositionPath> {
     let geo = polygon(&factory.cast()?, pts)?;
     let source: IGeometrySource2D = GeometrySource { geo, pts: pts.to_vec() }.into();
@@ -121,6 +149,7 @@ struct Piece {
     root: ContainerVisual,
     backdrop: SpriteVisual,
     tint: SpriteVisual,
+    stroke: SpriteVisual,
 }
 
 pub struct Shoulders {
@@ -144,7 +173,10 @@ impl Shoulders {
                 root.Children()?.InsertAtTop(v)?;
             }
             parent.Children()?.InsertAtBottom(&root)?;
-            Ok(Piece { root, backdrop, tint })
+            let stroke = c.CreateSpriteVisual()?;
+            stroke.SetIsVisible(false)?;
+            parent.Children()?.InsertAtTop(&stroke)?;
+            Ok(Piece { root, backdrop, tint, stroke })
         };
         Ok(Self { c: c.clone(), factory: factory.clone(), island: island.clone(), pieces: [piece()?, piece()?], size_px: 0.0, edge: Edge::Top })
     }
@@ -157,6 +189,23 @@ impl Shoulders {
         Ok(())
     }
 
+    /// Updates the curved shoulder stroke colour to match the active `VisualStyle` border.
+    pub fn refresh_stroke(&self) -> Result<()> {
+        use crate::config::BorderStyle;
+        let rgba = match crate::config::style::current_spec().border {
+            BorderStyle::Hairline(c) | BorderStyle::Crisp(c) => c,
+            BorderStyle::RimGradient { top, bottom, .. } => {
+                if self.edge == Edge::Bottom { bottom } else { top }
+            }
+        };
+        let col = windows::UI::Color { A: rgba.3, R: rgba.0, G: rgba.1, B: rgba.2 };
+        let brush: CompositionBrush = self.c.CreateColorBrushWithColor(col)?.cast()?;
+        for p in &self.pieces {
+            p.stroke.SetBrush(&brush)?;
+        }
+        Ok(())
+    }
+
     /// Shows shoulders `s` px wide for a notch on `edge` (0 hides them).
     /// They track the island's animated offset and size through expression
     /// animations.
@@ -164,12 +213,19 @@ impl Shoulders {
         if s <= 0.0 {
             for p in &self.pieces {
                 p.root.SetIsVisible(false)?;
+                p.stroke.SetIsVisible(false)?;
             }
             self.size_px = 0.0;
             return Ok(());
         }
         if (s - self.size_px).abs() > 0.01 || edge != self.edge {
             const EXPR: &str = "Vector3(island.Offset.X + ax * (island.Size.X - s), island.Offset.Y + ay * (island.Size.Y - s), 0)";
+            const STROKE_EXPR: &str = "Vector3(island.Offset.X + ax * (island.Size.X - w), island.Offset.Y + ay * (island.Size.Y - h), 0)";
+            let t = (s / 12.0).clamp(1.0, 3.0);
+            let (sw, sh) = match edge {
+                Edge::Top | Edge::Bottom => (s + t, s),
+                Edge::Left | Edge::Right => (s, s + t),
+            };
             for (i, p) in self.pieces.iter().enumerate() {
                 let first = i == 0;
                 p.root.SetSize(Vector2 { x: s, y: s })?;
@@ -182,12 +238,25 @@ impl Shoulders {
                 a.SetScalarParameter(&HSTRING::from("ax"), ax)?;
                 a.SetScalarParameter(&HSTRING::from("ay"), ay)?;
                 p.root.StartAnimation(&HSTRING::from("Offset"), &a)?;
+
+                p.stroke.SetSize(Vector2 { x: sw, y: sh })?;
+                let sgeo = self.c.CreatePathGeometryWithPath(&path(&self.factory, &shoulder_stroke_piece(edge, s, t, first))?)?;
+                p.stroke.SetClip(&self.c.CreateGeometricClipWithGeometry(&sgeo)?)?;
+                let sa = self.c.CreateExpressionAnimationWithExpression(&HSTRING::from(STROKE_EXPR))?;
+                sa.SetReferenceParameter(&HSTRING::from("island"), &self.island)?;
+                sa.SetScalarParameter(&HSTRING::from("w"), sw)?;
+                sa.SetScalarParameter(&HSTRING::from("h"), sh)?;
+                sa.SetScalarParameter(&HSTRING::from("ax"), ax)?;
+                sa.SetScalarParameter(&HSTRING::from("ay"), ay)?;
+                p.stroke.StartAnimation(&HSTRING::from("Offset"), &sa)?;
             }
             self.size_px = s;
             self.edge = edge;
         }
+        let _ = self.refresh_stroke();
         for p in &self.pieces {
             p.root.SetIsVisible(true)?;
+            p.stroke.SetIsVisible(true)?;
         }
         Ok(())
     }
@@ -267,6 +336,21 @@ mod tests {
         let r = shoulder_points(10.0, false);
         for (a, b) in l.iter().zip(&r) {
             assert!((a.x - (10.0 - b.x)).abs() < 1e-4 && (a.y - b.y).abs() < 1e-4);
+        }
+    }
+
+    #[test]
+    fn shoulder_stroke_band_meets_body_border_and_mirrors() {
+        let (s, t) = (12.0, 1.0);
+        let l = shoulder_stroke_piece(Edge::Top, s, t, true);
+        let r = shoulder_stroke_piece(Edge::Top, s, t, false);
+        let first_l = l.first().copied().unwrap();
+        let last_l = l.last().copied().unwrap();
+        assert!((first_l.x - s).abs() < 1e-4 && (first_l.y - s).abs() < 1e-4);
+        assert!((last_l.x - (s + t)).abs() < 1e-4 && (last_l.y - s).abs() < 1e-4);
+        assert!(l.iter().all(|p| p.x >= -1e-4 && p.x <= s + t + 1e-4 && p.y >= -1e-4 && p.y <= s + 1e-4));
+        for (a, b) in l.iter().zip(&r) {
+            assert!((a.x - ((s + t) - b.x)).abs() < 1e-4 && (a.y - b.y).abs() < 1e-4);
         }
     }
 }

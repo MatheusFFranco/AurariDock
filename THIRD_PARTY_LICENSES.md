@@ -37,3 +37,13 @@ SOFTWARE.
 - **serde** / **serde_json** — MIT OR Apache-2.0
 - **toml** — MIT OR Apache-2.0
 - **embed-resource** (build-time only) — MIT
+
+---
+
+## Embedded Fonts (SIL Open Font License 1.1)
+
+Compact Latin subsets embedded via DirectWrite in-memory font collection for visual style consistency:
+
+- **Inter** (Regular, SemiBold) — Copyright © 2016–2024 The Inter Project Authors — SIL OFL 1.1
+- **Space Grotesk** (Medium, Bold) — Copyright © 2018–2020 The Space Grotesk Project Authors — SIL OFL 1.1
+- **Space Mono** (Regular, Bold) — Copyright © 2016 Google Inc. / Colophon Foundry — SIL OFL 1.1

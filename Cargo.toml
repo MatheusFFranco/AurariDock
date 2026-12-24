@@ -1,6 +1,6 @@
 [package]
 name = "aurari-dock"
-version = "1.3.0"
+version = "1.4.0"
 authors = ["Aurari Dock"]
 description = "Aurari Dock — Lightweight Smart Dock and Dynamic Island for Windows 11"
 license = "MIT"
@@ -20,9 +20,10 @@ chrono-tz = "0.10"
 rrule = "0.14.0"
 
 [features]
+default = ["design_lab"]
 # The copy for the Microsoft Store (src/store.rs, scripts/store.ps1).
 store = []
-# Offscreen Direct2D + WIC PNG asset exporter (0 bytes in default release builds).
+# Design Lab & offscreen Direct2D + WIC PNG asset exporter (unlocked at runtime with dev_mode).
 design_lab = []
 
 [build-dependencies]

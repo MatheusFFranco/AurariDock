@@ -183,38 +183,45 @@ pub fn open(shot: Shot, dev: &RenderDevice, tx: EventSender, theme: &Theme) -> R
             close_rect: RectF::default(),
         });
         win.redraw();
-        SetWindowLongPtrW(hwnd, GWLP_USERDATA, Box::into_raw(win) as isize);
+        SetWindowLongPtrW(hwnd, GWLP_USERDATA, Box::into_raw(Box::new(std::cell::RefCell::new(*win))) as isize);
         let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
     }
     Ok(())
 }
 
-fn state(hwnd: HWND) -> Option<&'static mut PinWin> {
-    let p = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } as *mut PinWin;
-    unsafe { p.as_mut() }
+fn state(hwnd: HWND) -> Option<&'static std::cell::RefCell<PinWin>> {
+    let p = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } as *const std::cell::RefCell<PinWin>;
+    unsafe { p.as_ref() }
 }
 
 extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     if msg == WM_NCDESTROY {
-        let p = unsafe { SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0) } as *mut PinWin;
+        let p = unsafe { SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0) } as *mut std::cell::RefCell<PinWin>;
         if !p.is_null() {
-            let win = unsafe { Box::from_raw(p) };
+            let win = unsafe { Box::from_raw(p).into_inner() };
             let dev = win.dev.clone();
             drop(win);
             dev.trim_memory(true);
         }
         return unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) };
     }
-    match state(hwnd) {
-        Some(w) => w.handle(msg, wparam, lparam).unwrap_or_else(|| unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }),
-        None => unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) },
+    if msg == WM_CLOSE {
+        unsafe {
+            let _ = DestroyWindow(hwnd);
+        }
+        return LRESULT(0);
     }
+    if let Some(cell) = state(hwnd)
+        && let Ok(mut w) = cell.try_borrow_mut()
+    {
+        return w.handle(msg, wparam, lparam).unwrap_or_else(|| unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) });
+    }
+    unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
 }
 
 impl PinWin {
     fn handle(&mut self, msg: u32, wparam: WPARAM, lparam: LPARAM) -> Option<LRESULT> {
         match msg {
-            WM_CLOSE => self.close_now(),
             WM_KEYDOWN if wparam.0 as u16 == VK_ESCAPE.0 => self.close_now(),
             WM_LBUTTONDBLCLK | WM_MBUTTONUP => self.close_now(),
             WM_LBUTTONDOWN => {
@@ -293,7 +300,6 @@ impl PinWin {
     fn close_now(&self) {
         unsafe {
             let _ = PostMessageW(Some(self.hwnd), WM_CLOSE, WPARAM(0), LPARAM(0));
-            let _ = DestroyWindow(self.hwnd);
         }
     }
 
@@ -400,7 +406,7 @@ impl PinWin {
         let _ = draw_on(&self.surface, &self.dev.dwrite, &self.text, theme, 1.0, |p| {
             p.scaled_image(bmp, full);
             if hovered {
-                p.round_rect_stroke(RectF { x: 0.75, y: 0.75, w: (w - 1.5).max(1.0), h: (h - 1.5).max(1.0) }, 6.0, 1.5, theme.accent);
+                p.round_rect_stroke(RectF { x: 0.75, y: 0.75, w: (w - 1.5).max(1.0), h: (h - 1.5).max(1.0) }, 8.0, 1.5, theme.accent);
                 p.round_rect(close_r, 10.0, Rgba(0x14, 0x16, 0x1E, 0xD8));
                 p.icon('\u{E711}', close_r, 9.5, Rgba(0xFF, 0xFF, 0xFF, 0xF0));
 
@@ -411,7 +417,7 @@ impl PinWin {
                 p.round_rect(br, 9.0, Rgba(0x14, 0x16, 0x1E, 0xDC));
                 p.text(&badge, br, &st);
             } else {
-                p.round_rect_stroke(RectF { x: 0.5, y: 0.5, w: (w - 1.0).max(1.0), h: (h - 1.0).max(1.0) }, 6.0, 1.0, Rgba(0xFF, 0xFF, 0xFF, 0x26));
+                p.round_rect_stroke(RectF { x: 0.5, y: 0.5, w: (w - 1.0).max(1.0), h: (h - 1.0).max(1.0) }, 8.0, 1.0, Rgba(0xFF, 0xFF, 0xFF, 0x26));
             }
         });
     }

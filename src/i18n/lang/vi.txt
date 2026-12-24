@@ -229,6 +229,7 @@ Disconnected	Đã ngắt kết nối
 Disconnected from Google Calendar.	Disconnected from Google Calendar.
 Display	Hiển thị
 Display brightness level with interactive slider panel	Độ sáng màn hình với bảng thanh trượt
+Distinct look for the dock, island and windows	Diện mạo riêng biệt cho Dock, Đảo và cửa sổ
 Divider	Đường phân cách
 Do Not Disturb	Không làm phiền
 Dock widgets	Tiện ích Dock
@@ -995,6 +996,7 @@ Visual dot progress for the day, month or year	Tiến trình trực quan của n
 Visual dot progress of the current day	Visual dot progress of the current day
 Visual dot progress of the current month	Visual dot progress of the current month
 Visual dot progress of the current year	Visual dot progress of the current year
+Visual style	Phong cách hiển thị
 Voice access	Truy nhập bằng giọng nói
 Volume	Âm lượng
 Volume bar and one-click audio output switcher	Thanh âm lượng và chuyển đầu ra âm thanh một chạm
@@ -1128,3 +1130,8 @@ there is no app to update	không có ứng dụng để cập nhật
 {}h	{}g
 {}m	{}p
 ↑↓ Navigate  ·  Enter Run  ·  Ctrl+K Actions  ·  n Note  ·  pc System  ·  > Commands  ·  Esc Close	↑↓ Chọn  ·  Enter Mở  ·  Ctrl+K Thao tác  ·  n Ghi chú  ·  pc Hệ thống  ·  > Lệnh  ·  Esc Đóng
+Center	Giữa
+Focus shield	Khiên tập trung
+Maximize	Phóng to
+Snap active window to halves, quarters or center	Gắn cửa sổ đang mở vào nửa, góc tư hoặc giữa
+Window snap	Gắn cửa sổ

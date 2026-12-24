@@ -14,6 +14,7 @@ use windows::Win32::Graphics::Direct2D::{
 use windows::Win32::Graphics::DirectWrite::DWRITE_TEXT_METRICS;
 use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
 
+#[cfg(test)]
 use crate::config::Rgba;
 use crate::i18n::trf;
 use crate::layout::RectF;
@@ -32,6 +33,7 @@ pub enum MdPreviewHit {
     WebLink(String),
     Tag(String),
     OpenAttachment(String),
+    ToggleTask(usize),
 }
 
 /// Device-context-backed bitmap cache for Vault images (evicted on Studio close).
@@ -89,9 +91,6 @@ fn load_bitmap(ctx: &ID2D1DeviceContext, path: &Path, max_px: u32) -> Option<ID2
     unsafe { ctx.CreateBitmap(D2D_SIZE_U { width: w, height: h }, Some(px.as_ptr().cast()), w * 4, &props).ok() }
 }
 
-fn faint(c: Rgba, a: u8) -> Rgba {
-    Rgba(c.0, c.1, c.2, a)
-}
 
 fn spans_plain_text(spans: &[InlineSpan]) -> String {
     let mut out = String::new();
@@ -154,7 +153,7 @@ fn draw_inline_pills(
             y += h + 5.0;
         }
         let r = RectF { x, y, w: pw, h };
-        let bg = if is_link { faint(theme.accent, 0x24) } else { faint(theme.text, 0x14) };
+        let bg = if is_link { theme.accent.with_alpha(0x24) } else { theme.text.with_alpha(0x14) };
         let col = if is_link { theme.accent } else { theme.subtext };
         p.round_rect(r, h / 2.0, bg);
         p.text(&label, r, &TextStyle { color: col, ..st });
@@ -209,7 +208,7 @@ pub fn draw_markdown_preview(
                             p.round_rect(
                                 RectF { x: x0, y: y + h + 4.0, w: w.min(340.0), h: 1.5 },
                                 0.75,
-                                faint(theme.accent, if *level == 1 { 0x66 } else { 0x33 }),
+                                theme.accent.with_alpha(if *level == 1 { 0x66 } else { 0x33 }),
                             );
                         }
                     }
@@ -228,7 +227,7 @@ pub fn draw_markdown_preview(
                     y += 4.0;
                 }
             }
-            MdBlock::Bullet { indent, checked, spans } => {
+            MdBlock::Bullet { line_idx, indent, checked, spans } => {
                 let ind = f32::from(*indent) * 16.0;
                 let bx = x0 + ind;
                 let txt = spans_plain_text(spans);
@@ -239,12 +238,14 @@ pub fn draw_markdown_preview(
                     if y + h >= area.y - 20.0 && y <= area.y + area.h + 20.0 {
                         match checked {
                             Some(done) => {
+                                let cb_r = if p.style().style == crate::config::VisualStyle::Hardware { 2.0 } else { 3.5 };
                                 let box_r = RectF { x: bx, y: y + 2.5, w: 13.0, h: 13.0 };
-                                p.round_rect(box_r, 3.5, if *done { theme.accent } else { faint(theme.text, 0x18) });
-                                p.round_rect_stroke(box_r, 3.5, 1.0, faint(theme.accent, 0x88));
+                                p.round_rect(box_r, cb_r, if *done { theme.accent } else { theme.text.with_alpha(0x18) });
+                                p.round_rect_stroke(box_r, cb_r, 1.0, theme.accent.with_alpha(0x88));
                                 if *done {
-                                    p.icon('\u{E73E}', box_r, 9.5, Rgba(0x12, 0x14, 0x1C, 0xFF));
+                                    p.icon('\u{E73E}', box_r, 9.5, p.ink_on(theme.accent));
                                 }
+                                hits.push((box_r.inset(-4.0), MdPreviewHit::ToggleTask(*line_idx)));
                             }
                             None => {
                                 p.circle(bx + 6.0, y + 9.0, 2.5, theme.accent);
@@ -263,7 +264,8 @@ pub fn draw_markdown_preview(
                     let box_h = h + 14.0;
                     if y + box_h >= area.y - 20.0 && y <= area.y + area.h + 20.0 {
                         let card = RectF { x: x0, y, w, h: box_h };
-                        p.round_rect(card, 8.0, faint(theme.text, 0x0C));
+                        let qr = p.style().card_radius.clamp(4.0, 8.0);
+                        p.round_rect(card, qr, theme.text.with_alpha(0x0C));
                         p.round_rect(RectF { x: x0, y: y + 4.0, w: 3.0, h: box_h - 8.0 }, 1.5, theme.accent);
                         p.draw_lines(&layout, x0 + 14.0, y + 7.0, theme.subtext);
                     }
@@ -278,8 +280,9 @@ pub fn draw_markdown_preview(
                     let box_h = h + top_pad + 10.0;
                     if y + box_h >= area.y - 20.0 && y <= area.y + area.h + 20.0 {
                         let card = RectF { x: x0, y, w, h: box_h };
-                        p.round_rect(card, 10.0, Rgba(0x0A, 0x0C, 0x12, 0x99));
-                        p.round_rect_stroke(card, 10.0, 0.75, faint(theme.text, 0x1C));
+                        let cr = p.style().card_radius.clamp(4.0, 10.0);
+                        p.round_rect(card, cr, p.well_bg());
+                        p.round_rect_stroke(card, cr, 0.85, p.inner_border());
                         if !lang.is_empty() {
                             let l_st = TextStyle { size: 10.5, weight: 600, mono: true, color: theme.accent, ..TextStyle::default() };
                             p.text(lang, RectF { x: x0 + 12.0, y: y + 4.0, w: w - 24.0, h: 16.0 }, &l_st);
@@ -303,7 +306,7 @@ pub fn draw_markdown_preview(
                     let img_r = RectF { x: x0, y, w: dw, h: dh };
                     if y + dh >= area.y - 20.0 && y <= area.y + area.h + 20.0 {
                         p.scaled_image(bmp, img_r);
-                        p.round_rect_stroke(img_r, 8.0, 0.75, faint(theme.text, 0x22));
+                        p.round_rect_stroke(img_r, 8.0, 0.75, theme.text.with_alpha(0x22));
                         hits.push((img_r, MdPreviewHit::OpenAttachment(target.clone())));
                     }
                     y += dh + 10.0;
@@ -317,8 +320,8 @@ pub fn draw_markdown_preview(
                             FileKind::Canvas => '\u{E8A9}',
                             _ => '\u{E7C3}',
                         };
-                        p.round_rect(card, 10.0, faint(theme.text, 0x14));
-                        p.round_rect_stroke(card, 10.0, 0.75, faint(theme.accent, 0x3A));
+                        p.round_rect(card, 10.0, theme.text.with_alpha(0x14));
+                        p.round_rect_stroke(card, 10.0, 0.75, theme.accent.with_alpha(0x3A));
                         p.icon(glyph, RectF { x: card.x + 8.0, w: 20.0, ..card }, 14.0, theme.accent);
                         let label = alt.as_deref().unwrap_or(target);
                         p.text(label, RectF { x: card.x + 34.0, w: card.w - 44.0, ..card }, &TextStyle { size: 12.2, weight: 600, color: theme.text, ..TextStyle::default() });
@@ -329,7 +332,7 @@ pub fn draw_markdown_preview(
             }
             MdBlock::Divider => {
                 if y + 8.0 >= area.y && y <= area.y + area.h {
-                    p.round_rect(RectF { x: x0, y: y + 4.0, w, h: 1.0 }, 0.5, faint(theme.text, 0x22));
+                    p.round_rect(RectF { x: x0, y: y + 4.0, w, h: 1.0 }, 0.5, theme.text.with_alpha(0x22));
                 }
                 y += 14.0;
             }
@@ -339,7 +342,7 @@ pub fn draw_markdown_preview(
     // Backlinks footer card
     if !backlinks.is_empty() {
         y += 8.0;
-        p.round_rect(RectF { x: x0, y, w, h: 1.0 }, 0.5, faint(theme.text, 0x22));
+        p.round_rect(RectF { x: x0, y, w, h: 1.0 }, 0.5, theme.text.with_alpha(0x22));
         y += 12.0;
         let head = trf("Backlinks ({})", &[&backlinks.len()]);
         p.text(&head, RectF { x: x0, y, w, h: 18.0 }, &TextStyle { size: 12.0, weight: 700, color: theme.subtext, ..TextStyle::default() });

@@ -2,6 +2,7 @@
 //! PixelPerch-Setup.exe it opens a window that puts a copy of itself where
 //! the user wants it; that copy is the app, and can update and remove itself.
 
+pub mod dev_key;
 pub mod identity;
 pub mod install;
 pub mod window;

@@ -66,8 +66,7 @@ const MIN_W: f32 = 640.0;
 const MIN_H: f32 = 420.0;
 const WM_APP_FRAME: u32 = WM_APP + 51;
 #[cfg(feature = "design_lab")]
-const TOP_BAR_H: f32 = 44.0;
-#[cfg(not(feature = "design_lab"))]
+const LAB_BAR_H: f32 = 44.0;
 const TOP_BAR_H: f32 = 0.0;
 const SIDEBAR_W: f32 = 236.0;
 const PAD: f32 = 32.0;
@@ -123,6 +122,7 @@ enum Hit {
     Slider(usize, RectF),
     Panel(&'static str, bool),
     Gallery(GalleryHit),
+    Style(crate::config::VisualStyle),
     Theme(String),
     Unmute(String),
     /// Keep the clipboard copies of this app again.
@@ -247,15 +247,19 @@ pub fn open(dev: &RenderDevice, tx: crate::events::EventSender) {
 
 /// Something it shows has changed elsewhere.
 pub fn refresh() {
-    if let Some(w) = state(HWND(OPEN.get() as *mut _)) {
+    if let Some(cell) = state(HWND(OPEN.get() as *mut _))
+        && let Ok(mut w) = cell.try_borrow_mut()
+    {
         w.redraw();
     }
 }
 
 /// The settings themselves mean something else now.
 pub fn reread() {
-    if let Some(w) = state(HWND(OPEN.get() as *mut _)) {
-        w.view.cfg = read_config();
+    if let Some(cell) = state(HWND(OPEN.get() as *mut _))
+        && let Ok(mut w) = cell.try_borrow_mut()
+    {
+        w.view.cfg = crate::config::load_or_default();
         w.retitle();
         w.redraw();
     }
@@ -303,11 +307,13 @@ fn create(dev: &RenderDevice, tx: crate::events::EventSender) -> Result<()> {
         let _ = SetWindowPos(hwnd, None, x, y, pw, ph, SWP_NOZORDER | SWP_NOACTIVATE);
         glass(hwnd);
         let win = Win::new(hwnd, dev.clone(), tx, scale)?;
-        SetWindowLongPtrW(hwnd, GWLP_USERDATA, Box::into_raw(Box::new(win)) as isize);
+        SetWindowLongPtrW(hwnd, GWLP_USERDATA, Box::into_raw(Box::new(std::cell::RefCell::new(win))) as isize);
         OPEN.with(|o| o.set(hwnd.0 as isize));
         let _ = ShowWindow(hwnd, SW_SHOWNORMAL);
         raise(hwnd);
-        if let Some(w) = state(hwnd) {
+        if let Some(cell) = state(hwnd)
+            && let Ok(mut w) = cell.try_borrow_mut()
+        {
             w.layout();
         }
     }
@@ -348,11 +354,11 @@ pub fn glass(hwnd: HWND) {
     }
 }
 
-fn state(hwnd: HWND) -> Option<&'static mut Win> {
-    let p = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } as *mut Win;
+fn state(hwnd: HWND) -> Option<&'static std::cell::RefCell<Win>> {
+    let p = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } as *const std::cell::RefCell<Win>;
     // SAFETY: set from Box::into_raw in `create`, cleared in WM_NCDESTROY; only
-    // this window's procedure (one UI thread) touches it.
-    unsafe { p.as_mut() }
+    // this window's procedure (one UI thread) touches it, guarded by RefCell.
+    unsafe { p.as_ref() }
 }
 
 pub(crate) fn cursor_work_area() -> RECT {
@@ -381,9 +387,9 @@ pub(crate) fn window_work_area(hwnd: HWND) -> RECT {
 
 extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     if msg == WM_NCDESTROY {
-        let p = unsafe { SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0) } as *mut Win;
+        let p = unsafe { SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0) } as *mut std::cell::RefCell<Win>;
         if !p.is_null() {
-            let win = unsafe { Box::from_raw(p) };
+            let win = unsafe { Box::from_raw(p).into_inner() };
             let dev = win.dev.clone();
             drop(win);
             // Reclaim Settings window Composition/Direct2D memory right away.
@@ -391,6 +397,18 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
         }
         OPEN.with(|o| o.set(0));
         return unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) };
+    }
+    if msg == WM_CLOSE {
+        #[cfg(feature = "design_lab")]
+        if let Some(cell) = state(hwnd)
+            && let Ok(mut w) = cell.try_borrow_mut()
+        {
+            w.lab.leave();
+        }
+        unsafe {
+            let _ = DestroyWindow(hwnd);
+        }
+        return LRESULT(0);
     }
     if msg == WM_GETMINMAXINFO {
         let scale = (unsafe { GetDpiForWindow(hwnd) } as f32 / 96.0).max(1.0);
@@ -402,10 +420,12 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
         info.ptMinTrackSize.y = ((MIN_H * scale) as i32).min(max_min_h);
         return LRESULT(0);
     }
-    match state(hwnd) {
-        Some(w) => w.handle(msg, wparam, lparam).unwrap_or_else(|| unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }),
-        None => unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) },
+    if let Some(cell) = state(hwnd)
+        && let Ok(mut w) = cell.try_borrow_mut()
+    {
+        return w.handle(msg, wparam, lparam).unwrap_or_else(|| unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) });
     }
+    unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
 }
 
 impl Win {
@@ -428,7 +448,7 @@ impl Win {
             surface,
             text: TextCache::default(),
             view: {
-                let cfg = read_config();
+                let cfg = crate::config::load_or_default();
                 let city_input = cfg.widgets.place.clone();
                 View {
                     pages: pages(),
@@ -480,19 +500,19 @@ impl Win {
             }
             WM_ACTIVATE => {
                 // Pick up edits made in the file or the island meanwhile.
-                self.view.cfg = read_config();
+                self.view.cfg = crate::config::load_or_default();
                 self.redraw();
                 return None;
             }
             WM_LBUTTONDOWN => {
                 let at = self.dip(lparam);
                 #[cfg(feature = "design_lab")]
-                if self.lab.active.is_some() && at.1 >= TOP_BAR_H {
-                    let area = RectF { x: 0.0, y: TOP_BAR_H, w: self.view.size.0.max(160.0), h: (self.view.size.1 - TOP_BAR_H).max(160.0) };
+                if self.view.cfg.general.dev_mode && self.lab.active.is_some() && at.1 >= LAB_BAR_H {
+                    let area = RectF { x: 0.0, y: LAB_BAR_H, w: self.view.size.0.max(160.0), h: (self.view.size.1 - LAB_BAR_H).max(160.0) };
                     let canvas = LabState::canvas_rect(area);
                     let action = self.lab.on_left_down(at.0, at.1, &self.view.cfg, canvas);
                     if action.reload_cfg {
-                        self.view.cfg = read_config();
+                        self.view.cfg = crate::config::load_or_default();
                     }
                     if action.capture {
                         unsafe {
@@ -517,9 +537,9 @@ impl Win {
                 }
             }
             #[cfg(feature = "design_lab")]
-            WM_MBUTTONDOWN if self.lab.active == Some(LabTab::Canvas) => {
+            WM_MBUTTONDOWN if self.view.cfg.general.dev_mode && self.lab.active == Some(LabTab::Canvas) => {
                 let at = self.dip(lparam);
-                if at.1 >= TOP_BAR_H {
+                if at.1 >= LAB_BAR_H {
                     self.lab.on_middle_down(at.0, at.1);
                     unsafe {
                         SetCapture(self.hwnd);
@@ -620,11 +640,11 @@ impl Win {
                 let delta = ((wparam.0 >> 16) & 0xFFFF) as i16 as i32;
                 let over_sidebar = self.view.ptr.at.is_some_and(|(x, _)| x < SIDEBAR_W);
                 #[cfg(feature = "design_lab")]
-                if self.lab.active == Some(LabTab::Canvas) {
-                    let area = RectF { x: 0.0, y: TOP_BAR_H, w: self.view.size.0.max(160.0), h: (self.view.size.1 - TOP_BAR_H).max(160.0) };
+                if self.view.cfg.general.dev_mode && self.lab.active == Some(LabTab::Canvas) {
+                    let area = RectF { x: 0.0, y: LAB_BAR_H, w: self.view.size.0.max(160.0), h: (self.view.size.1 - LAB_BAR_H).max(160.0) };
                     let canvas = LabState::canvas_rect(area);
                     let (mx, my) = self.view.ptr.at.unwrap_or((canvas.x + canvas.w * 0.5, canvas.y + canvas.h * 0.5));
-                    if my >= TOP_BAR_H {
+                    if my >= LAB_BAR_H {
                         if mx >= canvas.x + canvas.w {
                             self.lab.on_inspector_wheel(delta);
                         } else {
@@ -707,7 +727,7 @@ impl Win {
                         }
                         if vk == 0x30 || vk == 0x60 {
                             // '0' or Numpad 0: fit all artboards.
-                            let area = RectF { x: 0.0, y: TOP_BAR_H, w: self.view.size.0.max(160.0), h: (self.view.size.1 - TOP_BAR_H).max(160.0) };
+                            let area = RectF { x: 0.0, y: LAB_BAR_H, w: self.view.size.0.max(160.0), h: (self.view.size.1 - LAB_BAR_H).max(160.0) };
                             self.lab.fit_all(LabState::canvas_rect(area));
                             self.redraw();
                             return Some(LRESULT(0));
@@ -788,7 +808,7 @@ impl Win {
                 if self.lab.active == Some(LabTab::Canvas) && self.lab.is_typing() {
                     let action = self.lab.on_char(ch, &self.view.cfg);
                     if action.reload_cfg {
-                        self.view.cfg = read_config();
+                        self.view.cfg = crate::config::load_or_default();
                     }
                     self.redraw();
                     return Some(LRESULT(0));
@@ -844,13 +864,6 @@ impl Win {
                     self.lab.space_down = false;
                 }
                 return None;
-            }
-            WM_CLOSE => {
-                #[cfg(feature = "design_lab")]
-                self.lab.leave();
-                unsafe {
-                    let _ = DestroyWindow(self.hwnd);
-                }
             }
             _ => return None,
         }
@@ -955,16 +968,30 @@ impl Win {
             #[cfg(feature = "design_lab")]
             {
                 let (w, h) = view.size;
+                let dev_mode = view.cfg.general.dev_mode;
+                if !dev_mode && lab.active.is_some() {
+                    lab.leave();
+                }
                 if !blur {
                     p.round_rect(RectF { x: 0.0, y: 0.0, w, h }, 0.0, SOLID);
                 }
-                draw_top_tabs(p, w, lab.active, &view.ptr, &mut hits);
-                if lab.active.is_some() {
-                    let area = RectF { x: 0.0, y: TOP_BAR_H, w: w.max(160.0), h: (h - TOP_BAR_H).max(160.0) };
+                if dev_mode {
+                    draw_top_tabs(p, w, lab.active, &view.ptr, &mut hits);
+                }
+                if dev_mode && lab.active.is_some() {
+                    let area = RectF { x: 0.0, y: LAB_BAR_H, w: w.max(160.0), h: (h - LAB_BAR_H).max(160.0) };
                     lab.draw(p, area, &view.cfg);
+                } else if dev_mode {
+                    let prev = p.push_transform(windows::Foundation::Numerics::Matrix3x2::translation(0.0, LAB_BAR_H));
+                    let mut inner_hits = Vec::new();
+                    view.draw_sidebar(p, (h - LAB_BAR_H).max(0.0), &mut inner_hits);
+                    view.draw_page(p, RectF { x: SIDEBAR_W, y: 0.0, w: w - SIDEBAR_W, h: (h - LAB_BAR_H).max(0.0) }, &mut inner_hits);
+                    p.pop_transform(prev);
+                    for (r, hit) in inner_hits {
+                        hits.push((RectF { y: r.y + LAB_BAR_H, ..r }, hit));
+                    }
                 } else {
-                    view.draw_sidebar(p, h, &mut hits);
-                    view.draw_page(p, RectF { x: SIDEBAR_W, y: 0.0, w: w - SIDEBAR_W, h }, &mut hits);
+                    view.draw(p, !blur, &mut hits);
                 }
             }
             #[cfg(not(feature = "design_lab"))]
@@ -1139,6 +1166,15 @@ impl Win {
                     }
                 }
             },
+            Hit::Style(s) => {
+                crate::config::style::set_current(s);
+                let sig = s.signature_theme();
+                if let Err(e) = super::edit::save_keys("", &[("style", &toml_string(s.code())), ("theme", &toml_string(sig))]) {
+                    log::debug(&format!("save style failed: {e}"));
+                }
+                self.view.cfg = crate::config::load_or_default();
+                self.redraw();
+            }
             Hit::Theme(name) => self.write("", "theme", &toml_string(&name)),
             Hit::Language(code) => self.write("general", "language", &toml_string(code)),
             Hit::Unmute(app) => {
@@ -1718,6 +1754,7 @@ impl View {
                 hits.extend(segs.into_iter().zip(options.iter()).map(|(s, (v, _))| (s, Hit::Choice(table, key, v))));
             }
             Control::Slider { .. } => self.draw_slider(p, right, cy, i, row, hits),
+            Control::Styles => self.draw_styles(p, r, hits),
             Control::Themes => self.draw_themes(p, r, hits),
             Control::Muted => {
                 let hint = tr("None. Use the bell-off button on a notification to mute its app.");
@@ -1820,6 +1857,53 @@ impl View {
         let st = TextStyle { size: 12.0, color: faint(0xC8), align: Align::Right, mono: true, ..TextStyle::default() };
         p.text(&format!("{}{unit}", slider_toml(v, *step)), RectF { x: track.x - VALUE_W, y: cy - 9.0, w: VALUE_W - 16.0, h: 18.0 }, &st);
         hits.push((hit, Hit::Slider(i, track)));
+    }
+
+    fn draw_styles(&self, p: &mut Painter, r: RectF, hits: &mut Vec<(RectF, Hit)>) {
+        let gap = 10.0;
+        let inner_w = (r.w - 2.0 * INSET).max(200.0);
+        let cols = if inner_w >= 520.0 { 4 } else { 2 };
+        let cw = (inner_w - (cols - 1) as f32 * gap) / cols as f32;
+        let ch = 76.0;
+        let win_light = crate::config::style::windows_is_light_mode();
+        for (i, st_kind) in crate::config::VisualStyle::ALL.into_iter().enumerate() {
+            let x = r.x + INSET + (i % cols) as f32 * (cw + gap);
+            let y = r.y + 60.0 + (i / cols) as f32 * (ch + gap);
+            let card = RectF { x, y, w: cw, h: ch };
+            let spec = st_kind.spec(win_light);
+            let on = self.cfg.style == st_kind;
+            let look = self.ptr.look(card);
+            if on {
+                let ring = RectF { x: card.x - 3.5, y: card.y - 3.5, w: card.w + 7.0, h: card.h + 7.0 };
+                p.round_rect_stroke(ring, spec.island_radius.min(16.0) + 2.0, 2.0, p.theme.accent);
+            } else if look != Look::Idle {
+                let ring = RectF { x: card.x - 2.5, y: card.y - 2.5, w: card.w + 5.0, h: card.h + 5.0 };
+                p.round_rect_stroke(ring, spec.island_radius.min(16.0) + 1.0, 1.2, lit(0x40, look));
+            }
+            let sig_th = self.cfg.themes.get(st_kind.signature_theme()).unwrap_or(self.cfg.active_theme());
+            let cr = spec.island_radius.min(14.0);
+            let fill = Rgba(sig_th.tint.0, sig_th.tint.1, sig_th.tint.2, spec.adaptive_opacity.unwrap_or(sig_th.tint.3).max(0xC0));
+            p.round_rect(card, cr, fill);
+            match spec.border {
+                crate::config::BorderStyle::Hairline(c) | crate::config::BorderStyle::Crisp(c) => p.round_rect_stroke(card, cr, 1.0, c),
+                crate::config::BorderStyle::RimGradient { top, mid, bottom } => p.round_rect_gradient_stroke(card, cr, 1.0, top, mid, bottom),
+            }
+            if spec.corner_halos {
+                p.push_clip(card);
+                p.glow(card.x + 8.0, card.y + 8.0, 42.0, Rgba(sig_th.accent.0, sig_th.accent.1, sig_th.accent.2, 0x3A));
+                if let Some(sec) = spec.accent_secondary {
+                    p.glow(card.x + card.w - 8.0, card.y + 8.0, 42.0, Rgba(sec.0, sec.1, sec.2, 0x34));
+                }
+                p.pop_clip();
+            }
+            let pill_r = spec.control_radius.min(6.0);
+            p.round_rect(RectF { x: card.x + 12.0, y: card.y + 12.0, w: 34.0, h: 10.0 }, pill_r, sig_th.accent);
+            let t_st = TextStyle { size: 12.5, weight: 600, color: sig_th.text, ..TextStyle::default() };
+            let s_st = TextStyle { size: 10.5, color: sig_th.subtext, ellipsis: true, ..TextStyle::default() };
+            p.text(st_kind.label(), RectF { x: card.x + 12.0, y: card.y + 30.0, w: card.w - 24.0, h: 18.0 }, &t_st);
+            p.text(st_kind.subtitle(), RectF { x: card.x + 12.0, y: card.y + 49.0, w: card.w - 24.0, h: 16.0 }, &s_st);
+            hits.push((card, Hit::Style(st_kind)));
+        }
     }
 
     fn draw_themes(&self, p: &mut Painter, r: RectF, hits: &mut Vec<(RectF, Hit)>) {
@@ -1936,9 +2020,10 @@ fn nav_item(p: &mut Painter, r: RectF, look: Look, on: bool, colour: Rgba, glyph
 /// Fixed 44 DIP top tab bar for unified Settings + Design Lab + Asset Exporter.
 #[cfg(feature = "design_lab")]
 fn draw_top_tabs(p: &mut Painter, w: f32, active: Option<LabTab>, ptr: &Pointer, hits: &mut Vec<(RectF, Hit)>) {
-    let bar = RectF { x: 0.0, y: 0.0, w, h: TOP_BAR_H };
+    let spec = p.style();
+    let bar = RectF { x: 0.0, y: 0.0, w, h: LAB_BAR_H };
     p.round_rect(bar, 0.0, Rgba(0x0E, 0x10, 0x17, 0xEE));
-    widgets::hairline(p, 0.0, TOP_BAR_H - 1.0, w);
+    widgets::hairline(p, 0.0, LAB_BAR_H - 1.0, w);
 
     let tabs = [
         ("Configurações Gerais", None, Hit::TabGeneral),
@@ -1948,22 +2033,53 @@ fn draw_top_tabs(p: &mut Painter, w: f32, active: Option<LabTab>, ptr: &Pointer,
     let mut x = 16.0;
     for (label, target, hit) in tabs {
         let on = active == target;
+        let fg = if on {
+            match spec.style {
+                crate::config::VisualStyle::Hardware => Rgba(0x0E, 0x10, 0x17, 0xFF),
+                crate::config::VisualStyle::Zen => p.theme.accent,
+                _ => WHITE,
+            }
+        } else {
+            faint(0xA8)
+        };
         let st = TextStyle {
             size: 12.5,
             weight: if on { 600 } else { 500 },
-            color: if on { WHITE } else { faint(0xA8) },
+            color: fg,
             align: Align::Center,
             ..TextStyle::default()
         };
         let tw = (p.text_width(label, &st).ceil() + 28.0).max(110.0);
-        let r = RectF { x, y: 6.0, w: tw, h: TOP_BAR_H - 12.0 };
+        let r = RectF { x, y: 6.0, w: tw, h: LAB_BAR_H - 12.0 };
+        let tab_r = match spec.style {
+            crate::config::VisualStyle::Hardware => 4.0,
+            crate::config::VisualStyle::Zen => 6.0,
+            crate::config::VisualStyle::Spatial => r.h * 0.5,
+            crate::config::VisualStyle::Obsidian => 8.0,
+        };
         let look = ptr.look(r);
         if on {
-            p.round_rect(r, 8.0, Rgba(p.theme.accent.0, p.theme.accent.1, p.theme.accent.2, 0x20));
-            let line = RectF { x: r.x + 12.0, y: TOP_BAR_H - 3.0, w: r.w - 24.0, h: 2.5 };
-            p.round_rect(line, 1.25, p.theme.accent);
+            let a = p.theme.accent;
+            match spec.style {
+                crate::config::VisualStyle::Hardware => {
+                    p.round_rect(r, tab_r, a);
+                }
+                crate::config::VisualStyle::Spatial => {
+                    p.round_rect(r, tab_r, Rgba(0xFF, 0xFF, 0xFF, 0x36));
+                    p.round_rect_stroke(r, tab_r, 1.0, Rgba(0xFF, 0xFF, 0xFF, 0x58));
+                }
+                crate::config::VisualStyle::Zen => {
+                    p.round_rect(r, tab_r, Rgba(a.0, a.1, a.2, 0x22));
+                    p.round_rect_stroke(r, tab_r, 1.0, Rgba(a.0, a.1, a.2, 0x55));
+                }
+                crate::config::VisualStyle::Obsidian => {
+                    p.round_rect(r, tab_r, Rgba(a.0, a.1, a.2, 0x20));
+                    let line = RectF { x: r.x + 12.0, y: LAB_BAR_H - 3.0, w: r.w - 24.0, h: 2.5 };
+                    p.round_rect(line, 1.25, a);
+                }
+            }
         } else if look != Look::Idle {
-            p.round_rect(r, 8.0, faint(if look == Look::Pressed { 0x18 } else { 0x0E }));
+            p.round_rect(r, tab_r, faint(if look == Look::Pressed { 0x18 } else { 0x0E }));
         }
         p.text(label, r, &st);
         hits.push((r, hit));
@@ -2042,6 +2158,11 @@ fn choice_stacked_estimate(options: &[(&'static str, &'static str)], inner_w: f3
 
 fn row_height(r: &Row, w: f32, cfg: &Config, filter: GalleryFilter, gallery_query: &str) -> f32 {
     match r.control {
+        Control::Styles => {
+            let inner_w = (w - 2.0 * INSET).max(200.0);
+            let rows = if inner_w >= 520.0 { 1 } else { 2 };
+            68.0 + rows as f32 * 86.0
+        }
         Control::Themes => 66.0 + cfg.themes.len().div_ceil(themes_in_row(w)) as f32 * SWATCH_STEP,
         Control::WidgetGallery => gallery::height(w, filter, gallery_query, cfg),
         Control::Player => apps::player_height(cfg, w),
@@ -2158,11 +2279,6 @@ fn theme_name(name: &str) -> String {
 fn capitalise(s: &str) -> String {
     let mut c = s.chars();
     c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default()
-}
-
-fn read_config() -> Config {
-    let text = std::fs::read_to_string(config::config_path()).unwrap_or_default();
-    config::parse(&text).unwrap_or_default()
 }
 
 fn shell_open(path: &str) {

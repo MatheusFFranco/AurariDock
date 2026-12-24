@@ -229,6 +229,7 @@ Disconnected	Bağlantı kesildi
 Disconnected from Google Calendar.	Disconnected from Google Calendar.
 Display	Ekran
 Display brightness level with interactive slider panel	Kaydırıcı panelli ekran parlaklığı
+Distinct look for the dock, island and windows	Dock, Ada ve pencereler için özgün görünüm
 Divider	Ayırıcı
 Do Not Disturb	Rahatsız etme
 Dock widgets	Dock araçları
@@ -995,6 +996,7 @@ Visual dot progress for the day, month or year	Gün, ay veya yıl için görsel 
 Visual dot progress of the current day	Visual dot progress of the current day
 Visual dot progress of the current month	Visual dot progress of the current month
 Visual dot progress of the current year	Visual dot progress of the current year
+Visual style	Görsel stil
 Voice access	Sesli erişim
 Volume	Ses düzeyi
 Volume bar and one-click audio output switcher	Ses çubuğu ve tek tıkla ses çıkışı değiştirici
@@ -1128,3 +1130,8 @@ there is no app to update	güncellenecek uygulama yok
 {}h	{} sa
 {}m	{} dk
 ↑↓ Navigate  ·  Enter Run  ·  Ctrl+K Actions  ·  n Note  ·  pc System  ·  > Commands  ·  Esc Close	↑↓ Gezin  ·  Enter Çalıştır  ·  Ctrl+K Eylemler  ·  n Not  ·  pc Sistem  ·  > Komutlar  ·  Esc Kapat
+Center	Ortala
+Focus shield	Odak kalkanı
+Maximize	Büyüt
+Snap active window to halves, quarters or center	Etkin pencereyi yarımlara, çeyreklere veya ortaya yasla
+Window snap	Pencere yaslama

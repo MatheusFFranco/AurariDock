@@ -14,14 +14,6 @@ use crate::vault::graph::ForceGraph;
 use crate::vault::render_md::BitmapCache;
 use crate::vault::{FileKind, VaultIndex};
 
-fn faint(c: Rgba, a: u8) -> Rgba {
-    Rgba(c.0, c.1, c.2, a)
-}
-
-/// True when `c` has perceptual brightness >= 50%.
-pub fn is_light_color(c: Rgba) -> bool {
-    ((c.0 as u32 * 299 + c.1 as u32 * 587 + c.2 as u32 * 114) / 1000) >= 128
-}
 
 fn blend_opaque(base: Rgba, tint: Rgba, t: f32) -> Rgba {
     let t = t.clamp(0.0, 1.0);
@@ -36,7 +28,7 @@ pub fn opaque_board_bg(theme: &Theme) -> Rgba {
 
 /// Solid (non-glass) card surface derived from the active app theme.
 pub fn opaque_card_bg(theme: &Theme) -> Rgba {
-    if is_light_color(theme.tint) {
+    if theme.tint.is_light() {
         Rgba(0xFF, 0xFF, 0xFF, 0xFF)
     } else {
         Rgba(
@@ -50,7 +42,7 @@ pub fn opaque_card_bg(theme: &Theme) -> Rgba {
 
 /// Solid (non-glass) chrome background for toolbar, sidebar, badges, and menus.
 pub fn opaque_surface_bg(theme: &Theme) -> Rgba {
-    if is_light_color(theme.tint) {
+    if theme.tint.is_light() {
         Rgba(
             theme.tint.0.saturating_sub(10),
             theme.tint.1.saturating_sub(10),
@@ -216,22 +208,9 @@ pub fn draw_dot_grid(p: &mut Painter, viewport: RectF, cam: &Camera2D, theme: &T
     } else {
         28.0
     };
-    let start_x = (vis.x / step).floor() * step;
-    let start_y = (vis.y / step).floor() * step;
-    let end_x = vis.x + vis.w + step;
-    let end_y = vis.y + vis.h + step;
-    let cols = ((end_x - start_x) / step).ceil().clamp(0.0, 120.0) as i32;
-    let rows = ((end_y - start_y) / step).ceil().clamp(0.0, 120.0) as i32;
     let r = (1.3 / cam.zoom.sqrt()).clamp(0.8, 3.6);
-    let dot_c = faint(theme.text, if is_light_color(theme.tint) { 0x30 } else { 0x26 });
-
-    for iy in 0..=rows {
-        let wy = start_y + iy as f32 * step;
-        for ix in 0..=cols {
-            let wx = start_x + ix as f32 * step;
-            p.circle(wx, wy, r, dot_c);
-        }
-    }
+    let dot_c = theme.text.with_alpha(if theme.tint.is_light() { 0x30 } else { 0x26 });
+    p.dot_grid(vis, step, r, dot_c);
 }
 
 /// Computes the bounding world rectangle enclosing all nodes in a `.canvas` document.
@@ -266,7 +245,7 @@ pub fn draw_canvas_board(
     bitmaps: &mut BitmapCache,
     theme: &Theme,
 ) {
-    let light = is_light_color(theme.tint);
+    let light = theme.tint.is_light();
     let board_bg = opaque_board_bg(theme);
     let card_bg = opaque_card_bg(theme);
     let surface_bg = opaque_surface_bg(theme);
@@ -294,7 +273,7 @@ pub fn draw_canvas_board(
         let group_fill = blend_opaque(board_bg, accent, if is_sel { 0.18 } else { 0.11 });
         let group_stroke = ((if is_sel { 2.2 } else { 1.3 }) / cam.zoom).clamp(1.1, 7.0);
         p.round_rect(r, 16.0, group_fill);
-        p.round_rect_stroke(r, 16.0, group_stroke, faint(accent, if is_sel { 0xDD } else { 0x77 }));
+        p.round_rect_stroke(r, 16.0, group_stroke, accent.with_alpha(if is_sel { 0xDD } else { 0x77 }));
         if screen_w >= 24.0
             && screen_h >= 16.0
             && let Some(lbl) = &n.label
@@ -307,12 +286,13 @@ pub fn draw_canvas_board(
         }
     }
 
-    // Layer 2: Bézier edges & arrowheads
+    // Layer 2: Bézier edges & arrowheads (O(N + E) via lookup map)
+    let node_map: std::collections::HashMap<&str, &CanvasNode> = doc.nodes.iter().map(|n| (n.id.as_str(), n)).collect();
     let arrow_size = (10.0 / cam.zoom.sqrt()).clamp(7.0, 20.0);
     let edge_w = (2.0 / cam.zoom.sqrt()).clamp(1.4, 5.0);
     for edge in &doc.edges {
-        let Some(from) = doc.nodes.iter().find(|n| n.id == edge.from_node) else { continue };
-        let Some(to) = doc.nodes.iter().find(|n| n.id == edge.to_node) else { continue };
+        let Some(&from) = node_map.get(edge.from_node.as_str()) else { continue };
+        let Some(&to) = node_map.get(edge.to_node.as_str()) else { continue };
         let [p0, p1, p2, p3] = edge_bezier(from, to, edge);
         let min_x = p0.0.min(p1.0).min(p2.0).min(p3.0) - 24.0;
         let max_x = p0.0.max(p1.0).max(p2.0).max(p3.0) + 24.0;
@@ -321,7 +301,7 @@ pub fn draw_canvas_board(
         if !cam.is_visible(RectF { x: min_x, y: min_y, w: max_x - min_x, h: max_y - min_y }, viewport) {
             continue;
         }
-        let col = edge.color.as_deref().and_then(canvas_color_rgba).unwrap_or_else(|| faint(theme.accent, 0xE0));
+        let col = edge.color.as_deref().and_then(canvas_color_rgba).unwrap_or_else(|| theme.accent.with_alpha(0xE0));
         p.bezier(p0, p1, p2, p3, edge_w, col);
         if edge.to_end.as_deref() != Some("none") {
             let ctrl = if (p3.0 - p2.0).hypot(p3.1 - p2.1) > 0.5 { p2 } else { p0 };
@@ -337,13 +317,23 @@ pub fn draw_canvas_board(
             let mx = 0.125 * p0.0 + 0.375 * p1.0 + 0.375 * p2.0 + 0.125 * p3.0;
             let my = 0.125 * p0.1 + 0.375 * p1.1 + 0.375 * p2.1 + 0.125 * p3.1;
             let lr = RectF { x: mx - 54.0, y: my - 10.0, w: 108.0, h: 20.0 };
-            p.round_rect(lr, 10.0, surface_bg);
-            p.round_rect_stroke(lr, 10.0, 1.0, faint(theme.text, 0x26));
+            let is_hw = p.style().style == crate::config::VisualStyle::Hardware;
+            let lbl_r = if is_hw { 4.0 } else { 10.0 };
+            let lbl_border = if is_hw { Rgba(0xA2, 0xA5, 0xAD, 0xA8) } else { theme.text.with_alpha(0x26) };
+            p.round_rect(lr, lbl_r, surface_bg);
+            p.round_rect_stroke(lr, lbl_r, 1.0, lbl_border);
             p.text(lbl, lr, &TextStyle { size: 11.0, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() });
         }
     }
 
     // Layer 3: Regular opaque cards (`text`, `file`, `link`)
+    let style_kind = p.style().style;
+    let card_r = match style_kind {
+        crate::config::VisualStyle::Hardware => 4.0,
+        crate::config::VisualStyle::Zen => 8.0,
+        crate::config::VisualStyle::Spatial => 14.0,
+        crate::config::VisualStyle::Obsidian => 12.0,
+    };
     for (idx, n) in doc.nodes.iter().enumerate() {
         if n.node_type == "group" {
             continue;
@@ -361,9 +351,18 @@ pub fn draw_canvas_board(
         let border = if is_sel {
             theme.accent
         } else if is_hov {
-            faint(theme.accent, 0xA8)
+            theme.accent.with_alpha(0xA8)
         } else {
-            card_col.map_or_else(|| faint(theme.text, if light { 0x38 } else { 0x42 }), |c| faint(c, 0xCC))
+            card_col.map_or_else(
+                || {
+                    if style_kind == crate::config::VisualStyle::Hardware {
+                        Rgba(0xA2, 0xA5, 0xAD, 0xA8)
+                    } else {
+                        theme.text.with_alpha(if light { 0x38 } else { 0x42 })
+                    }
+                },
+                |c| c.with_alpha(0xCC),
+            )
         };
         let border_w = if is_sel {
             (2.4 / cam.zoom).clamp(2.0, 8.0)
@@ -379,18 +378,18 @@ pub fn draw_canvas_board(
             let s2 = (6.0 / cam.zoom).clamp(4.0, 22.0);
             let a1 = if light { 0x12 } else { 0x2A };
             let a2 = if light { 0x0C } else { 0x1A };
-            p.round_rect(RectF { x: r.x + s2 * 0.35, y: r.y + s2, w: r.w, h: r.h }, 12.0, Rgba(0, 0, 0, a2));
-            p.round_rect(RectF { x: r.x + s1 * 0.25, y: r.y + s1, w: r.w, h: r.h }, 12.0, Rgba(0, 0, 0, a1));
+            p.round_rect(RectF { x: r.x + s2 * 0.35, y: r.y + s2, w: r.w, h: r.h }, card_r, Rgba(0, 0, 0, a2));
+            p.round_rect(RectF { x: r.x + s1 * 0.25, y: r.y + s1, w: r.w, h: r.h }, card_r, Rgba(0, 0, 0, a1));
         }
 
-        p.round_rect(r, 12.0, fill);
+        p.round_rect(r, card_r, fill);
         if let Some(c) = card_col {
             let bar_h = (3.5 / cam.zoom.sqrt()).clamp(2.5, 9.0);
             if r.w > 24.0 && r.h > bar_h + 10.0 {
-                p.round_rect(RectF { x: r.x + 12.0, y: r.y + 4.0, w: r.w - 24.0, h: bar_h }, bar_h / 2.0, faint(c, 0xE6));
+                p.round_rect(RectF { x: r.x + 12.0, y: r.y + 4.0, w: r.w - 24.0, h: bar_h }, bar_h / 2.0, c.with_alpha(0xE6));
             }
         }
-        p.round_rect_stroke(r, 12.0, border_w, border);
+        p.round_rect_stroke(r, card_r, border_w, border);
 
         let top_pad = if card_col.is_some() { 13.0 } else { 11.0 };
         let inner = RectF {
@@ -420,7 +419,7 @@ pub fn draw_canvas_board(
                     && screen_h >= 8.0
                     && let Some(bmp) = bitmaps.get_or_load(&p.ctx, root, index, rel, 640)
                 {
-                    p.image(bmp, r.inset(4.0), 9.0);
+                    p.image(bmp, r.inset(4.0), (card_r - 3.0).max(2.0));
                 } else if screen_w >= 16.0 && screen_h >= 12.0 {
                     let glyph = match kind {
                         FileKind::Markdown => '\u{E70B}',
@@ -562,15 +561,8 @@ pub fn draw_force_graph(
     for e in &graph.edges {
         let (Some(a), Some(b)) = (graph.nodes.get(e.from), graph.nodes.get(e.to)) else { continue };
         let lit = focus.is_some_and(|f| f == e.from || f == e.to);
-        let col = if lit { faint(theme.accent, 0xCC) } else { faint(theme.text, 0x26) };
-        p.stroke(
-            &[
-                windows::Foundation::Numerics::Vector2 { x: a.x, y: a.y },
-                windows::Foundation::Numerics::Vector2 { x: b.x, y: b.y },
-            ],
-            if lit { edge_w * 1.4 } else { edge_w },
-            col,
-        );
+        let col = if lit { theme.accent.with_alpha(0xCC) } else { theme.text.with_alpha(0x26) };
+        p.line((a.x, a.y), (b.x, b.y), if lit { edge_w * 1.4 } else { edge_w }, col);
     }
 
     for (i, n) in graph.nodes.iter().enumerate() {
@@ -585,7 +577,7 @@ pub fn draw_force_graph(
                 if is_active {
                     theme.accent
                 } else {
-                    Rgba(0xD9, 0xB9, 0xAE, 0xFF)
+                    theme.text.with_alpha(0xCC)
                 }
             }
             FileKind::Canvas => Rgba(0xFF, 0xC4, 0x5A, 0xFF),
@@ -594,7 +586,7 @@ pub fn draw_force_graph(
         };
 
         if is_active || is_focus {
-            p.circle(n.x, n.y, r + 5.0, faint(base_col, 0x3A));
+            p.circle(n.x, n.y, r + 5.0, base_col.with_alpha(0x3A));
         }
         p.circle(n.x, n.y, r, base_col);
 

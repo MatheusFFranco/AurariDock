@@ -91,9 +91,6 @@ pub struct NotesPanel {
     tx: Option<EventSender>,
 }
 
-fn faint(c: Rgba, a: u8) -> Rgba {
-    Rgba(c.0, c.1, c.2, a)
-}
 
 fn draft_title(text: &str) -> String {
     let first = text
@@ -290,7 +287,7 @@ impl NotesPanel {
         // Top row: Vault folder selector pill + Daily Note button + compact New note button
         let add_w = TOP_H;
         let vault_r = RectF { w: (r.w - add_w * 2.0 - 10.0).max(52.0), h: TOP_H, ..r };
-        p.round_rect(vault_r, TOP_H / 2.0, faint(theme.text, 0x18));
+        p.panel_button(vault_r, false);
         p.icon(GLYPH_FOLDER, RectF { x: vault_r.x + 8.0, w: 15.0, ..vault_r }, 11.5, theme.accent);
         p.text(
             &self.vault_label(),
@@ -300,13 +297,13 @@ impl NotesPanel {
         hits.push(HitRegion { rect: vault_r, action: Action::Note(NoteAction::PickVault), drag: false });
 
         let daily_r = RectF { x: vault_r.x + vault_r.w + 5.0, y: r.y, w: add_w, h: TOP_H };
-        p.round_rect(daily_r, TOP_H / 2.0, faint(theme.text, 0x18));
+        p.panel_button(daily_r, false);
         p.icon(GLYPH_DAILY, daily_r, 11.5, theme.accent);
         hits.push(HitRegion { rect: daily_r, action: Action::Note(NoteAction::DailyNote), drag: false });
 
         let add_r = RectF { x: daily_r.x + daily_r.w + 5.0, y: r.y, w: add_w, h: TOP_H };
-        p.round_rect(add_r, TOP_H / 2.0, faint(theme.accent, 0x33));
-        p.icon(GLYPH_NEW, add_r, 12.0, theme.text);
+        p.panel_button(add_r, true);
+        p.icon(GLYPH_NEW, add_r, 12.0, p.panel_button_ink(true));
         hits.push(HitRegion { rect: add_r, action: Action::Note(NoteAction::New), drag: false });
 
         let list = RectF { y: r.y + TOP_H + 6.0, h: (r.h - TOP_H - 6.0).max(0.0), ..r };
@@ -322,13 +319,14 @@ impl NotesPanel {
                 continue;
             }
             let on = i == self.open;
+            let rr = p.style().control_radius.min(9.0);
             if on {
-                p.round_rect(row, 9.0, faint(theme.text, 0x1C));
+                p.round_rect(row, rr, p.active_fill());
             }
             let glyph = if row_item.kind == FileKind::Canvas { GLYPH_CANVAS } else { GLYPH_NOTE };
-            let icon_c = if row_item.kind == FileKind::Canvas { theme.accent } else if on { theme.text } else { theme.subtext };
+            let icon_c = if on { p.active_ink() } else if row_item.kind == FileKind::Canvas { theme.accent } else { theme.subtext };
             p.icon(glyph, RectF { x: row.x + 8.0, w: 14.0, ..row }, 11.0, icon_c);
-            let color = if on { theme.text } else { theme.subtext };
+            let color = if on { p.active_ink() } else { theme.subtext };
             p.text(
                 &row_item.title,
                 RectF { x: row.x + 26.0, w: (row.w - 34.0).max(20.0), ..row },
@@ -343,7 +341,7 @@ impl NotesPanel {
 
     fn draw_note(&mut self, p: &mut Painter, r: RectF, hits: &mut Vec<HitRegion>) {
         let theme = p.theme.clone();
-        p.round_rect(r, RADIUS, faint(theme.text, if self.text.keys.active() { 0x1C } else { 0x12 }));
+        p.panel_card(r);
         let foot = RectF { x: r.x + PAD, y: r.y + r.h - FOOT_H - 6.0, w: r.w - 2.0 * PAD, h: FOOT_H };
         let area = RectF { x: r.x + PAD, y: r.y + PAD - 2.0, w: r.w - 2.0 * PAD, h: (foot.y - r.y - PAD - 2.0).max(20.0) };
 
@@ -354,7 +352,7 @@ impl NotesPanel {
             let stats = format!("{} cards · {} edges", c.nodes, c.edges);
             p.text(&stats, RectF { x: area.x, y: cy + 50.0, w: area.w, h: 18.0 }, &TextStyle { size: 12.0, color: theme.subtext, align: Align::Center, ..TextStyle::default() });
             let btn = RectF { x: area.x + (area.w - 116.0) / 2.0, y: cy + 78.0, w: 116.0, h: 28.0 };
-            p.round_rect(btn, 14.0, faint(theme.accent, 0x3A));
+            p.round_rect(btn, 14.0, theme.accent.with_alpha(0x3A));
             p.text(tr("Expand"), btn, &TextStyle { size: 12.0, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() });
             hits.push(HitRegion { rect: btn, action: Action::Note(NoteAction::Expand), drag: false });
         } else {
@@ -384,7 +382,7 @@ impl NotesPanel {
 
         if armed {
             let b = RectF { x: foot.x + foot.w - 96.0, w: 96.0, ..foot };
-            p.round_rect(b, b.h / 2.0, faint(DANGER, 0x33));
+            p.round_rect(b, b.h / 2.0, DANGER.with_alpha(0x33));
             p.text(tr("Delete it?"), b, &TextStyle { weight: 600, color: DANGER, align: Align::Center, ..small });
             hits.push(HitRegion { rect: b, action: Action::Note(NoteAction::Delete), drag: false });
         } else {
@@ -659,5 +657,42 @@ mod tests {
         ];
         n.text.set("# Trip to the hills\n\nTickets: coach B, seats 14 and 15\n[[Design moodboard]] #travel");
         crate::ui::painter::shot::tab(PanelId::Notes, |p, area, hits| n.draw(p, area, hits));
+    }
+}
+
+#[cfg(feature = "design_lab")]
+impl NotesPanel {
+    /// Renders the real Notes tab layout for Design Lab & offscreen PNG export.
+    pub fn paint_preview(p: &mut Painter, area: RectF) {
+        let now = now_unix_ms();
+        let mut n = NotesPanel::new();
+        n.root = Some(PathBuf::from("Obsidian"));
+        n.rows = vec![
+            VaultNoteRow {
+                rel_path: Some("Diário/2026-12-23.md".into()),
+                title: "2026-12-23".into(),
+                kind: FileKind::Markdown,
+                at_ms: now - 120_000,
+                backlinks: 2,
+            },
+            VaultNoteRow {
+                rel_path: Some("Design System.md".into()),
+                title: "Design System".into(),
+                kind: FileKind::Markdown,
+                at_ms: now - 3_600_000,
+                backlinks: 4,
+            },
+            VaultNoteRow {
+                rel_path: Some("Roadmap v1.3.canvas".into()),
+                title: "Roadmap v1.3".into(),
+                kind: FileKind::Canvas,
+                at_ms: now - 7_200_000,
+                backlinks: 1,
+            },
+        ];
+        n.text.set("# 2026-12-23\n\n## Tarefas\n- [x] Clips flutuante (Alt+V)\n- [ ] Revisar [[Design System]]\n\n## Capturas\n- OCR nativo e Pin na tela");
+        let mut hits = Vec::new();
+        n.draw_list(p, RectF { w: LIST_W, ..area }, &mut hits);
+        n.draw_note(p, RectF { x: area.x + LIST_W + GAP, w: (area.w - LIST_W - GAP).max(80.0), ..area }, &mut hits);
     }
 }

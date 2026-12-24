@@ -276,7 +276,15 @@ fn rank_in(apps: &[AppItem], files: &[String], query: &str, lang: Lang) -> Vec<F
     // Equals keep their order (files: the newest first).
     all.sort_by_key(|(s, _)| *s);
     let web = Found { name: trf("Search the web for “{}”", &[&query]), detail: String::new(), target: Target::Web(query.into()) };
-    let answer = calc::eval(query).map(|v| Found { name: format!("= {}", calc::shown(v)), detail: k!("Copy").into(), target: Target::Answer(calc::shown(v)) });
+    let answer = calc::eval(query)
+        .map(|v| Found { name: format!("= {}", calc::shown(v)), detail: k!("Copy").into(), target: Target::Answer(calc::shown(v)) })
+        .or_else(|| {
+            calc::convert(query, crate::services::currency::latest().as_ref()).map(|c| Found {
+                name: format!("= {}", c.display),
+                detail: if c.detail.is_empty() { k!("Copy").into() } else { c.detail },
+                target: Target::Answer(c.copy_value),
+            })
+        });
     answer.into_iter().chain(all.into_iter().map(|(_, f)| f).take(MOST)).chain([web]).collect()
 }
 

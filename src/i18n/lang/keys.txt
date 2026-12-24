@@ -112,6 +112,7 @@ Caps Lock
 Capture a region or full screen from the dock
 Card color
 Cast
+Center
 Change
 Charging
 Check for updates
@@ -229,6 +230,7 @@ Disconnected
 Disconnected from Google Calendar.
 Display
 Display brightness level with interactive slider panel
+Distinct look for the dock, island and windows
 Divider
 Do Not Disturb
 Dock widgets
@@ -286,6 +288,7 @@ Floating Clips (Alt+V)
 Floating shape only
 Focus
 Focus session complete — time for a break
+Focus shield
 Focus timer with panel controls and island alerts
 Focused screen
 Fog
@@ -446,6 +449,7 @@ Make it…
 Make them… (one PDF for all)
 Mar
 Maximised and snapped windows stop below it
+Maximize
 May
 Measure distances and boxes in pixels across the screen
 Measuring…
@@ -819,6 +823,7 @@ Skip
 Sky icon paired with current weather condition
 Sleep
 Sleep PC
+Snap active window to halves, quarters or center
 Snow
 Solid when closed
 Some files are still in use: {}
@@ -995,6 +1000,7 @@ Visual dot progress for the day, month or year
 Visual dot progress of the current day
 Visual dot progress of the current month
 Visual dot progress of the current year
+Visual style
 Voice access
 Volume
 Volume bar and one-click audio output switcher
@@ -1036,6 +1042,7 @@ Wider while music plays, with the title and artist beside the cover
 Widget
 Widget gallery
 Widgets
+Window snap
 Windows
 Windows Notifications
 Windows Security

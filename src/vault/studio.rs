@@ -249,7 +249,9 @@ pub fn open(dev: &RenderDevice, tx: EventSender, initial_rel: Option<String>) {
             }
             raise(h);
         }
-        if let (Some(w), Some(rel)) = (state(h), initial_rel) {
+        if let (Some(cell), Some(rel)) = (state(h), initial_rel)
+            && let Ok(mut w) = cell.try_borrow_mut()
+        {
             w.open_vault_path(&rel);
             w.redraw();
         }
@@ -262,8 +264,10 @@ pub fn open(dev: &RenderDevice, tx: EventSender, initial_rel: Option<String>) {
 
 /// Reloads Vault contents / active theme if `Aurari Studio` is open.
 pub fn refresh() {
-    if let Some(w) = state(HWND(OPEN.with(Cell::get) as *mut _)) {
-        w.cfg = read_config();
+    if let Some(cell) = state(HWND(OPEN.with(Cell::get) as *mut _))
+        && let Ok(mut w) = cell.try_borrow_mut()
+    {
+        w.cfg = crate::config::load_or_default();
         let latest = VaultConfig::load().active_root();
         if latest != w.root {
             w.flush_all_saves();
@@ -273,10 +277,6 @@ pub fn refresh() {
         }
         w.redraw();
     }
-}
-
-fn read_config() -> Config {
-    crate::app::load_startup_config().0
 }
 
 fn ctrl_held() -> bool {
@@ -340,20 +340,22 @@ fn create(dev: &RenderDevice, tx: EventSender, initial_rel: Option<String>) -> R
         } else {
             win.open_first_available();
         }
-        SetWindowLongPtrW(hwnd, GWLP_USERDATA, Box::into_raw(Box::new(win)) as isize);
+        SetWindowLongPtrW(hwnd, GWLP_USERDATA, Box::into_raw(Box::new(std::cell::RefCell::new(win))) as isize);
         OPEN.with(|o| o.set(hwnd.0 as isize));
         let _ = ShowWindow(hwnd, SW_SHOWNORMAL);
         raise(hwnd);
-        if let Some(w) = state(hwnd) {
+        if let Some(cell) = state(hwnd)
+            && let Ok(mut w) = cell.try_borrow_mut()
+        {
             w.layout();
         }
     }
     Ok(())
 }
 
-fn state(hwnd: HWND) -> Option<&'static mut StudioWin> {
-    let p = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } as *mut StudioWin;
-    unsafe { p.as_mut() }
+fn state(hwnd: HWND) -> Option<&'static std::cell::RefCell<StudioWin>> {
+    let p = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } as *const std::cell::RefCell<StudioWin>;
+    unsafe { p.as_ref() }
 }
 
 extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
@@ -362,9 +364,9 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
             let _ = KillTimer(Some(hwnd), TIMER_PHYSICS);
             let _ = KillTimer(Some(hwnd), TIMER_SAVE);
         }
-        let p = unsafe { SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0) } as *mut StudioWin;
+        let p = unsafe { SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0) } as *mut std::cell::RefCell<StudioWin>;
         if !p.is_null() {
-            let mut win = unsafe { Box::from_raw(p) };
+            let mut win = unsafe { Box::from_raw(p).into_inner() };
             win.flush_all_saves();
             win.bitmaps.clear();
             let dev = win.dev.clone();
@@ -373,6 +375,17 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
         }
         OPEN.with(|o| o.set(0));
         return unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) };
+    }
+    if msg == WM_CLOSE {
+        if let Some(cell) = state(hwnd)
+            && let Ok(mut w) = cell.try_borrow_mut()
+        {
+            w.flush_all_saves();
+        }
+        unsafe {
+            let _ = DestroyWindow(hwnd);
+        }
+        return LRESULT(0);
     }
     if msg == WM_GETMINMAXINFO {
         let scale = (unsafe { GetDpiForWindow(hwnd) } as f32 / 96.0).max(1.0);
@@ -384,10 +397,12 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
         info.ptMinTrackSize.y = ((MIN_H * scale) as i32).min(max_min_h);
         return LRESULT(0);
     }
-    match state(hwnd) {
-        Some(w) => w.handle(msg, wparam, lparam).unwrap_or_else(|| unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }),
-        None => unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) },
+    if let Some(cell) = state(hwnd)
+        && let Ok(mut w) = cell.try_borrow_mut()
+    {
+        return w.handle(msg, wparam, lparam).unwrap_or_else(|| unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) });
     }
+    unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
 }
 
 impl StudioWin {
@@ -420,7 +435,7 @@ impl StudioWin {
             surface_px: (1.0, 1.0),
             tracking: false,
             pointer: (0.0, 0.0),
-            cfg: read_config(),
+            cfg: crate::config::load_or_default(),
             frames: None,
             last_frame: None,
             md_glide: Glide::default(),
@@ -1068,7 +1083,7 @@ impl StudioWin {
                 self.layout();
             }
             WM_ACTIVATE => {
-                self.cfg = read_config();
+                self.cfg = crate::config::load_or_default();
                 self.redraw();
                 return None;
             }
@@ -1141,12 +1156,6 @@ impl StudioWin {
                     && self.on_char(c)
                 {
                     self.redraw();
-                }
-            }
-            WM_CLOSE => {
-                self.flush_all_saves();
-                unsafe {
-                    let _ = DestroyWindow(self.hwnd);
                 }
             }
             _ => return None,
@@ -1999,6 +2008,18 @@ impl StudioWin {
                         .unwrap_or(target);
                     self.shell_open_rel(&resolved);
                 }
+                MdPreviewHit::ToggleTask(line_idx) => {
+                    if let Some(updated) = crate::vault::markdown::toggle_checkbox_line(self.note_editor.text(), line_idx) {
+                        self.note_editor.set(&updated);
+                        self.parsed_note = parse_markdown(&updated);
+                        if let Some(rel) = self.active_note.clone() {
+                            let _ = write_note(&self.root, &rel, &updated);
+                        }
+                        self.note_dirty = false;
+                        self.tx.send(AppEvent::VaultChanged);
+                        self.redraw();
+                    }
+                }
             },
         }
     }
@@ -2092,19 +2113,18 @@ impl StudioWin {
         // Left: Aurari brand mark + sidebar collapse toggle + active Vault picker pill
         crate::ui::brand::draw_aurari_mark(p, RectF { x: 14.0, y: 12.0, w: 28.0, h: 28.0 });
 
+        let spec = p.style();
         let sb_btn = RectF { x: 50.0, y: 11.0, w: 30.0, h: 30.0 };
         let sb_hov = sb_btn.contains(self.pointer.0, self.pointer.1);
-        let sb_bg = if self.sidebar_collapsed {
-            Rgba(theme.accent.0, theme.accent.1, theme.accent.2, if sb_hov { 0x42 } else { 0x30 })
-        } else {
-            Rgba(theme.text.0, theme.text.1, theme.text.2, if sb_hov { 0x22 } else { 0x14 })
-        };
-        p.round_rect(sb_btn, 15.0, sb_bg);
+        p.panel_button(sb_btn, self.sidebar_collapsed);
+        if sb_hov && !self.sidebar_collapsed {
+            p.round_rect(sb_btn, spec.control_radius.min(15.0), theme.text.with_alpha(0x10));
+        }
         p.icon(
             if self.sidebar_collapsed { '\u{E76C}' } else { '\u{E76B}' },
             sb_btn,
             12.0,
-            if self.sidebar_collapsed { theme.accent } else { theme.text },
+            if self.sidebar_collapsed { p.panel_button_ink(true) } else { theme.text },
         );
         hits.push((sb_btn, Hit::ToggleSidebar));
 
@@ -2112,7 +2132,10 @@ impl StudioWin {
         let vault_w = if compact_bar { 108.0 } else { 152.0 };
         let vault_r = RectF { x: 86.0, y: 11.0, w: vault_w, h: 30.0 };
         let vault_hov = vault_r.contains(self.pointer.0, self.pointer.1);
-        p.round_rect(vault_r, 15.0, Rgba(theme.text.0, theme.text.1, theme.text.2, if vault_hov { 0x22 } else { 0x14 }));
+        p.panel_button(vault_r, false);
+        if vault_hov {
+            p.round_rect(vault_r, spec.control_radius.min(15.0), theme.text.with_alpha(0x10));
+        }
         p.icon('\u{E8B7}', RectF { x: vault_r.x + 10.0, w: 16.0, ..vault_r }, 12.5, theme.accent);
         p.text(
             &vault_display_name(&self.root),
@@ -2170,25 +2193,41 @@ impl StudioWin {
         let min_seg_x = (self.sidebar_width() + 10.0).max(left_end).min((w - total_right_w - seg_w - 4.0).max(left_end));
         let seg_x = ((w - seg_w) / 2.0).clamp(left_end, (w - total_right_w - seg_w - 4.0).max(left_end)).max(min_seg_x);
         let seg_r = RectF { x: seg_x, y: 10.0, w: seg_w, h: 32.0 };
-        p.round_rect(seg_r, 16.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x10));
+        let spec = p.style();
+        let seg_rad = spec.control_radius.min(16.0);
+        let tab_rad = spec.control_radius.min(14.0);
+        let pill_rad = spec.control_radius.min(15.0);
+        if spec.style == crate::config::VisualStyle::Obsidian {
+            p.round_rect(seg_r, seg_rad, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x10));
+        } else {
+            p.round_rect(seg_r, seg_rad, p.well_bg());
+            p.round_rect_stroke(seg_r, seg_rad, 1.0, p.inner_border());
+        }
         let item_w = seg_w / 3.0;
         for (i, (tab, lbl, glyph)) in tabs.into_iter().enumerate() {
             let r = RectF { x: seg_x + i as f32 * item_w + 2.0, y: 12.0, w: item_w - 4.0, h: 28.0 };
             let on = self.tab == tab;
             let hov = r.contains(self.pointer.0, self.pointer.1);
             if on {
-                p.round_rect(r, 14.0, Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x3A));
+                p.panel_button(r, true);
             } else if hov {
-                p.round_rect(r, 14.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x12));
+                p.round_rect(r, tab_rad, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x12));
             }
-            if icon_only_tabs {
-                p.icon(glyph, r, 12.5, if on { theme.accent } else { theme.subtext });
+            let active_fg = p.panel_button_ink(true);
+            let icon_col = if on {
+                if spec.style == crate::config::VisualStyle::Obsidian { theme.accent } else { active_fg }
             } else {
-                p.icon(glyph, RectF { x: r.x + 10.0, w: 14.0, ..r }, 12.0, if on { theme.accent } else { theme.subtext });
+                theme.subtext
+            };
+            let text_col = if on { active_fg } else { theme.subtext };
+            if icon_only_tabs {
+                p.icon(glyph, r, 12.5, icon_col);
+            } else {
+                p.icon(glyph, RectF { x: r.x + 10.0, w: 14.0, ..r }, 12.0, icon_col);
                 p.text(
                     lbl,
                     RectF { x: r.x + 26.0, w: (r.w - 32.0).max(0.0), ..r },
-                    &TextStyle { size: 12.2, weight: if on { 700 } else { 500 }, color: if on { theme.text } else { theme.subtext }, ellipsis: true, ..TextStyle::default() },
+                    &TextStyle { size: 12.2, weight: if on { 700 } else { 500 }, color: text_col, ellipsis: true, ..TextStyle::default() },
                 );
             }
             hits.push((r, Hit::Tab(tab)));
@@ -2200,17 +2239,18 @@ impl StudioWin {
             rx -= bw;
             let r = RectF { x: rx, y: 11.0, w: bw, h: 30.0 };
             let hov = r.contains(self.pointer.0, self.pointer.1);
-            let bg = if active {
-                Rgba(theme.accent.0, theme.accent.1, theme.accent.2, if hov { 0x48 } else { 0x38 })
-            } else {
-                Rgba(theme.text.0, theme.text.1, theme.text.2, if hov { 0x22 } else { 0x14 })
-            };
-            p.round_rect(r, 15.0, bg);
+            p.panel_button(r, active);
+            if hov && !active {
+                p.round_rect(r, pill_rad, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x10));
+            }
+            let fg = p.panel_button_ink(active);
             if let Some(g) = glyph {
-                p.icon(g, if label.is_empty() { r } else { RectF { x: r.x + 8.0, w: 16.0, ..r } }, 12.5, if active { theme.accent } else { theme.text });
+                let gcol = if active && spec.style == crate::config::VisualStyle::Obsidian { theme.accent } else { fg };
+                p.icon(g, if label.is_empty() { r } else { RectF { x: r.x + 8.0, w: 16.0, ..r } }, 12.5, gcol);
             }
             if !label.is_empty() {
-                p.text(label, RectF { x: r.x + gw, w: r.w - gw, ..r }, &pill_st);
+                let st = TextStyle { color: fg, ..pill_st };
+                p.text(label, RectF { x: r.x + gw, w: r.w - gw, ..r }, &st);
             }
             hits.push((r, hit));
             rx -= 6.0;
@@ -2228,20 +2268,24 @@ impl StudioWin {
         let b_grp = RectF { x: b_cv.x + btn_w + 6.0, y: y0, w: grp_w, h: 30.0 };
         let b_ref = RectF { x: b_grp.x + grp_w + 6.0, y: y0, w: ref_w, h: 30.0 };
 
+        let spec = p.style();
+        let row_r = spec.control_radius.min(8.0);
+        let crisp_cards = matches!(spec.style, crate::config::VisualStyle::Hardware | crate::config::VisualStyle::Zen);
+
         for (r, glyph, lbl, hit) in [
             (b_note, '\u{E70B}', tr("New note"), Hit::NewNote),
             (b_cv, '\u{E8A9}', tr("Canvas"), Hit::NewCanvas),
         ] {
-            p.round_rect(r, 9.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x16));
+            p.panel_button(r, false);
             p.icon(glyph, RectF { x: r.x + 6.0, w: 13.0, ..r }, 11.0, theme.accent);
             p.text(lbl, RectF { x: r.x + 21.0, w: (r.w - 24.0).max(20.0), ..r }, &TextStyle { size: 11.2, weight: 600, color: theme.text, ellipsis: true, ..TextStyle::default() });
             hits.push((r, hit));
         }
-        p.round_rect(b_grp, 9.0, Rgba(theme.accent.0, theme.accent.1, theme.accent.2, if b_grp.contains(self.pointer.0, self.pointer.1) { 0x36 } else { 0x22 }));
-        p.icon('\u{E8F4}', b_grp, 12.0, theme.accent);
+        p.panel_button(b_grp, b_grp.contains(self.pointer.0, self.pointer.1));
+        p.icon('\u{E8F4}', b_grp, 12.0, if b_grp.contains(self.pointer.0, self.pointer.1) { p.panel_button_ink(true) } else { theme.accent });
         hits.push((b_grp, Hit::NewGroup));
 
-        p.round_rect(b_ref, 9.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x16));
+        p.panel_button(b_ref, false);
         p.icon('\u{E72C}', b_ref, 11.5, theme.subtext);
         hits.push((b_ref, Hit::RefreshVault));
 
@@ -2263,9 +2307,9 @@ impl StudioWin {
             let all_on = self.graph_tag.is_none();
             let all_r = RectF { x: list.x, y: ry, w: list.w, h: ROW_H };
             if all_on {
-                p.round_rect(all_r, 8.0, Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x2C));
+                p.round_rect(all_r, row_r, p.active_fill());
             }
-            p.text(tr("All tags"), RectF { x: all_r.x + 10.0, w: all_r.w - 20.0, ..all_r }, &TextStyle { size: 12.2, weight: 600, color: theme.text, ..TextStyle::default() });
+            p.text(tr("All tags"), RectF { x: all_r.x + 10.0, w: all_r.w - 20.0, ..all_r }, &TextStyle { size: 12.2, weight: 600, color: if all_on { p.active_ink() } else { theme.text }, ..TextStyle::default() });
             hits.push((all_r, Hit::FilterTag(None)));
             ry += ROW_H + 3.0;
 
@@ -2274,9 +2318,9 @@ impl StudioWin {
                 if row.y + row.h > list.y && row.y < list.y + list.h {
                     let on = self.graph_tag.as_deref() == Some(t.as_str());
                     if on {
-                        p.round_rect(row, 8.0, Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x2C));
+                        p.round_rect(row, row_r, p.active_fill());
                     }
-                    p.text(&format!("#{t}"), RectF { x: row.x + 10.0, w: row.w - 20.0, ..row }, &TextStyle { size: 12.0, color: if on { theme.text } else { theme.subtext }, ..TextStyle::default() });
+                    p.text(&format!("#{t}"), RectF { x: row.x + 10.0, w: row.w - 20.0, ..row }, &TextStyle { size: 12.0, color: if on { p.active_ink() } else { theme.subtext }, ..TextStyle::default() });
                     hits.push((row, Hit::FilterTag(Some(t))));
                 }
                 ry += ROW_H + 3.0;
@@ -2304,12 +2348,15 @@ impl StudioWin {
                             let hovered = row.contains(self.pointer.0, self.pointer.1);
                             let drop_hi = dragging_rel.is_some() && hovered;
                             if drop_hi {
-                                p.round_rect(row, 8.0, Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x3A));
-                                p.round_rect_stroke(row, 8.0, 1.2, theme.accent);
+                                p.round_rect(row, row_r, Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x3A));
+                                p.round_rect_stroke(row, row_r, 1.2, theme.accent);
+                            } else if crisp_cards {
+                                p.round_rect(row, row_r, if hovered { Rgba(theme.text.0, theme.text.1, theme.text.2, 0x10) } else { p.well_bg() });
+                                p.round_rect_stroke(row, row_r, 1.0, p.inner_border());
                             } else if hovered {
-                                p.round_rect(row, 8.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x10));
+                                p.round_rect(row, row_r, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x10));
                             } else {
-                                p.round_rect(row, 8.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x07));
+                                p.round_rect(row, row_r, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x07));
                             }
                             let chev = if collapsed { '\u{E76C}' } else { '\u{E70D}' };
                             p.icon(chev, RectF { x: row.x + 6.0, w: 12.0, ..row }, 9.5, theme.subtext);
@@ -2352,9 +2399,11 @@ impl StudioWin {
                             let show_del = dragging_rel.is_none() && (confirming || hovered || on);
 
                             if on {
-                                p.round_rect(erow, 8.0, Rgba(theme.accent.0, theme.accent.1, theme.accent.2, if is_dragged { 0x16 } else { 0x2C }));
+                                let af = p.active_fill();
+                                let fill = if is_dragged { Rgba(af.0, af.1, af.2, af.3 / 2) } else { af };
+                                p.round_rect(erow, row_r, fill);
                             } else if hovered && dragging_rel.is_none() {
-                                p.round_rect(erow, 8.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x10));
+                                p.round_rect(erow, row_r, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x10));
                             }
                             if dragging_rel.is_some() && !is_dragged && hovered {
                                 p.round_rect(RectF { x: erow.x + 4.0, y: erow.y, w: erow.w - 8.0, h: 2.0 }, 1.0, theme.accent);
@@ -2370,13 +2419,22 @@ impl StudioWin {
                             };
                             let title_pad = if del_w > 0.0 { del_w + 6.0 } else { 8.0 };
 
+                            let active_fg = p.active_ink();
                             let glyph = if e.kind == FileKind::Canvas { '\u{E8A9}' } else { '\u{E70B}' };
-                            let icon_col = if e.kind == FileKind::Canvas { theme.accent } else if on { theme.text } else { theme.subtext };
+                            let icon_col = if on && spec.solid_active {
+                                active_fg
+                            } else if e.kind == FileKind::Canvas {
+                                theme.accent
+                            } else if on {
+                                active_fg
+                            } else {
+                                theme.subtext
+                            };
                             p.icon(glyph, RectF { x: erow.x + 8.0, w: 14.0, ..erow }, 11.5, icon_col);
                             p.text(
                                 &e.title,
                                 RectF { x: erow.x + 28.0, w: (erow.w - 28.0 - title_pad).max(24.0), ..erow },
-                                &TextStyle { size: 12.2, weight: if on { 600 } else { 400 }, color: if on { theme.text } else { theme.subtext }, ellipsis: true, ..TextStyle::default() },
+                                &TextStyle { size: 12.2, weight: if on { 600 } else { 400 }, color: if on { active_fg } else { theme.subtext }, ellipsis: true, ..TextStyle::default() },
                             );
 
                             let e_clipped = RectF { y: top, h: (erow.y + erow.h).min(list.y + list.h) - top, ..erow };
@@ -2390,19 +2448,20 @@ impl StudioWin {
                                     w: del_w,
                                     h: 22.0,
                                 };
+                                let del_rad = spec.control_radius.min(6.0);
                                 if confirming {
-                                    p.round_rect(del_r, 6.0, Rgba(0xE8, 0x45, 0x45, 0xE8));
+                                    p.round_rect(del_r, del_rad, Rgba(0xE8, 0x45, 0x45, 0xE8));
                                     p.text(tr("Delete"), del_r, &del_st);
                                 } else {
                                     let del_hov = del_r.contains(self.pointer.0, self.pointer.1);
                                     if del_hov {
-                                        p.round_rect(del_r, 6.0, Rgba(0xFB, 0x6E, 0x6E, 0x2A));
+                                        p.round_rect(del_r, del_rad, Rgba(0xFB, 0x6E, 0x6E, 0x2A));
                                     }
                                     p.icon(
                                         '\u{E74D}',
                                         del_r,
                                         11.5,
-                                        if del_hov { Rgba(0xFB, 0x6E, 0x6E, 0xFF) } else { theme.subtext },
+                                        if del_hov { Rgba(0xFB, 0x6E, 0x6E, 0xFF) } else if on && spec.solid_active { active_fg } else { theme.subtext },
                                     );
                                 }
                                 let dtop = del_r.y.max(list.y);
@@ -2431,9 +2490,11 @@ impl StudioWin {
 
     fn draw_notes_area(&mut self, p: &mut Painter, main: RectF, theme: &Theme, hits: &mut Vec<(RectF, Hit)>) -> f32 {
         let Some(rel) = self.active_note.clone() else {
+            let cy = main.y + main.h / 2.0 - 28.0;
+            p.icon('\u{E70B}', RectF { x: main.x, y: cy, w: main.w, h: 32.0 }, 24.0, theme.accent);
             p.text(
                 tr("Select or create a Markdown note"),
-                main,
+                RectF { x: main.x, y: cy + 38.0, w: main.w, h: 24.0 },
                 &TextStyle { size: 14.0, color: theme.subtext, align: Align::Center, ..TextStyle::default() },
             );
             return 0.0;
@@ -2588,6 +2649,9 @@ impl StudioWin {
         const DIV_H: f32 = 9.0;
         const PAD_M: f32 = 8.0;
 
+        let spec = p.style();
+        let menu_r = spec.popup_radius.min(12.0);
+        let row_r = spec.control_radius.min(7.0);
         let menu_bg = opaque_surface_bg(theme);
         let div_col = Rgba(theme.text.0, theme.text.1, theme.text.2, 0x1E);
 
@@ -2607,16 +2671,16 @@ impl StudioWin {
                 let mx = menu.pos.0.clamp(main.x + 8.0, (main.x + main.w - MENU_W - 8.0).max(main.x + 8.0));
                 let my = menu.pos.1.clamp(main.y + 8.0, (main.y + main.h - menu_h - 8.0).max(main.y + 8.0));
                 let box_r = RectF { x: mx, y: my, w: MENU_W, h: menu_h };
-                p.round_rect(RectF { x: box_r.x + 2.0, y: box_r.y + 8.0, w: box_r.w, h: box_r.h }, 12.0, Rgba(0, 0, 0, 0x22));
-                p.round_rect(RectF { x: box_r.x + 1.0, y: box_r.y + 3.0, w: box_r.w, h: box_r.h }, 12.0, Rgba(0, 0, 0, 0x32));
-                p.round_rect(box_r, 12.0, menu_bg);
-                p.round_rect_stroke(box_r, 12.0, 1.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x36));
+                p.round_rect(RectF { x: box_r.x + 2.0, y: box_r.y + 8.0, w: box_r.w, h: box_r.h }, menu_r, Rgba(0, 0, 0, 0x22));
+                p.round_rect(RectF { x: box_r.x + 1.0, y: box_r.y + 3.0, w: box_r.w, h: box_r.h }, menu_r, Rgba(0, 0, 0, 0x32));
+                p.round_rect(box_r, menu_r, menu_bg);
+                p.draw_surface_chrome(box_r, menu_r, theme.accent);
 
                 let mut cy = my + PAD_M;
                 let draw_item = |p: &mut Painter, cy: &mut f32, hits: &mut Vec<(RectF, Hit)>, glyph: char, label: &str, col: Rgba, hit: Hit| {
                     let row = RectF { x: mx + 6.0, y: *cy, w: MENU_W - 12.0, h: ITEM_H };
                     if row.contains(self.pointer.0, self.pointer.1) {
-                        p.round_rect(row, 7.0, Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x2E));
+                        p.round_rect(row, row_r, Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x2E));
                     }
                     p.icon(glyph, RectF { x: row.x + 8.0, w: 16.0, ..row }, 12.5, col);
                     p.text(label, RectF { x: row.x + 30.0, w: row.w - 36.0, ..row }, &TextStyle { size: 12.2, weight: 500, color: col, ..TextStyle::default() });
@@ -2705,16 +2769,16 @@ impl StudioWin {
                 let mx = menu.pos.0.clamp(main.x + 8.0, (main.x + main.w - MENU_W - 8.0).max(main.x + 8.0));
                 let my = menu.pos.1.clamp(main.y + 8.0, (main.y + main.h - menu_h - 8.0).max(main.y + 8.0));
                 let box_r = RectF { x: mx, y: my, w: MENU_W, h: menu_h };
-                p.round_rect(RectF { x: box_r.x + 2.0, y: box_r.y + 8.0, w: box_r.w, h: box_r.h }, 12.0, Rgba(0, 0, 0, 0x22));
-                p.round_rect(RectF { x: box_r.x + 1.0, y: box_r.y + 3.0, w: box_r.w, h: box_r.h }, 12.0, Rgba(0, 0, 0, 0x32));
-                p.round_rect(box_r, 12.0, menu_bg);
-                p.round_rect_stroke(box_r, 12.0, 1.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x36));
+                p.round_rect(RectF { x: box_r.x + 2.0, y: box_r.y + 8.0, w: box_r.w, h: box_r.h }, menu_r, Rgba(0, 0, 0, 0x22));
+                p.round_rect(RectF { x: box_r.x + 1.0, y: box_r.y + 3.0, w: box_r.w, h: box_r.h }, menu_r, Rgba(0, 0, 0, 0x32));
+                p.round_rect(box_r, menu_r, menu_bg);
+                p.draw_surface_chrome(box_r, menu_r, theme.accent);
 
                 let mut cy = my + PAD_M;
                 let mut item = |glyph: char, label: &str, hit: Hit| {
                     let row = RectF { x: mx + 6.0, y: cy, w: MENU_W - 12.0, h: ITEM_H };
                     if row.contains(self.pointer.0, self.pointer.1) {
-                        p.round_rect(row, 7.0, Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x2E));
+                        p.round_rect(row, row_r, Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x2E));
                     }
                     p.icon(glyph, RectF { x: row.x + 8.0, w: 16.0, ..row }, 12.5, theme.text);
                     p.text(label, RectF { x: row.x + 30.0, w: row.w - 36.0, ..row }, &TextStyle { size: 12.2, weight: 500, color: theme.text, ..TextStyle::default() });
@@ -2733,9 +2797,11 @@ impl StudioWin {
 
     fn draw_graph_area(&self, p: &mut Painter, main: RectF, theme: &Theme, _hits: &mut Vec<(RectF, Hit)>) {
         if self.graph.nodes.is_empty() {
+            let cy = main.y + main.h / 2.0 - 28.0;
+            p.icon('\u{E9D2}', RectF { x: main.x, y: cy, w: main.w, h: 32.0 }, 24.0, theme.accent);
             p.text(
                 tr("No linked notes or cards found yet"),
-                main,
+                RectF { x: main.x, y: cy + 38.0, w: main.w, h: 24.0 },
                 &TextStyle { size: 14.0, color: theme.subtext, align: Align::Center, ..TextStyle::default() },
             );
             return;
@@ -2749,4 +2815,104 @@ impl StudioWin {
         p.round_rect_stroke(badge, 12.0, 1.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x24));
         p.text(&info, badge, &TextStyle { size: 11.0, weight: 600, mono: true, color: theme.subtext, align: Align::Center, ..TextStyle::default() });
     }
+}
+
+#[cfg(feature = "design_lab")]
+pub fn paint_sidebar_preview(p: &mut Painter, r: RectF, theme: &Theme) {
+    let spec = p.style();
+    let card_r = spec.card_radius.max(4.0);
+    let row_r = spec.control_radius.min(8.0);
+    let crisp_cards = matches!(spec.style, crate::config::VisualStyle::Hardware | crate::config::VisualStyle::Zen);
+    let surface = opaque_surface_bg(theme);
+    p.round_rect(r, card_r, surface);
+    p.draw_surface_chrome(r, card_r, theme.accent);
+
+    let ox = r.x;
+    let oy = r.y;
+    let sw = r.w;
+    let y0 = oy + PAD;
+
+    // Header bar matching Studio top action row: New note, Canvas, + Grupo, Refresh
+    let grp_w = 28.0;
+    let ref_w = 26.0;
+    let btn_w = ((sw - 2.0 * PAD - grp_w - ref_w - 18.0) / 2.0).max(52.0);
+    let b_note = RectF { x: ox + PAD, y: y0, w: btn_w, h: 30.0 };
+    let b_cv = RectF { x: b_note.x + btn_w + 6.0, y: y0, w: btn_w, h: 30.0 };
+    let b_grp = RectF { x: b_cv.x + btn_w + 6.0, y: y0, w: grp_w, h: 30.0 };
+    let b_ref = RectF { x: b_grp.x + grp_w + 6.0, y: y0, w: ref_w, h: 30.0 };
+
+    for (br, glyph, lbl) in [
+        (b_note, '\u{E70B}', tr("New note")),
+        (b_cv, '\u{E8A9}', tr("Canvas")),
+    ] {
+        p.panel_button(br, false);
+        p.icon(glyph, RectF { x: br.x + 6.0, w: 13.0, ..br }, 11.0, theme.accent);
+        p.text(lbl, RectF { x: br.x + 21.0, w: (br.w - 24.0).max(20.0), ..br }, &TextStyle { size: 11.2, weight: 600, color: theme.text, ellipsis: true, ..TextStyle::default() });
+    }
+    p.panel_button(b_grp, false);
+    p.icon('\u{E8F4}', b_grp, 12.0, theme.accent);
+    p.panel_button(b_ref, false);
+    p.icon('\u{E72C}', b_ref, 11.5, theme.subtext);
+
+    // Virtual subsections + entries
+    let mut ry = y0 + 38.0;
+    let lw = sw - 2.0 * PAD;
+    let lx = ox + PAD;
+
+    let draw_group = |p: &mut Painter, ry: &mut f32, name: &str, count: usize, collapsed: bool| {
+        let row = RectF { x: lx, y: *ry, w: lw, h: ROW_H };
+        if crisp_cards {
+            p.round_rect(row, row_r, spec.well_bg);
+            p.round_rect_stroke(row, row_r, 1.0, spec.inner_border);
+        } else {
+            p.round_rect(row, row_r, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x09));
+        }
+        let chev = if collapsed { '\u{E76C}' } else { '\u{E70D}' };
+        p.icon(chev, RectF { x: row.x + 6.0, w: 12.0, ..row }, 9.5, theme.subtext);
+        p.icon('\u{E8B7}', RectF { x: row.x + 20.0, w: 14.0, ..row }, 11.5, theme.accent);
+        p.text(&format!("{count}"), RectF { x: row.x + row.w - 28.0, w: 20.0, ..row }, &TextStyle { size: 10.5, weight: 600, color: theme.subtext, align: Align::Right, ..TextStyle::default() });
+        p.text(name, RectF { x: row.x + 38.0, w: (row.w - 68.0).max(24.0), ..row }, &TextStyle { size: 12.0, weight: 700, color: theme.text, ellipsis: true, ..TextStyle::default() });
+        *ry += ROW_H + 3.0;
+    };
+
+    let draw_entry = |p: &mut Painter, ry: &mut f32, title: &str, is_canvas: bool, indented: bool, active: bool| {
+        let indent = if indented { 14.0 } else { 0.0 };
+        let row = RectF { x: lx + indent, y: *ry, w: (lw - indent).max(60.0), h: ROW_H };
+        let active_fg = p.active_ink();
+        if active {
+            p.round_rect(row, row_r, p.active_fill());
+        }
+        let glyph = if is_canvas { '\u{E8A9}' } else { '\u{E70B}' };
+        let icon_col = if active && spec.solid_active {
+            active_fg
+        } else if is_canvas {
+            theme.accent
+        } else if active {
+            active_fg
+        } else {
+            theme.subtext
+        };
+        p.icon(glyph, RectF { x: row.x + 8.0, w: 14.0, ..row }, 11.5, icon_col);
+        p.text(
+            title,
+            RectF { x: row.x + 28.0, w: (row.w - 36.0).max(24.0), ..row },
+            &TextStyle { size: 12.2, weight: if active { 600 } else { 400 }, color: if active { active_fg } else { theme.subtext }, ellipsis: true, ..TextStyle::default() },
+        );
+        *ry += ROW_H + 3.0;
+    };
+
+    draw_group(p, &mut ry, "Design System", 3, false);
+    draw_entry(p, &mut ry, "Paleta Obsidian", false, true, true);
+    draw_entry(p, &mut ry, "Fluxo Aurari Hub", true, true, false);
+    draw_entry(p, &mut ry, "Tipografia Jost", false, true, false);
+
+    draw_group(p, &mut ry, "Reuniões", 2, true);
+
+    ry += 6.0;
+    p.round_rect(RectF { x: lx, y: ry, w: lw, h: 1.0 }, 0.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x12));
+    ry += 8.0;
+
+    draw_entry(p, &mut ry, "2026-12-23 (Hoje)", false, false, false);
+    draw_entry(p, &mut ry, "Capturas", true, false, false);
+    draw_entry(p, &mut ry, "Ideias v1.4", false, false, false);
 }

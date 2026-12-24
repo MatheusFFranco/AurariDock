@@ -30,6 +30,8 @@ pub enum Control {
     Panel(&'static str),
     /// Visual Direct2D Smart Dock widget gallery (`taskbar.slots` / active profile).
     WidgetGallery,
+    /// Visual Style selector cards (top-level `style`).
+    Styles,
     /// Theme cards with colour swatches (top-level `theme`).
     Themes,
     /// Apps whose copies the clipboard skips, as chips; × keeps them again.
@@ -87,7 +89,8 @@ impl Control {
     pub fn is_block(&self) -> bool {
         matches!(
             self,
-            Control::Themes
+            Control::Styles
+                | Control::Themes
                 | Control::WidgetGallery
                 | Control::Muted
                 | Control::Skipped
@@ -244,6 +247,7 @@ pub fn pages() -> Vec<Page> {
             subtitle: k!("Theme, shape and size of the island"),
             colour: Rgba(0xC9, 0x4F, 0xE0, 0xFF),
             rows: vec![
+                row(k!("Visual style"), k!("Distinct look for the dock, island and windows"), Control::Styles),
                 row(k!("Theme"), k!("Colours of the island"), Control::Themes),
                 row(
                     k!("Windows accent colour"),
@@ -733,8 +737,8 @@ mod tests {
     #[test]
     fn rows_are_grouped_into_cards() {
         assert_eq!(cards_of("General"), [0..3, 3..5, 5..11, 11..14, 14..15]);
-        // The theme cards stand alone; sizes and corners each have their own card.
-        assert_eq!(cards_of("Appearance"), [0..1, 1..5, 5..9, 9..12]);
+        // The style and theme cards stand alone; sizes and corners each have their own card.
+        assert_eq!(cards_of("Appearance"), [0..1, 1..2, 2..6, 6..10, 10..13]);
         let behaviour = cards_of("Behaviour");
         assert_eq!((behaviour.len(), behaviour[0].clone()), (1, 0..3));
         assert_eq!(cards_of("Data & about"), [0..1, 1..2, 2..3, 3..4, 4..5, 5..6]);

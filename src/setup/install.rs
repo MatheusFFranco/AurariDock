@@ -147,6 +147,10 @@ fn this_as(app: bool) -> Result<Vec<u8>, String> {
 }
 
 pub fn install(dir: &Path, notifications: bool) -> Result<Option<Outcome>, String> {
+    install_with_dev_key(dir, notifications, None)
+}
+
+pub fn install_with_dev_key(dir: &Path, notifications: bool, dev_key: Option<&str>) -> Result<Option<Outcome>, String> {
     let program = this_as(true)?;
     let unfit = |e: io::Error| trf("It couldn't be put in that folder: {}", &[&e]);
     stage(&program, dir).map_err(unfit)?;
@@ -157,6 +161,12 @@ pub fn install(dir: &Path, notifications: bool) -> Result<Option<Outcome>, Strin
             let _ = start(&d);
         }
         return Err(unfit(e));
+    }
+    if let Some(key) = dev_key
+        && super::dev_key::verify_dev_key(key)
+        && let Err(e) = super::dev_key::enable_dev_mode_in_dir(dir)
+    {
+        log::debug(&format!("setup: failed to enable dev_mode: {e}"));
     }
     if let Err(e) = list(dir, program.len()) {
         log::debug(&format!("setup: not in the list of apps: {e}"));

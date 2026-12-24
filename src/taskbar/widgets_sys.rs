@@ -246,6 +246,7 @@ pub fn paint_system(p: &mut Painter, pill: RectF, slot: &SlotSpec, data: &Widget
                 p.text("Studio", RectF { x: pill.x + 24.0, w: (pill.w - 29.0).max(16.0), ..pill }, &st);
             }
         }
+        WidgetId::WindowSnap => p.icon('\u{E737}', pill, 13.5, accent),
         _ => {}
     }
 }

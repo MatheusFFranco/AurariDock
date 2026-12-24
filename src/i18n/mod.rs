@@ -30,6 +30,10 @@
 #[cfg(test)]
 mod keys;
 
+mod pack {
+    include!(concat!(env!("OUT_DIR"), "/i18n_pack.rs"));
+}
+
 use std::collections::HashMap;
 use std::fmt::Display;
 use std::sync::OnceLock;
@@ -126,7 +130,8 @@ impl Lang {
         Lang::ALL.into_iter().find(|l| l.code().eq_ignore_ascii_case(code))
     }
 
-    /// The translations file, as built into the program.
+    /// The raw translations file (used by tests to verify `keys.txt` and packed output).
+    #[cfg(test)]
     fn file(self) -> &'static str {
         match self {
             Lang::En => "",
@@ -248,9 +253,72 @@ fn entry(line: &str) -> Option<(&str, &str)> {
     (!key.is_empty() && !text.trim().is_empty() && !text.contains('\t')).then_some((key, text))
 }
 
+fn decompress_lz(src: &[u8]) -> Option<Vec<u8>> {
+    if src.len() < 4 {
+        return None;
+    }
+    let expected = u32::from_le_bytes([src[0], src[1], src[2], src[3]]) as usize;
+    let mut out = Vec::with_capacity(expected);
+    let mut i = 4usize;
+    while i < src.len() {
+        let tok = src[i];
+        i += 1;
+        if tok < 0x80 {
+            let len = tok as usize + 1;
+            if i + len > src.len() || out.len() + len > expected {
+                return None;
+            }
+            out.extend_from_slice(&src[i..i + len]);
+            i += len;
+        } else {
+            let len = (tok & 0x7F) as usize + 3;
+            if i + 2 > src.len() || out.len() + len > expected {
+                return None;
+            }
+            let dist = u16::from_le_bytes([src[i], src[i + 1]]) as usize;
+            i += 2;
+            if dist == 0 || dist > out.len() {
+                return None;
+            }
+            for _ in 0..len {
+                let b = out[out.len() - dist];
+                out.push(b);
+            }
+        }
+    }
+    (out.len() == expected).then_some(out)
+}
+
+fn shared_keys() -> &'static [&'static str] {
+    static KEYS: OnceLock<&'static [&'static str]> = OnceLock::new();
+    KEYS.get_or_init(|| {
+        let bytes = decompress_lz(pack::KEYS_PACKED).expect("decompress i18n keys");
+        let text: &'static str = Box::leak(String::from_utf8(bytes).expect("utf8 i18n keys").into_boxed_str());
+        Box::leak(text.split('\n').collect::<Vec<_>>().into_boxed_slice())
+    })
+}
+
 fn table(lang: Lang) -> &'static HashMap<&'static str, &'static str> {
     static TABLES: [OnceLock<HashMap<&'static str, &'static str>>; Lang::ALL.len()] = [const { OnceLock::new() }; Lang::ALL.len()];
-    TABLES[lang as usize].get_or_init(|| parse(lang.file()))
+    TABLES[lang as usize].get_or_init(|| {
+        let packed = pack::lang_packed(lang.code());
+        if packed.is_empty() {
+            return HashMap::new();
+        }
+        let Some(bytes) = decompress_lz(packed) else {
+            return HashMap::new();
+        };
+        let Ok(owned) = String::from_utf8(bytes) else {
+            return HashMap::new();
+        };
+        let text: &'static str = Box::leak(owned.into_boxed_str());
+        let keys = shared_keys();
+        keys.iter()
+            .copied()
+            .zip(text.split('\n'))
+            .filter(|(_, v)| !v.is_empty())
+            .collect()
+    })
 }
 
 /// `key` in the current language; `key` itself when there is no translation.
@@ -412,5 +480,17 @@ mod tests {
         assert_eq!(current(), Lang::En);
         assert_eq!(tr("Wi-Fi"), "Wi-Fi");
         assert_eq!(trf("Volume {}%", &[&40]), "Volume 40%");
+    }
+
+    #[test]
+    fn packed_tables_match_raw_language_files() {
+        for lang in Lang::ALL.into_iter().filter(|l| *l != Lang::En) {
+            let expected = parse(lang.file());
+            let actual = table(lang);
+            assert_eq!(actual.len(), expected.len(), "{} entry count mismatch", lang.code());
+            for (k, v) in expected {
+                assert_eq!(actual.get(k).copied(), Some(v), "{} mismatch for {k:?}", lang.code());
+            }
+        }
     }
 }

@@ -32,6 +32,8 @@ pub struct PomodoroConfig {
     pub long_break_min: u32,
     /// When true, finishing Focus automatically starts Break and finishing Break automatically starts Focus.
     pub auto_switch: bool,
+    /// When true, running a Focus phase enables Keep Awake + Do Not Disturb and restores them afterward.
+    pub focus_shield: bool,
 }
 
 impl Default for PomodoroConfig {
@@ -41,6 +43,7 @@ impl Default for PomodoroConfig {
             short_break_min: DEFAULT_SHORT_BREAK_MIN,
             long_break_min: DEFAULT_LONG_BREAK_MIN,
             auto_switch: true,
+            focus_shield: false,
         }
     }
 }
@@ -52,6 +55,7 @@ impl PomodoroConfig {
             short_break_min: self.short_break_min.clamp(1, 60),
             long_break_min: self.long_break_min.clamp(1, 90),
             auto_switch: self.auto_switch,
+            focus_shield: self.focus_shield,
         }
     }
 
@@ -204,6 +208,7 @@ impl ProdClocks {
             short_break_min,
             long_break_min,
             auto_switch: self.snap.pomo_cfg.auto_switch,
+            focus_shield: self.snap.pomo_cfg.focus_shield,
         }
         .normalized();
         self.snap.pomo_remaining_ms = self.snap.pomo_phase_duration_ms();
@@ -238,6 +243,12 @@ impl ProdClocks {
     /// Toggles automatic Focus <-> Break transition and persists it.
     pub fn pomo_toggle_auto(&mut self) {
         self.snap.pomo_cfg.auto_switch = !self.snap.pomo_cfg.auto_switch;
+        self.save_pomo_cfg();
+    }
+
+    /// Toggles Focus Shield (auto Keep Awake + DND during Focus sessions) and persists it.
+    pub fn pomo_toggle_focus_shield(&mut self) {
+        self.snap.pomo_cfg.focus_shield = !self.snap.pomo_cfg.focus_shield;
         self.save_pomo_cfg();
     }
 

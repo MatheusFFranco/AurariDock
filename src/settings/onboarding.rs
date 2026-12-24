@@ -33,7 +33,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{BOOL, HSTRING, Interface, PCWSTR, Result, w};
 
-use crate::config::{self, Backdrop, Config, Rgba, Theme};
+use crate::config::{self, Backdrop, BorderStyle, Config, Rgba, Theme, VisualStyle};
 use crate::events::{AppEvent, EventSender};
 use crate::i18n::{tr, trf};
 use crate::layout::RectF;
@@ -43,7 +43,7 @@ use crate::settings::edit::{save_key, toml_string};
 use crate::settings::window::{cursor_work_area, glass, raise};
 use crate::ui::painter::{Align, Painter, TextCache, TextStyle, draw_on};
 use crate::ui::textbox::TextBox;
-use crate::vault::render_canvas::{is_light_color, opaque_board_bg, opaque_card_bg};
+use crate::vault::render_canvas::{opaque_board_bg, opaque_card_bg};
 use crate::vault::{self, VaultConfig, default_vault_dir, vault_display_name};
 
 const CLASS: PCWSTR = w!("AurariDockOnboarding");
@@ -135,6 +135,7 @@ pub fn mark_seen() {
 
 #[derive(Clone, Debug)]
 enum Hit {
+    PickStyle(VisualStyle),
     PickTheme(&'static str),
     Toggle(&'static str, &'static str, bool),
     PickVault,
@@ -190,7 +191,9 @@ fn open_mode(dev: &RenderDevice, tx: EventSender, mode: StartupModal) {
             }
             raise(h);
         }
-        if let Some(w) = state(h) {
+        if let Some(cell) = state(h)
+            && let Ok(mut w) = cell.try_borrow_mut()
+        {
             w.mode = mode;
             w.step = 0;
             w.retitle();
@@ -204,9 +207,9 @@ fn open_mode(dev: &RenderDevice, tx: EventSender, mode: StartupModal) {
     }
 }
 
-fn state(hwnd: HWND) -> Option<&'static mut ModalWin> {
-    let p = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } as *mut ModalWin;
-    unsafe { p.as_mut() }
+fn state(hwnd: HWND) -> Option<&'static std::cell::RefCell<ModalWin>> {
+    let p = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } as *const std::cell::RefCell<ModalWin>;
+    unsafe { p.as_ref() }
 }
 
 fn modal_title(mode: StartupModal) -> String {
@@ -291,11 +294,13 @@ fn create(dev: &RenderDevice, tx: EventSender, mode: StartupModal) -> Result<()>
         glass(hwnd);
         let win = ModalWin::new(hwnd, dev.clone(), tx, scale, mode)?;
         win.sync_titlebar(win.cfg.active_theme());
-        SetWindowLongPtrW(hwnd, GWLP_USERDATA, Box::into_raw(Box::new(win)) as isize);
+        SetWindowLongPtrW(hwnd, GWLP_USERDATA, Box::into_raw(Box::new(std::cell::RefCell::new(win))) as isize);
         OPEN.with(|o| o.set(hwnd.0 as isize));
         let _ = ShowWindow(hwnd, SW_SHOWNORMAL);
         raise(hwnd);
-        if let Some(w) = state(hwnd) {
+        if let Some(cell) = state(hwnd)
+            && let Ok(mut w) = cell.try_borrow_mut()
+        {
             w.layout();
         }
     }
@@ -304,9 +309,9 @@ fn create(dev: &RenderDevice, tx: EventSender, mode: StartupModal) -> Result<()>
 
 extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     if msg == WM_NCDESTROY {
-        let p = unsafe { SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0) } as *mut ModalWin;
+        let p = unsafe { SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0) } as *mut std::cell::RefCell<ModalWin>;
         if !p.is_null() {
-            let win = unsafe { Box::from_raw(p) };
+            let win = unsafe { Box::from_raw(p).into_inner() };
             let dev = win.dev.clone();
             drop(win);
             dev.trim_memory(true);
@@ -314,14 +319,19 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
         OPEN.with(|o| o.set(0));
         return unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) };
     }
-    match state(hwnd) {
-        Some(w) => w.handle(msg, wparam, lparam).unwrap_or_else(|| unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }),
-        None => unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) },
+    if msg == WM_CLOSE {
+        mark_seen();
+        unsafe {
+            let _ = DestroyWindow(hwnd);
+        }
+        return LRESULT(0);
     }
-}
-
-fn read_config() -> Config {
-    crate::app::load_startup_config().0
+    if let Some(cell) = state(hwnd)
+        && let Ok(mut w) = cell.try_borrow_mut()
+    {
+        return w.handle(msg, wparam, lparam).unwrap_or_else(|| unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) });
+    }
+    unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
 }
 
 impl ModalWin {
@@ -336,7 +346,7 @@ impl ModalWin {
         root_v.Children()?.InsertAtTop(&content)?;
         let surface = dev.create_surface(1.0, 1.0)?;
 
-        let cfg = read_config();
+        let cfg = crate::config::load_or_default();
         let mut city = TextBox::default();
         city.set(&cfg.widgets.place);
         let vault_root = VaultConfig::load().active_root();
@@ -372,7 +382,7 @@ impl ModalWin {
     }
 
     fn sync_titlebar(&self, theme: &Theme) {
-        let dark = BOOL(i32::from(!is_light_color(theme.tint)));
+        let dark = BOOL(i32::from(!theme.tint.is_light()));
         let cap = colorref(opaque_board_bg(theme));
         let txt = colorref(theme.text);
         unsafe {
@@ -434,7 +444,7 @@ impl ModalWin {
                 self.layout();
             }
             WM_ACTIVATE => {
-                self.cfg = read_config();
+                self.cfg = crate::config::load_or_default();
                 self.redraw();
                 return None;
             }
@@ -509,12 +519,6 @@ impl ModalWin {
                     return Some(LRESULT(0));
                 }
             }
-            WM_CLOSE => {
-                mark_seen();
-                unsafe {
-                    let _ = DestroyWindow(self.hwnd);
-                }
-            }
             _ => return None,
         }
         Some(LRESULT(0))
@@ -531,6 +535,16 @@ impl ModalWin {
     /// Handles a clicked UI control. Returns `true` when closing the window.
     fn activate(&mut self, hit: Hit) -> bool {
         match hit {
+            Hit::PickStyle(style) => {
+                let sig = style.signature_theme();
+                let _ = save_key("", "style", &toml_string(style.code()));
+                if let Ok(cfg) = save_key("", "theme", &toml_string(sig)) {
+                    self.cfg = cfg;
+                }
+                crate::config::style::refresh_windows_light_mode();
+                crate::config::style::set_current(style);
+                self.sync_titlebar(self.cfg.active_theme());
+            }
             Hit::PickTheme(name) => {
                 if let Ok(cfg) = save_key("", "theme", &toml_string(name)) {
                     self.cfg = cfg;
@@ -648,8 +662,22 @@ impl ModalWin {
 
     fn content_height(&self) -> f32 {
         match self.mode {
-            StartupModal::Welcome => 416.0,
+            StartupModal::Welcome => 466.0,
             StartupModal::WhatsNew => 436.0,
+        }
+    }
+
+    fn draw_card_border(p: &mut Painter, r: RectF, rad: f32, default_stroke: Rgba) {
+        let spec = p.style();
+        match spec.border {
+            BorderStyle::Crisp(c) => p.round_rect_stroke(r, rad, 1.0, Rgba(c.0, c.1, c.2, 0xA8)),
+            BorderStyle::RimGradient { top, mid, bottom } => {
+                p.round_rect_gradient_stroke(r, rad, 1.0, top, mid, bottom);
+            }
+            BorderStyle::Hairline(c) => {
+                let col = if spec.style == VisualStyle::Zen { c } else { default_stroke };
+                p.round_rect_stroke(r, rad, 1.0, col);
+            }
         }
     }
 
@@ -660,7 +688,7 @@ impl ModalWin {
 
     fn draw_welcome(&mut self, p: &mut Painter, w: f32, h: f32, theme: &Theme, hits: &mut Vec<(RectF, Hit)>) {
         let cw = w - 2.0 * PAD;
-        let light = is_light_color(theme.tint);
+        let light = theme.tint.is_light();
         let fy = h - 56.0;
         let body_clip = RectF { x: 0.0, y: 0.0, w, h: (fy - 14.0).max(80.0) };
         let max_s = (self.content_height() - body_clip.h).max(0.0);
@@ -685,6 +713,8 @@ impl ModalWin {
             p.circle(cx, 36.0 + sy, if active { 4.5 } else { 3.2 }, col);
         }
 
+        let spec = p.style();
+        let card_r = spec.card_radius.max(4.0);
         let card_bg = opaque_card_bg(theme);
         let stroke = Rgba(theme.text.0, theme.text.1, theme.text.2, 0x22);
 
@@ -703,18 +733,56 @@ impl ModalWin {
 
                 p.text(
                     tr("Choose your theme"),
-                    RectF { x: PAD, y: 142.0 + sy, w: cw, h: 20.0 },
+                    RectF { x: PAD, y: 140.0 + sy, w: cw, h: 20.0 },
                     &TextStyle { size: 12.5, weight: 600, color: theme.text, ..TextStyle::default() },
                 );
+                // Compact 4-pill Visual Style row (Orthogonal to colour palettes).
+                let sgap = 8.0;
+                let spw = (cw - sgap * 3.0) / 4.0;
+                let pill_r = spec.control_radius.min(15.0);
+                for (i, vs) in VisualStyle::ALL.into_iter().enumerate() {
+                    let sr = RectF { x: PAD + i as f32 * (spw + sgap), y: 164.0 + sy, w: spw, h: 30.0 };
+                    let sel = self.cfg.style == vs;
+                    let hov = sr.contains(self.pointer.0, self.pointer.1);
+                    if sel {
+                        p.round_rect(sr, pill_r, p.active_fill());
+                        if spec.style == VisualStyle::Spatial {
+                            p.round_rect_stroke(sr, pill_r, 1.0, Rgba(0xFF, 0xFF, 0xFF, 0x58));
+                        } else if spec.style == VisualStyle::Zen {
+                            p.round_rect_stroke(sr, pill_r, 1.0, Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x58));
+                        }
+                    } else {
+                        p.round_rect(sr, pill_r, if hov { Rgba(theme.text.0, theme.text.1, theme.text.2, 0x16) } else { card_bg });
+                        Self::draw_card_border(p, sr, pill_r, stroke);
+                    }
+                    let raw_lbl = vs.label();
+                    let disp = if spec.uppercase_labels { raw_lbl.to_ascii_uppercase() } else { raw_lbl.to_string() };
+                    let fg = if sel {
+                        p.active_ink()
+                    } else {
+                        theme.subtext
+                    };
+                    p.text(
+                        &disp,
+                        sr,
+                        &TextStyle { size: 11.8, weight: if sel { 700 } else { 500 }, color: fg, align: Align::Center, ..TextStyle::default() },
+                    );
+                    hits.push((sr, Hit::PickStyle(vs)));
+                }
+
                 let gap = 10.0;
                 let sw = (cw - gap * 5.0) / 6.0;
                 for (i, name) in THEME_SWATCHES.into_iter().enumerate() {
                     let t = self.cfg.themes.get(name).cloned().unwrap_or_default();
-                    let r = RectF { x: PAD + i as f32 * (sw + gap), y: 168.0 + sy, w: sw, h: 72.0 };
+                    let r = RectF { x: PAD + i as f32 * (sw + gap), y: 204.0 + sy, w: sw, h: 70.0 };
                     let sel = self.cfg.theme == name;
-                    p.round_rect(r, 12.0, Rgba(t.tint.0, t.tint.1, t.tint.2, 0xFF));
-                    p.round_rect_stroke(r, 12.0, if sel { 2.2 } else { 1.0 }, if sel { theme.accent } else { stroke });
-                    p.circle(r.x + r.w / 2.0, r.y + 26.0, 9.0, Rgba(t.accent.0, t.accent.1, t.accent.2, 0xFF));
+                    p.round_rect(r, card_r, Rgba(t.tint.0, t.tint.1, t.tint.2, 0xFF));
+                    if sel {
+                        p.round_rect_stroke(r, card_r, 2.2, theme.accent);
+                    } else {
+                        Self::draw_card_border(p, r, card_r, stroke);
+                    }
+                    p.circle(r.x + r.w / 2.0, r.y + 25.0, 9.0, Rgba(t.accent.0, t.accent.1, t.accent.2, 0xFF));
                     let lbl = match name {
                         "aurari" => "Aurari",
                         "midnight" => tr("Midnight"),
@@ -726,13 +794,13 @@ impl ModalWin {
                     };
                     p.text(
                         lbl,
-                        RectF { x: r.x + 4.0, y: r.y + 44.0, w: r.w - 8.0, h: 18.0 },
+                        RectF { x: r.x + 4.0, y: r.y + 42.0, w: r.w - 8.0, h: 18.0 },
                         &TextStyle { size: 11.2, weight: if sel { 700 } else { 500 }, color: t.text, align: Align::Center, ..TextStyle::default() },
                     );
                     hits.push((r, Hit::PickTheme(name)));
                 }
 
-                let tr_card = RectF { x: PAD, y: 264.0 + sy, w: cw, h: 76.0 };
+                let tr_card = RectF { x: PAD, y: 290.0 + sy, w: cw, h: 76.0 };
                 self.draw_toggle_card(
                     p,
                     tr_card,
@@ -761,11 +829,12 @@ impl ModalWin {
                     ('\u{E8A9}', tr("Aurari Studio (Ctrl+Alt+N)"), tr("Write Markdown notes, build visual Canvas boards, and explore your Graph — Obsidian-compatible.")),
                 ];
                 let mut y = 144.0 + sy;
+                let icon_r = spec.control_radius.min(10.0);
                 for (glyph, title, desc) in items {
                     let r = RectF { x: PAD, y, w: cw, h: 76.0 };
-                    p.round_rect(r, 12.0, card_bg);
-                    p.round_rect_stroke(r, 12.0, 1.0, stroke);
-                    p.round_rect(RectF { x: r.x + 16.0, y: r.y + 18.0, w: 40.0, h: 40.0 }, 10.0, Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x28));
+                    p.round_rect(r, card_r, card_bg);
+                    Self::draw_card_border(p, r, card_r, stroke);
+                    p.round_rect(RectF { x: r.x + 16.0, y: r.y + 18.0, w: 40.0, h: 40.0 }, icon_r, Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x28));
                     p.icon(glyph, RectF { x: r.x + 16.0, y: r.y + 18.0, w: 40.0, h: 40.0 }, 18.0, theme.accent);
                     p.text(title, RectF { x: r.x + 70.0, y: r.y + 14.0, w: r.w - 86.0, h: 22.0 }, &TextStyle { size: 14.0, weight: 700, color: theme.text, ellipsis: true, ..TextStyle::default() });
                     p.text(desc, RectF { x: r.x + 70.0, y: r.y + 38.0, w: r.w - 86.0, h: 32.0 }, &TextStyle { size: 11.8, color: theme.subtext, ellipsis: true, ..TextStyle::default() });
@@ -784,8 +853,8 @@ impl ModalWin {
                     &TextStyle { size: 13.0, color: theme.subtext, ..TextStyle::default() },
                 );
                 let box_r = RectF { x: PAD, y: 162.0 + sy, w: cw, h: 48.0 };
-                p.round_rect(box_r, 12.0, card_bg);
-                p.round_rect_stroke(box_r, 12.0, 1.4, theme.accent);
+                p.round_rect(box_r, card_r, card_bg);
+                p.round_rect_stroke(box_r, card_r, 1.4, theme.accent);
                 self.city.draw(p, box_r.inset(12.0), tr("e.g. São Paulo, Lisbon, London"), 14.0);
                 p.text(
                     tr("You can change your city anytime in the Island's Widgets tab."),
@@ -805,8 +874,8 @@ impl ModalWin {
                     &TextStyle { size: 13.0, color: theme.subtext, ..TextStyle::default() },
                 );
                 let card = RectF { x: PAD, y: 158.0 + sy, w: cw, h: 86.0 };
-                p.round_rect(card, 12.0, card_bg);
-                p.round_rect_stroke(card, 12.0, 1.0, stroke);
+                p.round_rect(card, card_r, card_bg);
+                Self::draw_card_border(p, card, card_r, stroke);
                 p.icon('\u{E8B7}', RectF { x: card.x + 18.0, y: card.y + 20.0, w: 32.0, h: 32.0 }, 22.0, theme.accent);
                 p.text(
                     &vault_display_name(&self.vault_root),
@@ -889,7 +958,7 @@ impl ModalWin {
 
     fn draw_whats_new(&mut self, p: &mut Painter, w: f32, h: f32, theme: &Theme, hits: &mut Vec<(RectF, Hit)>) {
         let cw = w - 2.0 * PAD;
-        let light = is_light_color(theme.tint);
+        let light = theme.tint.is_light();
         let fy = h - 52.0;
         let body_clip = RectF { x: 0.0, y: 0.0, w, h: (h - 68.0).max(80.0) };
         let max_s = (self.content_height() - body_clip.h).max(0.0);
@@ -904,6 +973,7 @@ impl ModalWin {
             &TextStyle { size: 22.0, weight: 700, color: theme.text, ..TextStyle::default() },
         );
 
+        let card_r = p.style().card_radius.max(4.0);
         let card_bg = opaque_card_bg(theme);
         let stroke = Rgba(theme.text.0, theme.text.1, theme.text.2, 0x22);
         let items = [
@@ -915,8 +985,8 @@ impl ModalWin {
         let mut y = 100.0 + sy;
         for (glyph, title, desc) in items {
             let r = RectF { x: PAD, y, w: cw, h: 74.0 };
-            p.round_rect(r, 11.0, card_bg);
-            p.round_rect_stroke(r, 11.0, 1.0, stroke);
+            p.round_rect(r, card_r, card_bg);
+            Self::draw_card_border(p, r, card_r, stroke);
             p.icon(glyph, RectF { x: r.x + 14.0, y: r.y + 20.0, w: 32.0, h: 32.0 }, 18.0, theme.accent);
             p.text(title, RectF { x: r.x + 56.0, y: r.y + 11.0, w: r.w - 70.0, h: 20.0 }, &TextStyle { size: 13.5, weight: 700, color: theme.text, ellipsis: true, ..TextStyle::default() });
             p.text(desc, RectF { x: r.x + 56.0, y: r.y + 34.0, w: r.w - 70.0, h: 34.0 }, &TextStyle { size: 11.6, color: theme.subtext, ellipsis: true, ..TextStyle::default() });
@@ -945,42 +1015,68 @@ impl ModalWin {
         hit: Hit,
         hits: &mut Vec<(RectF, Hit)>,
     ) {
+        let spec = p.style();
+        let card_r = spec.card_radius.max(4.0);
+        let hw = spec.style == VisualStyle::Hardware;
         let hov = r.contains(self.pointer.0, self.pointer.1);
-        p.round_rect(r, 12.0, opaque_card_bg(theme));
-        p.round_rect_stroke(r, 12.0, 1.0, if hov { theme.accent } else { Rgba(theme.text.0, theme.text.1, theme.text.2, 0x22) });
+        p.round_rect(r, card_r, opaque_card_bg(theme));
+        if hov {
+            p.round_rect_stroke(r, card_r, 1.0, theme.accent);
+        } else {
+            Self::draw_card_border(p, r, card_r, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x22));
+        }
         p.text(title, RectF { x: r.x + 18.0, y: r.y + 14.0, w: r.w - 92.0, h: 20.0 }, &TextStyle { size: 13.5, weight: 600, color: theme.text, ..TextStyle::default() });
         p.text(desc, RectF { x: r.x + 18.0, y: r.y + 38.0, w: r.w - 92.0, h: 22.0 }, &TextStyle { size: 11.8, color: theme.subtext, ..TextStyle::default() });
         let sw = RectF { x: r.x + r.w - 60.0, y: r.y + (r.h - 22.0) / 2.0, w: 42.0, h: 22.0 };
-        p.round_rect(sw, 11.0, if on { theme.accent } else { Rgba(theme.text.0, theme.text.1, theme.text.2, 0x2E) });
-        let knob_x = if on { sw.x + sw.w - 11.0 } else { sw.x + 11.0 };
-        let knob_col = if on && is_light_color(theme.accent) { Rgba(0x12, 0x14, 0x1C, 0xFF) } else { Rgba(0xFF, 0xFF, 0xFF, 0xFF) };
-        p.circle(knob_x, sw.y + 11.0, 7.5, knob_col);
+        let sw_r = if hw { 4.0 } else { 11.0 };
+        p.round_rect(sw, sw_r, if on { theme.accent } else { Rgba(theme.text.0, theme.text.1, theme.text.2, 0x2E) });
+        let knob_col = if on && (spec.solid_active || theme.accent.is_light()) {
+            Rgba(0x0E, 0x10, 0x17, 0xFF)
+        } else {
+            Rgba(0xFF, 0xFF, 0xFF, 0xFF)
+        };
+        if hw {
+            let kx = if on { sw.x + sw.w - 18.0 } else { sw.x + 4.0 };
+            p.round_rect(RectF { x: kx, y: sw.y + 4.0, w: 14.0, h: 14.0 }, 2.0, knob_col);
+        } else {
+            let knob_x = if on { sw.x + sw.w - 11.0 } else { sw.x + 11.0 };
+            p.circle(knob_x, sw.y + 11.0, 7.5, knob_col);
+        }
         hits.push((r, hit));
     }
 
     #[allow(clippy::too_many_arguments)]
     fn draw_btn(&self, p: &mut Painter, r: RectF, label: &str, primary: bool, theme: &Theme, hit: Hit, hits: &mut Vec<(RectF, Hit)>) {
+        let spec = p.style();
+        let rad = spec.control_radius.min(r.h / 2.0);
         let hov = r.contains(self.pointer.0, self.pointer.1);
         let bg = if primary {
             if hov {
                 Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0xFF)
             } else {
-                Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0xDC)
+                Rgba(theme.accent.0, theme.accent.1, theme.accent.2, if spec.solid_active { 0xFF } else { 0xDC })
             }
         } else if hov {
-            Rgba(theme.text.0, theme.text.1, theme.text.2, 0x20)
+            theme.text.with_alpha(0x1A)
+        } else if matches!(spec.style, VisualStyle::Hardware | VisualStyle::Zen) {
+            p.well_bg()
         } else {
-            Rgba(theme.text.0, theme.text.1, theme.text.2, 0x12)
+            theme.text.with_alpha(0x12)
         };
-        let fg = if primary && is_light_color(theme.accent) {
-            Rgba(0x12, 0x14, 0x1C, 0xFF)
-        } else if primary {
-            Rgba(0xFF, 0xFF, 0xFF, 0xFF)
-        } else {
-            theme.text
-        };
-        p.round_rect(r, r.h / 2.0, bg);
-        p.text(label, r, &TextStyle { size: 12.2, weight: 600, color: fg, align: Align::Center, ..TextStyle::default() });
+        let fg = if primary { p.ink_on(theme.accent) } else { theme.text };
+        p.round_rect(r, rad, bg);
+        if !primary {
+            let bcol = match spec.style {
+                VisualStyle::Hardware | VisualStyle::Zen => Some(p.inner_border()),
+                VisualStyle::Spatial => Some(p.inner_border()),
+                VisualStyle::Obsidian => None,
+            };
+            if let Some(c) = bcol {
+                p.round_rect_stroke(r, rad, 1.0, c);
+            }
+        }
+        let disp = if spec.uppercase_labels { label.to_uppercase() } else { label.to_string() };
+        p.text(&disp, r, &TextStyle { size: 12.2, weight: 600, color: fg, align: Align::Center, ..TextStyle::default() });
         hits.push((r, hit));
     }
 }

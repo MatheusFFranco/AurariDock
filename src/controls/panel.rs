@@ -955,8 +955,7 @@ fn draw_row(p: &mut Painter, r: RectF, row: &DetailRow, hits: &mut Vec<HitRegion
 }
 
 fn card(p: &mut Painter, r: RectF) {
-    let c = p.theme.text;
-    p.round_rect(r, CARD_RADIUS, fade(c, 0x12));
+    p.panel_card(r);
 }
 
 /// Clamps scrolled hit regions vertically to `view` and drops any scrolled out

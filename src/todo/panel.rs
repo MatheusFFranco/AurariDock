@@ -60,9 +60,6 @@ pub struct TodoPanel {
     over_list: bool,
 }
 
-fn faint(c: Rgba, a: u8) -> Rgba {
-    Rgba(c.0, c.1, c.2, a)
-}
 
 impl TodoPanel {
     pub fn new() -> Self {
@@ -117,7 +114,18 @@ impl TodoPanel {
 
     fn draw_write(&self, p: &mut Painter, r: RectF, now: i64, hits: &mut Vec<HitRegion>) {
         let theme = p.theme.clone();
-        p.round_rect(r, r.h / 2.0, faint(theme.text, if self.field.active() { 0x2A } else { 0x17 }));
+        let spec = p.style();
+        let rad = spec.control_radius.min(r.h / 2.0);
+        if spec.style == crate::config::VisualStyle::Obsidian {
+            p.round_rect(r, rad, theme.text.with_alpha(if self.field.active() { 0x2A } else { 0x17 }));
+        } else {
+            p.round_rect(r, rad, spec.well_bg);
+            if spec.style == crate::config::VisualStyle::Hardware && self.field.active() {
+                p.round_rect_dashed(r, rad, 1.0, theme.accent);
+            } else {
+                p.round_rect_stroke(r, rad, 1.0, if self.field.active() { theme.accent } else { spec.inner_border });
+            }
+        }
         p.icon(GLYPH_ADD, RectF { x: r.x + 10.0, w: 14.0, ..r }, 10.0, theme.accent);
         // While typing, the day that is understood shows at the end.
         let when = parse(&self.field.text, now).and_then(|(_, due)| due).filter(|_| self.field.active()).map(|at| format!("{}  ·  Enter", when_text(at, now)));
@@ -164,8 +172,8 @@ impl TodoPanel {
         hits.push(HitRegion { rect: fold, action: Action::Todo(TodoAction::ShowDone), drag: false });
         if self.show_done {
             let b = RectF { x: row.x + row.w - 70.0, y: row.y + 3.0, w: 66.0, h: row.h - 6.0 };
-            p.round_rect(b, b.h / 2.0, faint(theme.text, 0x1C));
-            p.text(tr("Clear"), b, &TextStyle { size: 11.5, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() });
+            p.panel_button(b, false);
+            p.text(tr("Clear"), b, &TextStyle { size: 11.5, weight: 600, color: p.panel_button_ink(false), align: Align::Center, ..TextStyle::default() });
             hits.push(HitRegion { rect: RectF { y: seen.y.max(b.y), h: b.h.min(seen.h), ..b }, action: Action::Todo(TodoAction::ClearDone), drag: false });
         }
     }

@@ -303,6 +303,7 @@ impl IslandVisual {
         if self.last_backdrop == Some(mode)
             && let Some(brush) = &self.tint_brush
         {
+            let _ = self.shoulders.refresh_stroke();
             let anim = c.CreateColorKeyFrameAnimation()?;
             let ease = c.CreateCubicBezierEasingFunction(Vector2 { x: 0.22, y: 1.0 }, Vector2 { x: 0.36, y: 1.0 })?;
             anim.InsertKeyFrameWithEasingFunction(1.0, target_col, &ease)?;
@@ -340,6 +341,7 @@ impl IslandVisual {
             }
         }
         self.last_backdrop = Some(mode);
+        let _ = self.shoulders.refresh_stroke();
         Ok(())
     }
 

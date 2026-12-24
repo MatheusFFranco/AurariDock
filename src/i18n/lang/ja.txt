@@ -229,6 +229,7 @@ Disconnected	切断されました
 Disconnected from Google Calendar.	Disconnected from Google Calendar.
 Display	ディスプレイ
 Display brightness level with interactive slider panel	スライダーパネル付き画面明るさ
+Distinct look for the dock, island and windows	Dock、アイランド、ウィンドウの固有ビジュアル
 Divider	区切り線
 Do Not Disturb	応答不可
 Dock widgets	Dock ウィジェット
@@ -995,6 +996,7 @@ Visual dot progress for the day, month or year	日・月・年の経過をドッ
 Visual dot progress of the current day	Visual dot progress of the current day
 Visual dot progress of the current month	Visual dot progress of the current month
 Visual dot progress of the current year	Visual dot progress of the current year
+Visual style	ビジュアルスタイル
 Voice access	音声アクセス
 Volume	音量
 Volume bar and one-click audio output switcher	音量バーとワンクリック出力デバイス切替
@@ -1128,3 +1130,8 @@ there is no app to update	更新するアプリがありません
 {}h	{}時間
 {}m	{}分
 ↑↓ Navigate  ·  Enter Run  ·  Ctrl+K Actions  ·  n Note  ·  pc System  ·  > Commands  ·  Esc Close	↑↓ 移動  ·  Enter 実行  ·  Ctrl+K アクション  ·  n ノート  ·  pc システム  ·  > コマンド  ·  Esc 閉じる
+Center	中央
+Focus shield	集中シールド
+Maximize	最大化
+Snap active window to halves, quarters or center	アクティブウィンドウを左右半分・四隅・中央に配置
+Window snap	ウィンドウスナップ

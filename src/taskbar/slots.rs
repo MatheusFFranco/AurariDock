@@ -72,6 +72,7 @@ pub enum WidgetId {
     ColorPicker,
     PixelRuler,
     Studio,
+    WindowSnap,
     // Clocks (11)
     Clock,
     FlipClock,
@@ -178,6 +179,7 @@ pub const CATALOG: &[SlotMeta] = &[
     SlotMeta { key: "color_picker", id: WidgetId::ColorPicker, category: SlotCategory::AppsFiles, title: k!("Color picker"), desc: k!("Pick any screen pixel as HEX/RGB with magnifier loupe") },
     SlotMeta { key: "pixel_ruler", id: WidgetId::PixelRuler, category: SlotCategory::AppsFiles, title: k!("Pixel ruler"), desc: k!("Measure distances and boxes in pixels across the screen") },
     SlotMeta { key: "studio", id: WidgetId::Studio, category: SlotCategory::AppsFiles, title: k!("Aurari Studio"), desc: k!("Quick launcher for notes, Canvas boards and Graph view") },
+    SlotMeta { key: "window_snap", id: WidgetId::WindowSnap, category: SlotCategory::AppsFiles, title: k!("Window snap"), desc: k!("Snap active window to halves, quarters or center") },
     SlotMeta { key: "divider", id: WidgetId::Divider, category: SlotCategory::AppsFiles, title: k!("Divider"), desc: k!("Thin visual separator line between dock widgets") },
     // --- Clocks ---
     SlotMeta { key: "clock", id: WidgetId::Clock, category: SlotCategory::Clocks, title: k!("Digital clock"), desc: k!("Crisp digital time and short date pill") },
@@ -280,6 +282,7 @@ impl WidgetId {
             "color_picker" | "eyedropper" | "color" => Some(WidgetId::ColorPicker),
             "pixel_ruler" | "ruler" | "measure" => Some(WidgetId::PixelRuler),
             "studio" | "aurari_studio" => Some(WidgetId::Studio),
+            "window_snap" | "snap" => Some(WidgetId::WindowSnap),
             "clipboard" | "snippets" | "clip" => Some(WidgetId::Clipboard),
             "divider" | "sep" | "|" => Some(WidgetId::Divider),
             _ => None,
@@ -491,6 +494,7 @@ pub fn measure_slot(slot: &SlotSpec, data: &WidgetData, vertical: bool) -> f32 {
         WidgetId::ColorPicker => 48.0,
         WidgetId::PixelRuler => 36.0,
         WidgetId::Studio => 68.0,
+        WidgetId::WindowSnap => 36.0,
         WidgetId::Clipboard => 48.0,
         WidgetId::Media => if data.media.is_some() { 134.0 } else { 38.0 },
         WidgetId::MediaCompact => if data.media.is_some() { 92.0 } else { 36.0 },
@@ -581,34 +585,46 @@ pub fn paint_pill_frame(p: &mut Painter, pill: RectF, theme: &Theme) {
 /// Paints the pill container with an optional accented active rim/tint when its popover is open.
 pub fn paint_pill_frame_active(p: &mut Painter, pill: RectF, theme: &Theme, active: bool, accent: Rgba) {
     let dark = u16::from(theme.text.0) + u16::from(theme.text.1) + u16::from(theme.text.2) > 380;
+    let spec = p.style();
+    let r = spec.pill_radius.min(pill.h / 2.0);
     let fill = if active {
-        Rgba(accent.0, accent.1, accent.2, 0x22)
+        if spec.solid_active {
+            accent
+        } else {
+            Rgba(accent.0, accent.1, accent.2, 0x22)
+        }
+    } else if spec.style == crate::config::VisualStyle::Hardware || spec.style == crate::config::VisualStyle::Zen {
+        p.well_bg()
+    } else if spec.style == crate::config::VisualStyle::Spatial {
+        if dark { Rgba(0xFF, 0xFF, 0xFF, 0x10) } else { Rgba(0x00, 0x00, 0x00, 0x0A) }
     } else if dark {
         Rgba(0x00, 0x00, 0x00, 0x36)
     } else {
         Rgba(0xFF, 0xFF, 0xFF, 0x56)
     };
-    let r = 9.0_f32.min(pill.h / 2.0);
-    // Subtle dark outer hairline keeps floating pills crisp over bright wallpapers.
-    let outer = RectF { x: pill.x - 0.5, y: pill.y - 0.5, w: pill.w + 1.0, h: pill.h + 1.0 };
-    p.round_rect_stroke(outer, (r + 0.5).min(outer.h / 2.0), 0.75, Rgba(0, 0, 0, if dark { 0x36 } else { 0x16 }));
+    if spec.style == crate::config::VisualStyle::Obsidian {
+        let outer = RectF { x: pill.x - 0.5, y: pill.y - 0.5, w: pill.w + 1.0, h: pill.h + 1.0 };
+        p.round_rect_stroke(outer, (r + 0.5).min(outer.h / 2.0), 0.75, Rgba(0, 0, 0, if dark { 0x36 } else { 0x16 }));
+    }
     p.round_rect(pill, r, fill);
-    // Crisp top specular highlight limited to the top 45% of pill height.
-    p.sheen(RectF { h: (pill.h * 0.45).max(4.0), ..pill }, r, theme.text, if dark { 0x18 } else { 0x2C });
+    if spec.sheen_alpha > 0 && !active {
+        p.sheen(RectF { h: (pill.h * 0.45).max(4.0), ..pill }, r, theme.text, if dark { 0x18 } else { 0x2C });
+    }
     let rim = if active {
-        Rgba(accent.0, accent.1, accent.2, 0xAA)
+        if spec.solid_active { accent } else { Rgba(accent.0, accent.1, accent.2, 0xAA) }
     } else {
-        Rgba(theme.text.0, theme.text.1, theme.text.2, if dark { 0x24 } else { 0x22 })
+        p.inner_border()
     };
     p.round_rect_stroke(pill, r, if active { 1.1 } else { 0.85 }, rim);
 }
 
 /// Soft radial accent aura strictly bounded to the pill's rounded corners (zero bleed).
 pub fn paint_pill_glow(p: &mut Painter, pill: RectF, color: Rgba, alpha: u8) {
-    if alpha == 0 {
+    let spec = p.style();
+    if alpha == 0 || !spec.corner_halos {
         return;
     }
-    let r = 9.0_f32.min(pill.h / 2.0);
+    let r = spec.pill_radius.min(pill.h / 2.0);
     p.pill_glow(pill, r, Rgba(color.0, color.1, color.2, alpha));
 }
 
@@ -628,10 +644,9 @@ pub fn paint_fitted_badge(p: &mut Painter, pill_right: f32, cy: f32, h: f32, max
 
 /// Crisp high-contrast rounded capsule badge (for unread counters, status tags, etc.).
 pub fn paint_badge_capsule(p: &mut Painter, r: RectF, bg: Rgba, text: &str) {
-    let rad = (r.h / 2.0).min(7.5);
+    let rad = p.style().pill_radius.min(r.h / 2.0).min(7.5);
     p.round_rect(r, rad, bg);
-    let lum = 0.299 * f32::from(bg.0) + 0.587 * f32::from(bg.1) + 0.114 * f32::from(bg.2);
-    let ink = if lum > 152.0 { Rgba(0x10, 0x12, 0x18, 0xFF) } else { Rgba(0xFF, 0xFF, 0xFF, 0xFF) };
+    let ink = p.ink_on(bg);
     let st = crate::ui::painter::TextStyle {
         size: 9.5,
         weight: 700,
@@ -666,6 +681,16 @@ pub fn paint_slot_active(p: &mut Painter, cell: RectF, slot: &SlotSpec, data: &W
     paint_pill_frame_active(p, pill, theme, active, accent);
     let compact = vertical || slot.variant == SlotVariant::IconOnly;
 
+    // Invert inner text/icon ink when Hardware renders a solid accent active pill.
+    let inv_theme = (active && p.style().solid_active).then(|| {
+        let ink = p.ink_on(accent);
+        Theme { text: ink, subtext: ink.with_alpha(0xB8), accent: ink, ..theme.clone() }
+    });
+    let (inner_theme, inner_accent) = match &inv_theme {
+        Some(t) => (t, t.accent),
+        None => (theme, accent),
+    };
+
     match slot.id {
         WidgetId::Clock
         | WidgetId::FlipClock
@@ -677,14 +702,14 @@ pub fn paint_slot_active(p: &mut Painter, cell: RectF, slot: &SlotSpec, data: &W
         | WidgetId::WeekStrip
         | WidgetId::ClockWeather
         | WidgetId::WorldClocks
-        | WidgetId::WorldTime => widgets_clocks::paint_clock(p, pill, slot.id, data, theme, accent, compact),
+        | WidgetId::WorldTime => widgets_clocks::paint_clock(p, pill, slot.id, data, inner_theme, inner_accent, compact),
 
         WidgetId::Weather
         | WidgetId::WeatherDetails
         | WidgetId::TodayForecast
         | WidgetId::WeatherStatus
         | WidgetId::Hourly
-        | WidgetId::SunriseSunset => widgets_weather::paint_weather(p, pill, slot.id, data, theme, accent, compact),
+        | WidgetId::SunriseSunset => widgets_weather::paint_weather(p, pill, slot.id, data, inner_theme, inner_accent, compact),
 
         WidgetId::Pomodoro
         | WidgetId::Timer
@@ -695,9 +720,9 @@ pub fn paint_slot_active(p: &mut Painter, cell: RectF, slot: &SlotSpec, data: &W
         | WidgetId::Currency
         | WidgetId::Calendar
         | WidgetId::Clipboard
-        | WidgetId::Gmail => widgets_prod::paint_prod(p, pill, slot.id, data, theme, accent, compact),
+        | WidgetId::Gmail => widgets_prod::paint_prod(p, pill, slot.id, data, inner_theme, inner_accent, compact),
 
-        _ => widgets_sys::paint_system(p, pill, slot, data, theme, accent, compact),
+        _ => widgets_sys::paint_system(p, pill, slot, data, inner_theme, inner_accent, compact),
     }
 }
 
@@ -725,7 +750,7 @@ mod tests {
         for meta in CATALOG {
             assert_eq!(WidgetId::from_key(meta.key), Some(meta.id), "key {}", meta.key);
         }
-        assert_eq!(CATALOG.len(), 67);
+        assert_eq!(CATALOG.len(), 68);
     }
 
     #[test]

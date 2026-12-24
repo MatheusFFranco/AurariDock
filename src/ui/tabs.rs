@@ -103,25 +103,54 @@ impl TabSlide {
 /// Draws tab icons centred in the top row (the active one bright with a dot
 /// under it) and returns the remaining area.
 pub fn draw_tabs(p: &mut Painter, full: RectF, order: &[PanelId], active: PanelId, marker: Option<Marker>, hits: &mut Vec<HitRegion>) -> RectF {
+    let spec = p.style();
     let (mut x, step) = row(full, order.len());
     let y = full.y + (TAB_ROW_HEIGHT - TAB_SIZE) / 2.0 + 4.0;
     let theme = p.theme.clone();
     let left = x;
+    if spec.style != crate::config::VisualStyle::Obsidian {
+        let bar_h = TAB_ROW_HEIGHT + 2.0;
+        if spec.style == crate::config::VisualStyle::Hardware {
+            p.round_rect(RectF { x: full.x + 1.0, y: full.y + 1.0, w: (full.w - 2.0).max(0.0), h: bar_h - 1.0 }, 0.0, spec.well_bg);
+        }
+        p.round_rect(RectF { x: full.x + 1.0, y: full.y + bar_h, w: (full.w - 2.0).max(0.0), h: 1.0 }, 0.0, spec.inner_border);
+    }
     for (index, &id) in order.iter().enumerate() {
         let r = RectF { x, y, w: step, h: TAB_SIZE };
         let selected = id == active;
-        let color = if selected { theme.text } else { theme.subtext };
-        // The dot's room is below the icon, so the icon's middle is not the cell's.
         let icon = RectF { h: TAB_SIZE - 6.0, ..r };
+        if selected {
+            let pill = RectF { x: icon.x + 2.0, y: icon.y + 1.0, w: (icon.w - 4.0).max(16.0), h: (icon.h - 2.0).max(16.0) };
+            match spec.style {
+                crate::config::VisualStyle::Hardware => p.round_rect(pill, 4.0, theme.accent),
+                crate::config::VisualStyle::Spatial => {
+                    p.round_rect(pill, pill.h * 0.5, Rgba(0xFF, 0xFF, 0xFF, 0x36));
+                    p.round_rect_stroke(pill, pill.h * 0.5, 1.0, Rgba(0xFF, 0xFF, 0xFF, 0x4E));
+                }
+                crate::config::VisualStyle::Zen => {
+                    p.round_rect(pill, 6.0, Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x20));
+                    p.round_rect_stroke(pill, 6.0, 1.0, Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x4D));
+                }
+                crate::config::VisualStyle::Obsidian => {
+                    let dot = marker.unwrap_or_else(|| Marker::resting(index));
+                    let center = left + (dot.slot + 0.5) * step;
+                    let w = 4.0 + 10.0 * dot.stretch;
+                    let rect = RectF { x: center - w / 2.0, y: r.y + TAB_SIZE - 6.0, w, h: 4.0 };
+                    p.round_rect(rect, 1.0 + dot.stretch, theme.accent);
+                }
+            }
+        }
+        let color = if selected {
+            match spec.style {
+                crate::config::VisualStyle::Hardware => Rgba(0x0E, 0x10, 0x17, 0xFF),
+                crate::config::VisualStyle::Zen => theme.accent,
+                _ => theme.text,
+            }
+        } else {
+            theme.subtext
+        };
         p.icon(id.glyph(), icon, 15.0, color);
         p.light_as(RectF { x: icon.x + 1.0, w: icon.w - 2.0, ..icon }, TAB_LIGHT_R);
-        if selected {
-            let dot = marker.unwrap_or_else(|| Marker::resting(index));
-            let center = left + (dot.slot + 0.5) * step;
-            let w = 4.0 + 10.0 * dot.stretch;
-            let rect = RectF { x: center - w / 2.0, y: r.y + TAB_SIZE - 6.0, w, h: 4.0 };
-            p.round_rect(rect, 1.0 + dot.stretch, theme.text);
-        }
         hits.push(HitRegion { rect: r, action: Action::SelectTab(id), drag: false });
         x += step;
     }

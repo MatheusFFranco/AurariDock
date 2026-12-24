@@ -271,6 +271,8 @@ pub struct Bar {
     effective_widgets: Vec<super::slots::SlotSpec>,
     /// Number of promoted tray icons actually shown on this bar (rest spill to `^`).
     shown_tray: usize,
+    /// Whether the overflow chevron was required by the last full responsive layout.
+    effective_chevron: bool,
     /// The strip the dock has along its edge (physical px).
     pub area: RectI,
     /// The strip Windows holds for this dock as an app bar, if any.
@@ -407,6 +409,16 @@ fn flat(full: bool, gap: f32) -> (f32, f32) {
     if full { (0.0, 0.0) } else { (gap, DOCK_RADIUS) }
 }
 
+/// Single-source-of-truth dock corner radius (DIP) shared by compositor clip
+/// geometry (`IslandVisual::set_shape`) and Direct2D surface chrome.
+fn effective_dock_radius(full: bool, across_dip: f32) -> f32 {
+    if full {
+        0.0
+    } else {
+        crate::config::style::current_spec().dock_radius.min(across_dip * 0.5)
+    }
+}
+
 /// `dock` in the window's own coordinates, for the window's region: the
 /// pointer beside the dock goes to what is under it.
 fn region_in(dock: RectI, window: RectI) -> RectI {
@@ -446,6 +458,7 @@ impl Bar {
             pressed: None,
             effective_widgets: Vec::new(),
             shown_tray: 0,
+            effective_chevron: false,
             lens: Lens::default(),
             scene: None,
             area,
@@ -499,12 +512,22 @@ impl Bar {
         flat(self.full, self.gap).0
     }
 
-    fn radius_dip(&self) -> f32 {
-        flat(self.full, self.gap).1
+    fn radius_dip_for(&self, dock: RectI) -> f32 {
+        let across_dip = across(dock, self.side.is_vertical()) as f32 / self.monitor.scale;
+        effective_dock_radius(self.full, across_dip)
     }
 
-    fn radius_px(&self) -> f32 {
-        self.radius_dip() * self.monitor.scale
+    fn radius_px_for(&self, dock: RectI) -> f32 {
+        self.radius_dip_for(dock) * self.monitor.scale
+    }
+
+    /// Re-applies the compositor clip geometry for the current `VisualStyle`
+    /// without moving the dock.
+    pub fn refresh_shape(&mut self) -> Result<()> {
+        let Some(dock) = self.dock else { return Ok(()) };
+        let (r, sh) = (self.radius_px_for(dock), self.shoulder_px());
+        let off = if contains(self.rect, dock) { offset_in(dock, self.rect) } else { ZERO };
+        self.visual.set_shape(size_of_rect(dock), off, r, self.hang, sh, false)
     }
 
     /// The notch's shoulder width at each end (DIP); 0 for an island, and
@@ -562,7 +585,7 @@ impl Bar {
         }
         self.dock = Some(dock);
         self.shrinking = false;
-        let (r, sh) = (self.radius_px(), self.shoulder_px());
+        let (r, sh) = (self.radius_px_for(dock), self.shoulder_px());
         self.visual.set_shape(size_of_rect(dock), offset_in(dock, self.rect), r, self.hang, sh, false)?;
         self.clip(Some(dock));
         Ok(())
@@ -632,7 +655,7 @@ impl Bar {
         self.dock = Some(dock);
         self.shrinking = false;
         self.set_window(dock)?;
-        let (r, sh) = (self.radius_px(), self.shoulder_px());
+        let (r, sh) = (self.radius_px_for(dock), self.shoulder_px());
         self.visual.set_shape(size_of_rect(dock), ZERO, r, self.hang, sh, false)
     }
 
@@ -643,7 +666,7 @@ impl Bar {
             return Ok(());
         }
         self.dock = Some(dock);
-        let (r, hang, sh) = (self.radius_px(), self.hang, self.shoulder_px());
+        let (r, hang, sh) = (self.radius_px_for(dock), self.hang, self.shoulder_px());
         if contains(self.rect, dock) {
             self.shrinking = true;
             // Growing back inside a window kept larger: all of it again.
@@ -684,14 +707,14 @@ impl Bar {
     pub fn draw(&mut self, dev: &RenderDevice, text: &TextCache, theme: &Theme, scene: BarScene) {
         let hover = scene.hover;
         self.scene = Some(scene);
-        self.lay_out();
+        self.lay_out(true);
         self.repaint(dev, text, theme);
         self.show_hover(hover, theme);
     }
 
     /// The next frame of the effect under the pointer.
     pub fn draw_lens(&mut self, dev: &RenderDevice, text: &TextCache, theme: &Theme) {
-        self.lay_out();
+        self.lay_out(false);
         self.repaint(dev, text, theme);
         // The icons moved as they grew: the highlight goes with its own,
         // never staying on the spot it was first put (a fast pointer).
@@ -711,7 +734,9 @@ impl Bar {
     }
 
     /// Puts the dock and its parts where the scene and the lens want them.
-    fn lay_out(&mut self) {
+    /// Pass `compact = true` when scene/size changed; `false` during 60 FPS lens ticks
+    /// to reuse cached 3-tier responsive compaction results with minimal allocations.
+    fn lay_out(&mut self, compact: bool) {
         let Some(scene) = &self.scene else { return };
         let s = self.monitor.scale;
         let vertical = self.side.is_vertical();
@@ -757,37 +782,47 @@ impl Bar {
             eff.iter().map(|slot| super::slots::measure_slot(slot, &scene.widget_data, vertical)).collect()
         };
 
-        // 3-tier responsive compaction so widgets, tray, battery & clock never clip off-screen.
-        let mut eff = scene.widgets.clone();
-        let mut shown_tray = scene.tray.len();
-        let mut chevron = orig_chevron;
-        let mut widget_lens = measure_all(&eff);
+        let (eff, shown_tray, chevron, widget_lens) = if compact || (self.effective_widgets.is_empty() && !scene.widgets.is_empty()) {
+            // 3-tier responsive compaction so widgets, tray, battery & clock never clip off-screen.
+            let mut eff = scene.widgets.clone();
+            let mut shown_tray = scene.tray.len();
+            let mut chevron = orig_chevron;
+            let mut widget_lens = measure_all(&eff);
 
-        // Tier 1: downgrade widget variants Default -> Compact -> IconOnly.
-        if !fits_with(self.thick, swell, span, vertical, button, scene, &widget_lens, shown_tray, chevron, min_apps) {
-            for slot in &mut eff {
-                if slot.variant == super::slots::SlotVariant::Default {
-                    slot.variant = super::slots::SlotVariant::Compact;
+            // Tier 1: downgrade widget variants Default -> Compact -> IconOnly.
+            if !fits_with(self.thick, swell, span, vertical, button, scene, &widget_lens, shown_tray, chevron, min_apps) {
+                for slot in &mut eff {
+                    if slot.variant == super::slots::SlotVariant::Default {
+                        slot.variant = super::slots::SlotVariant::Compact;
+                    }
                 }
+                widget_lens = measure_all(&eff);
             }
-            widget_lens = measure_all(&eff);
-        }
-        if !fits_with(self.thick, swell, span, vertical, button, scene, &widget_lens, shown_tray, chevron, min_apps) {
-            for slot in &mut eff {
-                slot.variant = super::slots::SlotVariant::IconOnly;
+            if !fits_with(self.thick, swell, span, vertical, button, scene, &widget_lens, shown_tray, chevron, min_apps) {
+                for slot in &mut eff {
+                    slot.variant = super::slots::SlotVariant::IconOnly;
+                }
+                widget_lens = measure_all(&eff);
             }
-            widget_lens = measure_all(&eff);
-        }
-        // Tier 2: spill excess promoted tray icons into the `^` overflow chevron.
-        while !fits_with(self.thick, swell, span, vertical, button, scene, &widget_lens, shown_tray, chevron, min_apps) && shown_tray > 0 {
-            shown_tray -= 1;
-            chevron = true;
-        }
-        // Tier 3: if still overflowing with 0 apps guaranteed, trim trailing widgets.
-        while !fits_with(self.thick, swell, span, vertical, button, scene, &widget_lens, shown_tray, chevron, 0) && !eff.is_empty() {
-            eff.pop();
-            widget_lens.pop();
-        }
+            // Tier 2: spill excess promoted tray icons into the `^` overflow chevron.
+            while !fits_with(self.thick, swell, span, vertical, button, scene, &widget_lens, shown_tray, chevron, min_apps) && shown_tray > 0 {
+                shown_tray -= 1;
+                chevron = true;
+            }
+            // Tier 3: if still overflowing with 0 apps guaranteed, trim trailing widgets.
+            while !fits_with(self.thick, swell, span, vertical, button, scene, &widget_lens, shown_tray, chevron, 0) && !eff.is_empty() {
+                eff.pop();
+                widget_lens.pop();
+            }
+            self.effective_widgets = eff.clone();
+            self.shown_tray = shown_tray;
+            self.effective_chevron = chevron;
+            (eff, shown_tray, chevron, widget_lens)
+        } else {
+            let widget_lens = measure_all(&self.effective_widgets);
+            (Vec::new(), self.shown_tray, self.effective_chevron, widget_lens)
+        };
+        let _ = eff;
 
         let contents = Contents {
             no_start: !scene.start,
@@ -808,8 +843,6 @@ impl Bar {
         };
         let parts = layout_dock(self.thick + swell, span, vertical, contents, button);
         let parts = if self.full { stretch(&parts, span, vertical) } else { parts };
-        self.effective_widgets = eff;
-        self.shown_tray = shown_tray;
         let dock = self.dock_for(parts.len, swell);
         let rest = self.dock_for(parts.len, rest_swell());
         self.rest = Some(rest);
@@ -840,7 +873,7 @@ impl Bar {
         } else {
             self.clip(None);
         }
-        let (r, sh) = (self.radius_px(), self.shoulder_px());
+        let (r, sh) = (self.radius_px_for(dock), self.shoulder_px());
         self.visual.set_shape(size_of_rect(dock), offset_in(dock, window), r, self.hang, sh, false)
     }
 
@@ -856,7 +889,17 @@ impl Bar {
             w: dock.width() as f32 / s - 2.0 * dx,
             h: dock.height() as f32 / s - 2.0 * dy,
         };
-        let look = Look { theme, side: self.side, lens: self.lens, hair: 1.0 / s, icons: self.icons, radius: self.radius_dip(), pressed: self.pressed };
+        let look = Look {
+            theme,
+            side: self.side,
+            lens: self.lens,
+            hair: 1.0 / s,
+            icons: self.icons,
+            radius: self.radius_dip_for(dock),
+            hang: self.hang,
+            shoulder: self.shoulder(),
+            pressed: self.pressed,
+        };
         let eff_widgets = &self.effective_widgets;
         let res = draw_on(self.visual.content_surface(), &dev.dwrite, text, theme, s, |p| paint(p, &self.parts, body, scene, eff_widgets, &look));
         if let Err(e) = res {
@@ -1058,6 +1101,8 @@ struct Look<'a> {
     icons: f32,
     /// Its corners (DIP): square while it lies flat.
     radius: f32,
+    hang: Option<crate::render::shoulder::Edge>,
+    shoulder: f32,
     /// Part held down right now for subtle press squish.
     pressed: Option<BarHit>,
 }
@@ -1103,8 +1148,13 @@ pub fn paint_preview(p: &mut Painter, rect: RectF, theme: &Theme, scene: &BarSce
     let parts = parts.moved(body.x, body.y);
 
     // Glass body fill (respects ThemeTokens tint & opacity).
+    let eff_r = if radius > 0.0 {
+        crate::config::tokens::get().dock_radius.unwrap_or(p.style().dock_radius).min(body.h * 0.5)
+    } else {
+        0.0
+    };
     let fill = Rgba(theme.tint.0, theme.tint.1, theme.tint.2, theme.tint.3.max(0xC8));
-    p.round_rect(body, radius, fill);
+    p.round_rect(body, eff_r, fill);
 
     let look = Look {
         theme,
@@ -1112,7 +1162,9 @@ pub fn paint_preview(p: &mut Painter, rect: RectF, theme: &Theme, scene: &BarSce
         lens: Lens::default(),
         hair: 1.0,
         icons: 1.0,
-        radius,
+        radius: eff_r,
+        hang: None,
+        shoulder: 0.0,
         pressed: None,
     };
     paint(p, &parts, body, scene, &scene.widgets, &look);
@@ -1120,17 +1172,17 @@ pub fn paint_preview(p: &mut Painter, rect: RectF, theme: &Theme, scene: &BarSce
 
 fn paint(p: &mut Painter, parts: &DockParts, body: RectF, scene: &BarScene, eff_widgets: &[super::slots::SlotSpec], look: &Look) {
     let (theme, side, hair) = (look.theme, look.side, look.hair);
-    // Subtle Liquid Glass surface finish for floating island docks.
-    if look.radius > 0.0 {
-        if !side.is_vertical() {
-            p.sheen(RectF { h: (body.h * 0.42).min(18.0), ..body }, look.radius, Rgba(0xFF, 0xFF, 0xFF, 0xFF), 0x0A);
-        }
-        p.round_rect_stroke(body, look.radius, hair, Rgba(0xFF, 0xFF, 0xFF, 0x16));
+    let spec = p.style();
+    let eff_r = if look.radius > 0.0 { look.radius.min(body.w.min(body.h) * 0.5) } else { 0.0 };
+    if eff_r > 0.0 {
+        p.draw_surface_chrome_hanging(body, eff_r, scene.accent, look.hang, look.shoulder);
     }
-    // The glass catches the light on the side facing the middle of the
-    // screen; the light follows the corners round and dies away there.
-    let (lit, dark) = (rim_point(body, 0.0, 0.0, side), rim_point(body, look.radius, 0.0, side));
-    p.fading_stroke(&rim_path(body, look.radius, hair / 2.0, side), hair, RIM, lit, dark);
+    if spec.style == crate::config::VisualStyle::Obsidian && look.hang.is_none() {
+        // The glass catches the light on the side facing the middle of the
+        // screen; the light follows the corners round and dies away there.
+        let (lit, dark) = (rim_point(body, 0.0, 0.0, side), rim_point(body, eff_r, 0.0, side));
+        p.fading_stroke(&rim_path(body, eff_r, hair / 2.0, side), hair, RIM, lit, dark);
+    }
     if has_room(parts.start) {
         let press_k = if look.pressed == Some(BarHit::Start) { 0.92 } else { 1.0 };
         windows_logo(p, parts.start, logo_colours(scene.start_logo, scene.accent), look.zoom(parts.start) * press_k);
@@ -1247,7 +1299,8 @@ fn task(p: &mut Painter, cell: RectF, t: &TaskCell, accent: Rgba, look: &Look, i
     };
     let zoom = look.zoom(cell) * if is_pressed { 0.92 } else { 1.0 };
     if let Some(c) = back {
-        p.round_rect(highlight_rect(cell, side, zoom), HIGHLIGHT_RADIUS * zoom, c);
+        let hr = p.style().control_radius.min(HIGHLIGHT_RADIUS * zoom);
+        p.round_rect(highlight_rect(cell, side, zoom), hr, c);
     }
     let icon = centred(cell, ICON * zoom);
     match (&t.icon, &t.large) {
@@ -1264,7 +1317,7 @@ fn task(p: &mut Painter, cell: RectF, t: &TaskCell, accent: Rgba, look: &Look, i
     if t.running {
         let c = if t.active { accent } else { theme.subtext };
         let pill = pill_rect(cell, side, t.active, zoom);
-        if t.active {
+        if t.active && p.style().corner_halos {
             p.glow(pill.x + pill.w / 2.0, pill.y + pill.h / 2.0, 10.0, Rgba(accent.0, accent.1, accent.2, 0x60));
         }
         p.round_rect(pill, PILL_THICK / 2.0, c);
@@ -1746,7 +1799,7 @@ mod tests {
                 desktop: true,
                 desktop_line: true,
             };
-            let look = Look { theme: &theme, side: Side::Bottom, lens, hair: 0.5, icons: 1.0, radius: DOCK_RADIUS, pressed: None };
+            let look = Look { theme: &theme, side: Side::Bottom, lens, hair: 0.5, icons: 1.0, radius: DOCK_RADIUS, hang: None, shoulder: 0.0, pressed: None };
             paint(p, &parts, RectF { x: 0.0, y: h - thick, w, h: thick }, &scene, &scene.widgets, &look);
         });
     }

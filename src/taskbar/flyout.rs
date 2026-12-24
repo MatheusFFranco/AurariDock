@@ -28,8 +28,12 @@ use crate::ui::painter::{Painter, TextCache, draw_on};
 
 pub const CLASS: PCWSTR = w!("AurariDockFlyout");
 
+/// Corner radius (DIP) shared by flyout/popover compositor clip and drawn surface chrome.
+pub fn radius_dip() -> f32 {
+    crate::config::style::current_spec().popup_radius.min(14.0)
+}
+
 /// Corner radius and the gap from the dock (DIP).
-const RADIUS: f32 = 12.0;
 const GAP: f32 = 8.0;
 /// A second click on the button that opened it, this soon after it
 /// closed, means "close", not "open again" (ms).
@@ -325,7 +329,7 @@ impl Flyout {
             visual.set_theme(theme)?;
             visual.resize_content(dev, w as f32, h as f32)?;
             let size = Vector2 { x: w as f32, y: h as f32 };
-            visual.set_shape(size, Vector2 { x: 0.0, y: 0.0 }, RADIUS * s, None, 0.0, false)?;
+            visual.set_shape(size, Vector2 { x: 0.0, y: 0.0 }, radius_dip() * s, None, 0.0, false)?;
             Ok(visual)
         })();
         match built {
@@ -370,7 +374,8 @@ impl Flyout {
         let px = r.map(|r| RectF { x: r.x * s, y: r.y * s, w: r.w * s, h: r.h * s });
         let c = Rgba(theme.text.0, theme.text.1, theme.text.2, HOVER_ALPHA);
         // Smooth gliding spring highlight between flyout & popover items.
-        if let Err(e) = self.visual.set_highlight(px, HOVER_RADIUS * s, c) {
+        let hover_r = crate::config::style::current_spec().control_radius.min(HOVER_RADIUS);
+        if let Err(e) = self.visual.set_highlight(px, hover_r * s, c) {
             crate::log::debug(&format!("taskbar flyout hover failed: {e}"));
         }
     }

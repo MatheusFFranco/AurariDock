@@ -34,7 +34,7 @@ pub enum InlineSpan {
 pub enum MdBlock {
     Heading { level: u8, text: String },
     Paragraph(Vec<InlineSpan>),
-    Bullet { indent: u8, checked: Option<bool>, spans: Vec<InlineSpan> },
+    Bullet { line_idx: usize, indent: u8, checked: Option<bool>, spans: Vec<InlineSpan> },
     Quote(String),
     CodeBlock { lang: String, code: String },
     Embed { target: String, alt: Option<String> },
@@ -169,9 +169,9 @@ pub fn parse_markdown(input: &str) -> ParsedMd {
             }
             if !text_parts.is_empty() {
                 let joined = text_parts.join(" ");
-                out.blocks.push(MdBlock::Bullet { indent, checked, spans: parse_inlines(&joined) });
+                out.blocks.push(MdBlock::Bullet { line_idx: i, indent, checked, spans: parse_inlines(&joined) });
             } else if embeds.is_empty() {
-                out.blocks.push(MdBlock::Bullet { indent, checked, spans: parse_inlines(content) });
+                out.blocks.push(MdBlock::Bullet { line_idx: i, indent, checked, spans: parse_inlines(content) });
             }
             for (target, alt) in embeds {
                 push_unique(&mut out.embeds, target.clone());
@@ -711,4 +711,80 @@ let fake = "[[NotALink]] #not_a_tag";
         assert!(p.blocks.iter().any(|b| matches!(b, MdBlock::Bullet { .. })));
         assert!(!p.excerpt.contains("img1.png"));
     }
+
+    #[test]
+    fn toggle_checkbox_line_flips_task_and_preserves_endings() {
+        let lf = "# Tasks\n- [ ] First\n  - [X] Nested\n- Plain item\n";
+        let t1 = toggle_checkbox_line(lf, 1).unwrap();
+        assert_eq!(t1, "# Tasks\n- [x] First\n  - [X] Nested\n- Plain item\n");
+        let t2 = toggle_checkbox_line(&t1, 1).unwrap();
+        assert_eq!(t2, lf);
+        let t3 = toggle_checkbox_line(lf, 2).unwrap();
+        assert_eq!(t3, "# Tasks\n- [ ] First\n  - [ ] Nested\n- Plain item\n");
+        assert!(toggle_checkbox_line(lf, 3).is_none());
+        assert!(toggle_checkbox_line(lf, 99).is_none());
+
+        let crlf = "1. [ ] Numbered\r\n* [x] Star";
+        assert_eq!(toggle_checkbox_line(crlf, 0).unwrap(), "1. [x] Numbered\r\n* [x] Star");
+        assert_eq!(toggle_checkbox_line(crlf, 1).unwrap(), "1. [ ] Numbered\r\n* [ ] Star");
+    }
+}
+
+/// Toggles a Markdown task checkbox (`[ ]` <-> `[x]`) on 0-based `line_idx`, preserving line endings.
+pub fn toggle_checkbox_line(input: &str, line_idx: usize) -> Option<String> {
+    let mut parts: Vec<String> = input.split_inclusive('\n').map(String::from).collect();
+    let seg = parts.get_mut(line_idx)?;
+    let (body, ending) = if let Some(b) = seg.strip_suffix("\r\n") {
+        (b, "\r\n")
+    } else if let Some(b) = seg.strip_suffix('\n') {
+        (b, "\n")
+    } else {
+        (seg.as_str(), "")
+    };
+
+    let bytes = body.as_bytes();
+    let mut pos = 0usize;
+    while pos < bytes.len() && matches!(bytes[pos], b' ' | b'\t') {
+        pos += 1;
+    }
+    if pos >= bytes.len() {
+        return None;
+    }
+    // Bullet marker (`-`, `*`, `+`) or numbered list (`12.`)
+    if matches!(bytes[pos], b'-' | b'*' | b'+') {
+        pos += 1;
+    } else if bytes[pos].is_ascii_digit() {
+        while pos < bytes.len() && bytes[pos].is_ascii_digit() {
+            pos += 1;
+        }
+        if bytes.get(pos) != Some(&b'.') {
+            return None;
+        }
+        pos += 1;
+    } else {
+        return None;
+    }
+    // At least one space/tab after marker
+    let sp = pos;
+    while pos < bytes.len() && matches!(bytes[pos], b' ' | b'\t') {
+        pos += 1;
+    }
+    if pos == sp || pos + 3 > bytes.len() {
+        return None;
+    }
+    if bytes[pos] != b'[' || bytes[pos + 2] != b']' {
+        return None;
+    }
+    let repl = match bytes[pos + 1] {
+        b' ' => "x",
+        b'x' | b'X' => " ",
+        _ => return None,
+    };
+    let mut updated = String::with_capacity(seg.len());
+    updated.push_str(&body[..pos + 1]);
+    updated.push_str(repl);
+    updated.push_str(&body[pos + 2..]);
+    updated.push_str(ending);
+    *seg = updated;
+    Some(parts.concat())
 }

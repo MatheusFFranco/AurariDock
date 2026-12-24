@@ -243,9 +243,6 @@ struct Tile<'a> {
     color: Rgba,
 }
 
-fn faint(c: Rgba, a: u8) -> Rgba {
-    Rgba(c.0, c.1, c.2, a)
-}
 
 /// The text size for a value `w` wide at `TILE_VALUE`, to fit into `room`.
 fn value_size(w: f32, room: f32) -> f32 {
@@ -254,7 +251,7 @@ fn value_size(w: f32, room: f32) -> f32 {
 
 fn draw_tile(p: &mut Painter, r: RectF, t: &Tile) {
     let theme = p.theme.clone();
-    p.round_rect(r, 10.0, faint(theme.text, 0x12));
+    p.panel_card(r);
     let line = RectF { x: r.x + 9.0, y: r.y + 4.0, w: r.w - 18.0, h: 16.0 };
     let label = TextStyle { size: 10.0, weight: 600, color: theme.subtext, ..TextStyle::default() };
     p.text(t.label, line, &label);
@@ -288,7 +285,7 @@ impl TaskPanel {
         let theme = p.theme.clone();
         let find = RectF { w: FIND_W, ..r };
         let shade = if self.find.active() { 0x2A } else { 0x14 };
-        p.round_rect(find, r.h / 2.0, faint(theme.text, shade));
+        p.round_rect(find, r.h / 2.0, theme.text.with_alpha(shade));
         p.icon(GLYPH_FIND, RectF { x: find.x + 4.0, w: 14.0, ..find }, 9.0, theme.subtext);
         self.find.draw(p, RectF { x: find.x + 20.0, w: find.w - 26.0, ..find }, tr("Find an app"), 11.0);
         hits.push(HitRegion { rect: find, action: Action::Task(TaskAction::Find), drag: false });
@@ -304,7 +301,7 @@ impl TaskPanel {
             let pill = RectF { x, y: r.y, w, h: r.h };
             let on = sort == by;
             if on {
-                p.round_rect(pill, r.h / 2.0, faint(theme.accent, 0x33));
+                p.round_rect(pill, r.h / 2.0, theme.accent.with_alpha(0x33));
             }
             let c = if on { theme.accent } else { theme.subtext };
             let st = TextStyle { size: 10.5, weight: 600, color: c, align: Align::Center, ..TextStyle::default() };
@@ -318,7 +315,7 @@ impl TaskPanel {
         let theme = p.theme.clone();
         let ending = endtask::target(&self.end) == Some(row.key.as_str());
         if ending {
-            p.round_rect(r, 7.0, faint(C_DANGER, 0x26));
+            p.round_rect(r, 7.0, C_DANGER.with_alpha(0x26));
         }
         let icon = RectF { x: r.x + 4.0, y: r.y + (r.h - ICON) / 2.0, w: ICON, h: ICON };
         match row.exe_path.as_ref().and_then(|p| self.icons.get(p)).and_then(Option::as_ref) {
@@ -343,7 +340,7 @@ impl TaskPanel {
             let st = TextStyle { size: 9.5, weight: 600, color: theme.subtext, align: Align::Center, ..TextStyle::default() };
             p.text(tr("admin"), end, &st);
         } else if !row.protected {
-            p.round_rect(end, 7.0, faint(theme.text, 0x10));
+            p.round_rect(end, 7.0, theme.text.with_alpha(0x10));
             p.icon(GLYPH_CLOSE, end, 9.0, theme.subtext);
             hits.push(HitRegion { rect: end, action: Action::Task(TaskAction::End(row.key.clone())), drag: false });
         }
@@ -362,7 +359,7 @@ impl TaskPanel {
             let st = TextStyle { size: 11.0, weight: 600, color: fg, align: Align::Center, ..TextStyle::default() };
             p.text(label, rect, &st);
         };
-        pill(p, cancel, tr("Cancel"), faint(theme.text, 0x1A), theme.text);
+        pill(p, cancel, tr("Cancel"), theme.text.with_alpha(0x1A), theme.text);
         hits.push(HitRegion { rect: cancel, action: Action::Task(TaskAction::Cancel), drag: false });
         let main = |w: f32| RectF { x: cancel.x - 6.0 - w, w, ..cancel };
         match &self.end {

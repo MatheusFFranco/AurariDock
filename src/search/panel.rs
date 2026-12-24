@@ -12,7 +12,7 @@ use super::shell::{Shell, show_in_folder};
 use super::{AppItem, Found, News, Target, rank};
 use crate::clipboard::snippets::{self, Snippet};
 use crate::clipboard::watch::{Payload, write};
-use crate::config::{Rgba, data_dir};
+use crate::config::data_dir;
 use crate::controls::system;
 use crate::events::AppEvent;
 use crate::i18n::tr;
@@ -95,9 +95,6 @@ pub struct SearchPanel {
     snippets: Vec<Snippet>,
 }
 
-fn faint(c: Rgba, a: u8) -> Rgba {
-    Rgba(c.0, c.1, c.2, a)
-}
 
 /// How many recent rows fit in `room`, and how tall each is so that
 /// they fill it with no gap under the last one.
@@ -304,25 +301,29 @@ impl SearchPanel {
         let theme = p.theme.clone();
         let f = &self.found[i];
         let here = i == self.selected && !self.waits_for_word();
+        let spec = p.style();
+        let row_r = spec.control_radius.min(9.0);
         if here {
-            p.round_rect(r, 9.0, faint(theme.text, 0x1C));
+            p.round_rect(r, row_r, p.active_fill());
         }
+        let fg = if here { p.active_ink() } else { theme.text };
+        let sub_fg = if here && spec.solid_active { p.active_ink() } else { theme.subtext };
         let x = self.draw_icon(p, r, f);
         hits.push(HitRegion { rect: r, action: Action::Search(SearchAction::Open(i)), drag: false });
         let mut right = r.x + r.w - 10.0;
         if here && matches!(f.target, Target::File(_)) {
             let b = RectF { x: right - SHOW_W + 4.0, y: r.y, w: SHOW_W, h: r.h };
-            p.icon(GLYPH_FOLDER, b, 13.0, theme.text);
+            p.icon(GLYPH_FOLDER, b, 13.0, fg);
             hits.push(HitRegion { rect: b, action: Action::Search(SearchAction::Show(i)), drag: false });
             right = b.x - 4.0;
         }
-        let name_st = TextStyle { size: 13.0, weight: if here { 600 } else { 400 }, color: theme.text, ..TextStyle::default() };
+        let name_st = TextStyle { size: 13.0, weight: if here { 600 } else { 400 }, color: fg, ..TextStyle::default() };
         let name_w = if f.detail.is_empty() { right - x } else { (right - x - DETAIL_W).max(120.0).max((p.text_width(f.shown_name(), &name_st) + 2.0).min(right - x - 60.0)) };
         p.text(f.shown_name(), RectF { x, y: r.y, w: name_w, h: r.h }, &name_st);
         let dx = x + name_w + 10.0;
         let detail = if here && self.failed { tr("Couldn't be opened") } else { f.shown_detail() };
         if !detail.is_empty() && right > dx {
-            let st = TextStyle { size: 11.5, color: theme.subtext, align: Align::Right, ..TextStyle::default() };
+            let st = TextStyle { size: 11.5, color: sub_fg, align: Align::Right, ..TextStyle::default() };
             p.text(detail, RectF { x: dx, y: r.y, w: right - dx, h: r.h }, &st);
         }
     }
@@ -349,13 +350,16 @@ impl SearchPanel {
         let theme = p.theme.clone();
         let f = &self.found[i];
         let here = i == self.selected && !self.waits_for_word();
+        let spec = p.style();
+        let row_r = spec.control_radius.min(9.0);
         if here {
-            p.round_rect(r, 9.0, faint(theme.text, 0x1C));
+            p.round_rect(r, row_r, p.active_fill());
         }
+        let fg = if here { p.active_ink() } else { theme.text };
         let x = self.draw_icon(p, r, f);
         let forget = RectF { x: r.x + r.w - FORGET_W - 4.0, w: FORGET_W, ..r };
-        p.icon(GLYPH_FORGET, forget, 9.0, theme.subtext);
-        let st = TextStyle { size: 13.0, color: theme.text, ..TextStyle::default() };
+        p.icon(GLYPH_FORGET, forget, 9.0, if here && spec.solid_active { fg } else { theme.subtext });
+        let st = TextStyle { size: 13.0, color: fg, ..TextStyle::default() };
         let name = if here && self.failed { tr("Couldn't be opened") } else { f.shown_name() };
         p.text(name, RectF { x, w: forget.x - x - 4.0, ..r }, &st);
         hits.push(HitRegion { rect: r, action: Action::Search(SearchAction::Open(i)), drag: false });
@@ -415,7 +419,14 @@ impl Panel for SearchPanel {
     fn draw(&mut self, p: &mut Painter, area: RectF, hits: &mut Vec<HitRegion>) {
         let theme = p.theme.clone();
         let bar = RectF { h: FIELD_H, ..area };
-        p.round_rect(bar, FIELD_H / 2.0, faint(theme.text, if self.field.active() { 0x20 } else { 0x14 }));
+        let spec = p.style();
+        let bar_r = spec.control_radius.min(FIELD_H / 2.0);
+        if spec.style == crate::config::VisualStyle::Obsidian {
+            p.round_rect(bar, bar_r, theme.text.with_alpha(if self.field.active() { 0x20 } else { 0x14 }));
+        } else {
+            p.round_rect(bar, bar_r, spec.well_bg);
+            p.round_rect_stroke(bar, bar_r, 1.0, if self.field.active() { theme.accent } else { spec.inner_border });
+        }
         p.icon(GLYPH_SEARCH, RectF { x: bar.x + 8.0, w: 28.0, ..bar }, 14.0, theme.subtext);
         self.field.draw(p, RectF { x: bar.x + 40.0, w: bar.w - 56.0, ..bar }, tr("Search"), 14.0);
         hits.push(HitRegion { rect: bar, action: Action::Search(SearchAction::Focus), drag: false });

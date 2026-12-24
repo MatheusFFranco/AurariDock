@@ -9,19 +9,18 @@ use super::slots::{WidgetData, WidgetId, load_color, temp_color};
 use super::widgets_clocks::{WORLD_ZONES, time_at_offset};
 use super::widgets_prod::{PomodoroPhase, event_time_label, fmt_mmss, fmt_stopwatch};
 use super::widgets_sys::{day_progress, month_progress, year_progress};
-use crate::config::{Rgba, Theme};
+use crate::config::{Rgba, Theme, VisualStyle};
 use crate::controls::audio::Output;
 use crate::i18n::{tr, trf};
 use crate::layout::RectF;
 use crate::panels::PanelId;
 use crate::services::google_calendar::{self, OAuthStatus};
+use crate::ui::dotmatrix;
 use crate::ui::painter::{Align, Painter, TextStyle};
 use crate::widgets::{sky, weather};
 
 const PAD: f32 = 14.0;
-const CARD_R: f32 = 10.0;
 const BTN_R: f32 = 8.0;
-const POPOVER_R: f32 = 12.0;
 
 /// Interactive action triggered by clicking inside a widget popover.
 #[derive(Clone, Debug, PartialEq)]
@@ -60,6 +59,8 @@ pub enum PopoverAction {
     PomodoroPreset { focus: u32, short_break: u32, long_break: u32 },
     PomodoroAdjust { phase: PomodoroPhase, delta_min: i32 },
     PomodoroToggleAuto,
+    PomodoroToggleFocusShield,
+    SnapWindow(crate::tools::snap::SnapZone),
     TimerStart(u32),
     TimerToggle,
     TimerStop,
@@ -174,7 +175,8 @@ pub fn popover_size(widget: WidgetId, data: &WidgetData, outputs: &[Output], app
         | WidgetId::ClockWeather => {
             if data.weather.is_some() { (304.0, 278.0) } else { (276.0, 132.0) }
         }
-        WidgetId::Pomodoro => (324.0, 318.0),
+        WidgetId::Pomodoro => (324.0, 352.0),
+        WidgetId::WindowSnap => (276.0, 214.0),
         WidgetId::Timer => (284.0, 184.0),
         WidgetId::Stopwatch => {
             let laps = data.prod.sw_laps.len().min(4) as f32;
@@ -218,8 +220,7 @@ pub fn paint_popover(
 ) {
     hits.clear();
     let full = RectF { x: 0.0, y: 0.0, w: size.0, h: size.1 };
-    p.sheen(RectF { h: 36.0, ..full }, POPOVER_R, Rgba(0xFF, 0xFF, 0xFF, 0xFF), 0x0D);
-    p.round_rect_stroke(full, POPOVER_R, 1.0, Rgba(0xFF, 0xFF, 0xFF, 0x1A));
+    p.draw_surface_chrome(full, super::flyout::radius_dip(), theme.accent);
 
     match widget {
         WidgetId::GpuTemp | WidgetId::Cpu | WidgetId::Ram => paint_system(p, full, data, theme, hits),
@@ -270,6 +271,7 @@ pub fn paint_popover(
         WidgetId::Currency => paint_currency_pop(p, full, data, theme, hits),
         WidgetId::Calendar => paint_calendar_pop(p, full, data, theme, hits),
         WidgetId::Gmail => paint_gmail_pop(p, full, data, theme, hits),
+        WidgetId::WindowSnap => paint_window_snap(p, full, theme, hits),
         _ => {}
     }
 }
@@ -277,10 +279,18 @@ pub fn paint_popover(
 fn draw_header(p: &mut Painter, full: RectF, glyph: char, title: &str, right: Option<&str>, theme: &Theme) -> f32 {
     let y = PAD;
     let h = 22.0;
+    let spec = p.style();
     p.icon(glyph, RectF { x: PAD, y, w: 18.0, h }, 14.0, theme.accent);
-    let title_st = TextStyle { size: 13.5, weight: 600, color: theme.text, align: Align::Left, ..TextStyle::default() };
+    let display_title;
+    let shown = if spec.uppercase_labels {
+        display_title = title.to_uppercase();
+        display_title.as_str()
+    } else {
+        title
+    };
+    let title_st = TextStyle { size: 13.5, weight: 600, color: theme.text, align: Align::Left, ellipsis: true, ..TextStyle::default() };
     let right_w = if right.is_some() { 82.0 } else { 0.0 };
-    p.text(title, RectF { x: PAD + 24.0, y, w: full.w - 2.0 * PAD - 24.0 - right_w, h }, &title_st);
+    p.text(shown, RectF { x: PAD + 24.0, y, w: full.w - 2.0 * PAD - 24.0 - right_w, h }, &title_st);
     if let Some(rtxt) = right {
         let r_st = TextStyle { size: 12.0, weight: 600, color: theme.subtext, align: Align::Right, mono: true, ..TextStyle::default() };
         p.text(rtxt, RectF { x: full.w - PAD - right_w, y, w: right_w, h }, &r_st);
@@ -289,30 +299,35 @@ fn draw_header(p: &mut Painter, full: RectF, glyph: char, title: &str, right: Op
 }
 
 fn draw_button(p: &mut Painter, r: RectF, glyph: Option<char>, label: &str, accent_fill: bool, theme: &Theme) {
-    let fill = if accent_fill {
-        Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x2E)
+    let spec = p.style();
+    p.panel_button(r, accent_fill);
+    let ink = p.panel_button_ink(accent_fill);
+    let icon_col = if accent_fill && !spec.solid_active {
+        if spec.style == VisualStyle::Zen { ink } else { theme.accent }
     } else {
-        Rgba(theme.text.0, theme.text.1, theme.text.2, 0x12)
+        ink
     };
-    let rim = if accent_fill {
-        Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x55)
-    } else {
-        Rgba(0xFF, 0xFF, 0xFF, 0x16)
-    };
-    p.round_rect(r, BTN_R, fill);
-    p.round_rect_stroke(r, BTN_R, 0.75, rim);
-    let st = TextStyle { size: 12.0, weight: 600, color: theme.text, align: Align::Center, ellipsis: true, ..TextStyle::default() };
+    let st = TextStyle { size: 12.0, weight: 600, color: ink, align: Align::Center, ellipsis: true, ..TextStyle::default() };
     match glyph {
         Some(g) if !label.is_empty() => {
             let icon_w = 16.0;
             let text_w = p.text_width(label, &st).min((r.w - icon_w - 14.0).max(0.0));
             let total = icon_w + 5.0 + text_w;
             let x0 = r.x + (r.w - total) / 2.0;
-            p.icon(g, RectF { x: x0, y: r.y, w: icon_w, h: r.h }, 12.5, if accent_fill { theme.accent } else { theme.text });
+            p.icon(g, RectF { x: x0, y: r.y, w: icon_w, h: r.h }, 12.5, icon_col);
             p.text(label, RectF { x: x0 + icon_w + 5.0, y: r.y, w: text_w + 2.0, h: r.h }, &st);
         }
-        Some(g) => p.icon(g, r, 14.0, if accent_fill { theme.accent } else { theme.text }),
+        Some(g) => p.icon(g, r, 14.0, icon_col),
         None => p.text(label, r, &st),
+    }
+}
+
+fn draw_hero_digits(p: &mut Painter, card: RectF, rect: RectF, text: &str, size: f32, dm_h: f32, color: Rgba) {
+    if p.style().style == VisualStyle::Hardware && dotmatrix::measure(text, dm_h) <= card.w - 16.0 {
+        dotmatrix::draw(p, text, rect, dm_h, color, Align::Center);
+    } else {
+        let st_t = TextStyle { size, weight: 700, color, align: Align::Center, mono: true, ..TextStyle::default() };
+        p.text(text, rect, &st_t);
     }
 }
 
@@ -324,11 +339,7 @@ fn draw_bar_row(p: &mut Painter, x: f32, y: f32, w: f32, title: &str, value: &st
     p.text(title, RectF { x, y, w: title_w, h: 16.0 }, &label_st);
     p.text(value, RectF { x: x + w - val_w, y, w: val_w, h: 16.0 }, &val_st);
     let track = RectF { x, y: y + 20.0, w, h: 6.0 };
-    p.round_rect(track, 3.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x1A));
-    let fill_w = (w * frac.clamp(0.0, 1.0)).max(if frac > 0.0 { 4.0 } else { 0.0 });
-    if fill_w > 0.0 {
-        p.round_rect(RectF { w: fill_w, ..track }, 3.0, color);
-    }
+    p.progress(track, frac, color);
 }
 
 fn paint_system(p: &mut Painter, full: RectF, data: &WidgetData, theme: &Theme, hits: &mut Vec<(RectF, PopoverAction)>) {
@@ -372,7 +383,9 @@ fn paint_top_procs(p: &mut Painter, full: RectF, by_cpu: bool, data: &WidgetData
     } else {
         for pr in list.iter().take(5) {
             let row = RectF { x: PAD, y, w, h: 28.0 };
-            p.round_rect(row, 6.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x0C));
+            let rr = p.style().control_radius.min(6.0);
+            p.round_rect(row, rr, p.well_bg());
+            p.round_rect_stroke(row, rr, 0.75, p.inner_border());
             let name_st = TextStyle { size: 12.0, weight: 500, color: theme.text, align: Align::Left, ..TextStyle::default() };
             let val_st = TextStyle { size: 11.5, weight: 600, color: theme.accent, align: Align::Right, mono: true, ..TextStyle::default() };
             let val = if by_cpu { format!("{:.1}%", pr.cpu_pct) } else { format_bytes(pr.mem_bytes) };
@@ -404,7 +417,7 @@ fn paint_network(p: &mut Painter, full: RectF, data: &WidgetData, theme: &Theme)
     p.text(&rate(data.telemetry.net_up_bps), RectF { x: PAD + w * 0.45, y, w: w * 0.55, h: 18.0 }, &st_v);
     y += 28.0;
     let chart = RectF { x: PAD, y, w, h: 64.0 };
-    p.round_rect(chart, CARD_R, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x0C));
+    p.panel_card(chart);
     if data.telemetry.net_history.len() >= 2 {
         p.area_chart(&data.telemetry.net_history, super::metrics::NET_SPARK_CAP, chart.inset(6.0), theme.accent);
     }
@@ -467,13 +480,9 @@ fn paint_brightness(p: &mut Painter, full: RectF, data: &WidgetData, theme: &The
 
     let track_hit = RectF { x: PAD, y, w, h: 30.0 };
     let track = RectF { x: PAD, y: y + 12.0, w, h: 6.0 };
-    p.round_rect(track, 3.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x1E));
     let frac = pct.map_or(0.5, |v| v as f32 / 100.0).clamp(0.0, 1.0);
-    let fill_w = track.w * frac;
-    if fill_w > 0.0 {
-        p.round_rect(RectF { w: fill_w, ..track }, 3.0, Rgba(0xFF, 0xCF, 0x5C, 0xFF));
-    }
-    let thumb_x = (track.x + fill_w).clamp(track.x + 5.0, track.x + track.w - 5.0);
+    p.progress(track, frac, Rgba(0xFF, 0xCF, 0x5C, 0xFF));
+    let thumb_x = (track.x + track.w * frac).clamp(track.x + 5.0, track.x + track.w - 5.0);
     p.circle(thumb_x, track.y + 3.0, 6.0, theme.text);
     hits.push((track_hit, PopoverAction::BrightnessTrack(track)));
 
@@ -558,35 +567,39 @@ fn paint_audio(
 
     let track_hit = RectF { x: mute_r.x + mute_r.w + 10.0, y, w: w - mute_r.w - 10.0, h: 28.0 };
     let track = RectF { x: track_hit.x, y: y + 11.0, w: track_hit.w, h: 6.0 };
-    p.round_rect(track, 3.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x1E));
     let shown_vol = if muted { 0.0 } else { vol.clamp(0.0, 1.0) };
-    let fill_w = track.w * shown_vol;
-    if fill_w > 0.0 {
-        p.round_rect(RectF { w: fill_w, ..track }, 3.0, theme.accent);
-    }
-    let thumb_x = (track.x + fill_w).clamp(track.x + 5.0, track.x + track.w - 5.0);
+    p.progress(track, shown_vol, theme.accent);
+    let thumb_x = (track.x + track.w * shown_vol).clamp(track.x + 5.0, track.x + track.w - 5.0);
     p.circle(thumb_x, track.y + 3.0, 6.0, theme.text);
     hits.push((track_hit, PopoverAction::VolumeTrack(track)));
 
     y += 40.0;
-    p.round_rect(RectF { x: PAD, y, w, h: 1.0 }, 0.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x1A));
+    p.round_rect(RectF { x: PAD, y, w, h: 1.0 }, 0.0, p.inner_border());
     y += 10.0;
 
     if outputs.is_empty() {
         let st = TextStyle { size: 12.0, color: theme.subtext, align: Align::Left, ..TextStyle::default() };
         p.text(tr("No audio devices"), RectF { x: PAD, y, w, h: 26.0 }, &st);
     } else {
+        let spec = p.style();
+        let row_r = spec.control_radius.min(BTN_R);
         for out in outputs.iter().take(5) {
             let row = RectF { x: PAD, y, w, h: 30.0 };
-            if out.default {
-                p.round_rect(row, BTN_R, Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x24));
-                p.round_rect_stroke(row, BTN_R, 0.75, Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x55));
+            let (check_col, text_col) = if out.default {
+                p.round_rect(row, row_r, p.active_fill());
+                if !spec.solid_active {
+                    p.round_rect_stroke(row, row_r, 0.75, theme.accent.with_alpha(0x55));
+                }
+                let ink = p.active_ink();
+                (if spec.solid_active { ink } else { theme.accent }, ink)
             } else {
-                p.round_rect(row, BTN_R, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x0A));
-            }
+                p.round_rect(row, row_r, p.well_bg());
+                p.round_rect_stroke(row, row_r, 0.75, p.inner_border());
+                (theme.subtext, theme.text)
+            };
             let check_r = RectF { x: row.x + 8.0, y: row.y, w: 16.0, h: row.h };
-            p.icon(if out.default { '\u{E73E}' } else { '\u{E7F5}' }, check_r, 12.0, if out.default { theme.accent } else { theme.subtext });
-            let st = TextStyle { size: 12.0, weight: if out.default { 600 } else { 400 }, color: theme.text, align: Align::Left, ellipsis: true, ..TextStyle::default() };
+            p.icon(if out.default { '\u{E73E}' } else { '\u{E7F5}' }, check_r, 12.0, check_col);
+            let st = TextStyle { size: 12.0, weight: if out.default { 600 } else { 400 }, color: text_col, align: Align::Left, ellipsis: true, ..TextStyle::default() };
             p.text(&out.name, RectF { x: row.x + 30.0, y: row.y, w: row.w - 38.0, h: row.h }, &st);
             hits.push((row, PopoverAction::SelectOutput(out.id.clone())));
             y += 34.0;
@@ -595,7 +608,7 @@ fn paint_audio(
 
     if !apps.is_empty() {
         y += 4.0;
-        p.round_rect(RectF { x: PAD, y, w, h: 1.0 }, 0.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x1A));
+        p.round_rect(RectF { x: PAD, y, w, h: 1.0 }, 0.0, p.inner_border());
         y += 8.0;
         let hdr_st = TextStyle { size: 10.5, weight: 700, color: theme.subtext, align: Align::Left, ..TextStyle::default() };
         p.text(tr("App volume mixer"), RectF { x: PAD, y, w, h: 16.0 }, &hdr_st);
@@ -615,12 +628,9 @@ fn paint_audio(
 
             let th = RectF { x: sx, y: y + 14.0, w: sw, h: 16.0 };
             let trk = RectF { x: sx, y: y + 20.0, w: sw, h: 4.5 };
-            p.round_rect(trk, 2.25, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x1E));
-            let fw = trk.w * if app.muted { 0.0 } else { app.level.clamp(0.0, 1.0) };
-            if fw > 0.0 {
-                p.round_rect(RectF { w: fw, ..trk }, 2.25, theme.accent);
-            }
-            p.circle((trk.x + fw).clamp(trk.x + 4.0, trk.x + trk.w - 4.0), trk.y + 2.25, 4.5, theme.text);
+            let level = if app.muted { 0.0 } else { app.level.clamp(0.0, 1.0) };
+            p.progress(trk, level, theme.accent);
+            p.circle((trk.x + trk.w * level).clamp(trk.x + 4.0, trk.x + trk.w - 4.0), trk.y + 2.25, 4.5, theme.text);
             hits.push((th, PopoverAction::AppVolumeTrack(app.key.clone(), trk)));
             y += 36.0;
         }
@@ -636,11 +646,12 @@ fn paint_power_plan(p: &mut Painter, full: RectF, data: &WidgetData, theme: &The
         (PowerPlanKind::Balanced, '\u{E945}', tr("Balanced"), theme.accent),
         (PowerPlanKind::HighPerformance, '\u{E945}', tr("High performance"), Rgba(0xFF, 0x8A, 0x4C, 0xFF)),
     ];
+    let row_r = p.style().control_radius.min(BTN_R);
     for (kind, glyph, label, col) in plans {
         let on = data.telemetry.power_plan == kind;
         let row = RectF { x: PAD, y, w, h: 36.0 };
-        p.round_rect(row, BTN_R, if on { Rgba(col.0, col.1, col.2, 0x26) } else { Rgba(theme.text.0, theme.text.1, theme.text.2, 0x0C) });
-        p.round_rect_stroke(row, BTN_R, if on { 1.1 } else { 0.75 }, if on { col } else { Rgba(theme.text.0, theme.text.1, theme.text.2, 0x16) });
+        p.round_rect(row, row_r, if on { col.with_alpha(0x26) } else { p.well_bg() });
+        p.round_rect_stroke(row, row_r, if on { 1.1 } else { 0.75 }, if on { col } else { p.inner_border() });
         p.icon(glyph, RectF { x: row.x + 10.0, y: row.y, w: 18.0, h: row.h }, 14.0, if on { col } else { theme.subtext });
         let st = TextStyle { size: 12.5, weight: if on { 700 } else { 500 }, color: theme.text, align: Align::Left, ellipsis: true, ..TextStyle::default() };
         p.text(label, RectF { x: row.x + 34.0, y: row.y, w: row.w - 64.0, h: row.h }, &st);
@@ -690,7 +701,7 @@ fn paint_ping(p: &mut Painter, full: RectF, data: &WidgetData, theme: &Theme, hi
         None => theme.subtext,
     };
     let chart = RectF { x: PAD, y, w, h: 68.0 };
-    p.round_rect(chart, CARD_R, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x0A));
+    p.panel_card(chart);
     if data.telemetry.ping_history.len() >= 2 {
         p.area_chart(&data.telemetry.ping_history, super::metrics::NET_SPARK_CAP, chart.inset(8.0), col);
     } else {
@@ -727,12 +738,14 @@ fn paint_color_picker(p: &mut Painter, full: RectF, data: &WidgetData, theme: &T
         let cols = 4;
         let gap = 8.0;
         let sw_w = (w - (cols - 1) as f32 * gap) / cols as f32;
+        let sw_r = p.style().control_radius.min(7.0);
         for (i, c) in data.recent_colors.iter().take(8).enumerate() {
             let col = i % cols;
             let row = i / cols;
             let r = RectF { x: PAD + col as f32 * (sw_w + gap), y: y + row as f32 * 40.0, w: sw_w, h: 34.0 };
-            p.round_rect(r, 7.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x0C));
-            p.round_rect(RectF { x: r.x + 4.0, y: r.y + 4.0, w: r.w - 8.0, h: 14.0 }, 4.0, c.rgba());
+            p.round_rect(r, sw_r, p.well_bg());
+            p.round_rect_stroke(r, sw_r, 0.75, p.inner_border());
+            p.round_rect(RectF { x: r.x + 4.0, y: r.y + 4.0, w: r.w - 8.0, h: 14.0 }, (sw_r - 2.0).max(2.0), c.rgba());
             let st = TextStyle { size: 8.5, weight: 700, color: theme.text, align: Align::Center, mono: true, ..TextStyle::default() };
             p.text(&c.hex, RectF { x: r.x + 2.0, y: r.y + 19.0, w: r.w - 4.0, h: 14.0 }, &st);
             hits.push((r, PopoverAction::CopyText(c.hex.clone())));
@@ -745,12 +758,14 @@ fn paint_clipboard_pop(p: &mut Painter, full: RectF, data: &WidgetData, theme: &
     let w = full.w - 2.0 * PAD;
 
     let hdr_st = TextStyle { size: 10.5, weight: 700, color: theme.subtext, align: Align::Left, ..TextStyle::default() };
+    let rr = p.style().control_radius.min(6.0);
     if !data.snippets.is_empty() {
         p.text(tr("Quick snippets"), RectF { x: PAD, y, w, h: 16.0 }, &hdr_st);
         y += 20.0;
         for s in data.snippets.iter().take(4) {
             let row = RectF { x: PAD, y, w, h: 24.0 };
-            p.round_rect(row, 6.0, Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x18));
+            p.round_rect(row, rr, theme.accent.with_alpha(0x1A));
+            p.round_rect_stroke(row, rr, 0.75, theme.accent.with_alpha(0x44));
             let st = TextStyle { size: 11.2, weight: 600, color: theme.text, align: Align::Left, ellipsis: true, ..TextStyle::default() };
             p.text(&s.title, RectF { x: row.x + 8.0, w: row.w - 16.0, ..row }, &st);
             hits.push((row, PopoverAction::CopyText(s.body.clone())));
@@ -769,7 +784,8 @@ fn paint_clipboard_pop(p: &mut Painter, full: RectF, data: &WidgetData, theme: &
         for clip in data.recent_clips.iter().take(4) {
             let one_line = clip.lines().next().unwrap_or(clip).trim();
             let row = RectF { x: PAD, y, w, h: 24.0 };
-            p.round_rect(row, 6.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x0C));
+            p.round_rect(row, rr, p.well_bg());
+            p.round_rect_stroke(row, rr, 0.75, p.inner_border());
             let st = TextStyle { size: 11.2, color: theme.text, align: Align::Left, ellipsis: true, ..TextStyle::default() };
             p.text(one_line, RectF { x: row.x + 8.0, w: row.w - 16.0, ..row }, &st);
             hits.push((row, PopoverAction::CopyText(clip.clone())));
@@ -799,8 +815,7 @@ fn paint_storage(p: &mut Painter, full: RectF, data: &WidgetData, theme: &Theme,
 
     for disk in data.telemetry.disks.iter().take(6) {
         let card = RectF { x: PAD, y, w, h: 42.0 };
-        p.round_rect(card, CARD_R, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x0D));
-        p.round_rect_stroke(card, CARD_R, 0.75, Rgba(0xFF, 0xFF, 0xFF, 0x12));
+        p.panel_card(card);
         let name = if disk.label.is_empty() { disk.letter.clone() } else { format!("{} ({})", disk.letter, disk.label) };
         let usage = format!("{} / {}", format_bytes(disk.used_bytes), format_bytes(disk.total_bytes));
         let col = load_color(disk.pct, theme.accent);
@@ -845,9 +860,11 @@ fn paint_recent(p: &mut Painter, full: RectF, data: &WidgetData, theme: &Theme, 
         p.text(tr("No recent files"), RectF { x: PAD, y, w, h: 24.0 }, &st);
         return;
     }
+    let rr = p.style().control_radius.min(BTN_R);
     for f in data.telemetry.recent_files.iter().take(6) {
         let row = RectF { x: PAD, y, w, h: 30.0 };
-        p.round_rect(row, BTN_R, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x0C));
+        p.round_rect(row, rr, p.well_bg());
+        p.round_rect_stroke(row, rr, 0.75, p.inner_border());
         p.icon('\u{E8A5}', RectF { x: row.x + 8.0, y: row.y, w: 16.0, h: row.h }, 12.0, theme.accent);
         let st = TextStyle { size: 12.0, color: theme.text, align: Align::Left, ..TextStyle::default() };
         p.text(&f.name, RectF { x: row.x + 28.0, y: row.y, w: row.w - 36.0, h: row.h }, &st);
@@ -906,10 +923,12 @@ fn paint_screenshot(p: &mut Painter, full: RectF, theme: &Theme, hits: &mut Vec<
 fn paint_world_clocks(p: &mut Painter, full: RectF, theme: &Theme, hits: &mut Vec<(RectF, PopoverAction)>) {
     let mut y = draw_header(p, full, '\u{E909}', tr("World clocks"), None, theme);
     let w = full.w - 2.0 * PAD;
+    let rr = p.style().control_radius.min(6.0);
     for z in WORLD_ZONES {
         let (h, m) = time_at_offset(z.offset_secs);
         let row = RectF { x: PAD, y, w, h: 26.0 };
-        p.round_rect(row, 6.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x0A));
+        p.round_rect(row, rr, p.well_bg());
+        p.round_rect_stroke(row, rr, 0.75, p.inner_border());
         let st_c = TextStyle { size: 12.0, weight: 500, color: theme.text, align: Align::Left, ..TextStyle::default() };
         let st_t = TextStyle { size: 12.5, weight: 700, color: theme.accent, align: Align::Right, mono: true, ..TextStyle::default() };
         p.text(&format!("{} ({})", z.city, z.code), RectF { x: row.x + 8.0, y: row.y, w: row.w - 72.0, h: row.h }, &st_c);
@@ -940,7 +959,7 @@ fn paint_weather(p: &mut Painter, full: RectF, data: &WidgetData, theme: &Theme,
 
     // Top summary card: icon + condition + feels-like + humidity/wind/sun
     let top = RectF { x: PAD, y, w, h: 52.0 };
-    p.round_rect(top, CARD_R, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x0D));
+    p.panel_card(top);
     sky::draw(p, RectF { x: top.x + 10.0, y: top.y + 10.0, w: 32.0, h: 32.0 }, rep.sky, rep.is_day);
     let st_cond = TextStyle { size: 13.0, weight: 600, color: theme.text, align: Align::Left, ..TextStyle::default() };
     let st_sub = TextStyle { size: 11.0, color: theme.subtext, align: Align::Left, ..TextStyle::default() };
@@ -958,7 +977,7 @@ fn paint_weather(p: &mut Painter, full: RectF, data: &WidgetData, theme: &Theme,
     // Hourly strip (up to 5 upcoming hours)
     if !rep.hourly.is_empty() {
         let strip = RectF { x: PAD, y, w, h: 48.0 };
-        p.round_rect(strip, CARD_R, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x0A));
+        p.panel_card(strip);
         let n = rep.hourly.len().min(5);
         let cw = strip.w / n as f32;
         let st_h = TextStyle { size: 10.0, color: theme.subtext, align: Align::Center, mono: true, ..TextStyle::default() };
@@ -1023,19 +1042,15 @@ fn paint_pomodoro_pop(p: &mut Painter, full: RectF, data: &WidgetData, theme: &T
 
     // Countdown hero card with phase label and smooth bottom progress bar.
     let card = RectF { x: PAD, y, w, h: 68.0 };
-    p.round_rect(card, CARD_R, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x0C));
-    p.round_rect_stroke(card, CARD_R, 0.75, Rgba(0xFF, 0xFF, 0xFF, 0x12));
+    p.panel_card(card);
     let st_p = TextStyle { size: 11.0, weight: 600, color: phase.color(), align: Align::Center, ..TextStyle::default() };
     p.text(tr(phase.label()), RectF { x: card.x, y: card.y + 6.0, w: card.w, h: 16.0 }, &st_p);
-    let st_t = TextStyle { size: 28.0, weight: 700, color: theme.text, align: Align::Center, mono: true, ..TextStyle::default() };
-    p.text(&fmt_mmss(data.prod.pomo_remaining_ms), RectF { x: card.x, y: card.y + 20.0, w: card.w, h: 36.0 }, &st_t);
+    let digits = fmt_mmss(data.prod.pomo_remaining_ms);
+    draw_hero_digits(p, card, RectF { x: card.x, y: card.y + 20.0, w: card.w, h: 36.0 }, &digits, 28.0, 24.0, theme.text);
     let total = data.prod.pomo_phase_duration_ms().max(1) as f32;
     let frac = (1.0 - (data.prod.pomo_remaining_ms as f32 / total)).clamp(0.0, 1.0);
     let track = RectF { x: card.x + 12.0, y: card.y + card.h - 7.0, w: card.w - 24.0, h: 3.0 };
-    p.round_rect(track, 1.5, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x1A));
-    if frac > 0.005 {
-        p.round_rect(RectF { w: (track.w * frac).max(3.0), ..track }, 1.5, phase.color());
-    }
+    p.progress(track, frac, phase.color());
     y += 76.0;
 
     // Primary playback controls (Start/Pause, Skip phase, Reset).
@@ -1085,8 +1100,7 @@ fn paint_pomodoro_pop(p: &mut Painter, full: RectF, data: &WidgetData, theme: &T
         let mut sx = PAD + w - 180.0;
         for (txt, delta, bw) in [("-5", -5, 32.0), ("-1", -1, 30.0)] {
             let r = RectF { x: sx, y: y + 2.0, w: bw, h: 24.0 };
-            p.round_rect(r, 6.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x12));
-            p.round_rect_stroke(r, 6.0, 0.75, Rgba(0xFF, 0xFF, 0xFF, 0x16));
+            p.panel_button(r, false);
             p.text(txt, r, &st_step);
             hits.push((r, PopoverAction::PomodoroAdjust { phase: ph, delta_min: delta }));
             sx += bw + 4.0;
@@ -1095,13 +1109,72 @@ fn paint_pomodoro_pop(p: &mut Painter, full: RectF, data: &WidgetData, theme: &T
         sx += 44.0;
         for (txt, delta, bw) in [("+1", 1, 30.0), ("+5", 5, 32.0)] {
             let r = RectF { x: sx, y: y + 2.0, w: bw, h: 24.0 };
-            p.round_rect(r, 6.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x12));
-            p.round_rect_stroke(r, 6.0, 0.75, Rgba(0xFF, 0xFF, 0xFF, 0x16));
+            p.panel_button(r, false);
             p.text(txt, r, &st_step);
             hits.push((r, PopoverAction::PomodoroAdjust { phase: ph, delta_min: delta }));
             sx += bw + 4.0;
         }
         y += 34.0;
+    }
+
+    let shield_r = RectF { x: PAD, y: y + 2.0, w, h: 28.0 };
+    draw_button(p, shield_r, Some('\u{E708}'), tr("Focus shield"), cfg.focus_shield, theme);
+    hits.push((shield_r, PopoverAction::PomodoroToggleFocusShield));
+}
+
+fn paint_window_snap(p: &mut Painter, full: RectF, theme: &Theme, hits: &mut Vec<(RectF, PopoverAction)>) {
+    use crate::tools::snap::SnapZone;
+    let mut y = draw_header(p, full, '\u{E737}', tr("Window snap"), None, theme);
+    let w = full.w - 2.0 * PAD;
+    let gap = 8.0;
+    let bw = (w - 3.0 * gap) / 4.0;
+
+    let draw_zone_btn = |p: &mut Painter, r: RectF, label: &str, fill_frac: (f32, f32, f32, f32)| {
+        p.panel_button(r, false);
+        let box_w = (r.w - 18.0).clamp(24.0, 38.0);
+        let box_h = 22.0;
+        let bx = r.x + (r.w - box_w) * 0.5;
+        let by = r.y + 8.0;
+        let screen = RectF { x: bx, y: by, w: box_w, h: box_h };
+        p.round_rect_stroke(screen, 3.0, 1.0, p.inner_border());
+        let pad = 2.0;
+        let inner = screen.inset(pad);
+        let zone_r = RectF {
+            x: inner.x + inner.w * fill_frac.0,
+            y: inner.y + inner.h * fill_frac.1,
+            w: inner.w * fill_frac.2,
+            h: inner.h * fill_frac.3,
+        };
+        p.round_rect(zone_r, 1.5, theme.accent);
+        let st = TextStyle { size: 10.5, weight: 600, color: theme.text, align: Align::Center, ellipsis: true, ..TextStyle::default() };
+        p.text(label, RectF { x: r.x + 2.0, y: by + box_h + 6.0, w: r.w - 4.0, h: 16.0 }, &st);
+    };
+
+    let row1: [(SnapZone, &str, (f32, f32, f32, f32)); 4] = [
+        (SnapZone::LeftHalf, tr("Left"), (0.0, 0.0, 0.5, 1.0)),
+        (SnapZone::RightHalf, tr("Right"), (0.5, 0.0, 0.5, 1.0)),
+        (SnapZone::Center75, tr("Center"), (0.125, 0.1, 0.75, 0.8)),
+        (SnapZone::Maximize, tr("Maximize"), (0.0, 0.0, 1.0, 1.0)),
+    ];
+    let h1 = 62.0;
+    for (i, (zone, label, frac)) in row1.into_iter().enumerate() {
+        let r = RectF { x: PAD + i as f32 * (bw + gap), y, w: bw, h: h1 };
+        draw_zone_btn(p, r, label, frac);
+        hits.push((r, PopoverAction::SnapWindow(zone)));
+    }
+    y += h1 + 10.0;
+
+    let row2: [(SnapZone, &str, (f32, f32, f32, f32)); 4] = [
+        (SnapZone::TopLeft, "↖", (0.0, 0.0, 0.5, 0.5)),
+        (SnapZone::TopRight, "↗", (0.5, 0.0, 0.5, 0.5)),
+        (SnapZone::BottomLeft, "↙", (0.0, 0.5, 0.5, 0.5)),
+        (SnapZone::BottomRight, "↘", (0.5, 0.5, 0.5, 0.5)),
+    ];
+    let h2 = 58.0;
+    for (i, (zone, label, frac)) in row2.into_iter().enumerate() {
+        let r = RectF { x: PAD + i as f32 * (bw + gap), y, w: bw, h: h2 };
+        draw_zone_btn(p, r, label, frac);
+        hits.push((r, PopoverAction::SnapWindow(zone)));
     }
 }
 
@@ -1110,10 +1183,9 @@ fn paint_timer_pop(p: &mut Painter, full: RectF, data: &WidgetData, theme: &Them
     let w = full.w - 2.0 * PAD;
 
     let card = RectF { x: PAD, y, w, h: 46.0 };
-    p.round_rect(card, CARD_R, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x0C));
+    p.panel_card(card);
     let shown = if data.prod.timer_remaining_ms > 0 { fmt_mmss(data.prod.timer_remaining_ms) } else { "00:00".into() };
-    let st_t = TextStyle { size: 24.0, weight: 700, color: theme.text, align: Align::Center, mono: true, ..TextStyle::default() };
-    p.text(&shown, card, &st_t);
+    draw_hero_digits(p, card, card, &shown, 24.0, 22.0, theme.text);
     y += 54.0;
 
     let gap = 6.0;
@@ -1139,9 +1211,9 @@ fn paint_stopwatch_pop(p: &mut Painter, full: RectF, data: &WidgetData, theme: &
     let w = full.w - 2.0 * PAD;
 
     let card = RectF { x: PAD, y, w, h: 48.0 };
-    p.round_rect(card, CARD_R, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x0C));
-    let st_t = TextStyle { size: 24.0, weight: 700, color: theme.text, align: Align::Center, mono: true, ..TextStyle::default() };
-    p.text(&fmt_stopwatch(data.prod.sw_elapsed_ms), card, &st_t);
+    p.panel_card(card);
+    let shown = fmt_stopwatch(data.prod.sw_elapsed_ms);
+    draw_hero_digits(p, card, card, &shown, 24.0, 21.0, theme.text);
     y += 56.0;
 
     let gap = 8.0;
@@ -1179,9 +1251,11 @@ fn paint_todos_pop(p: &mut Painter, full: RectF, data: &WidgetData, theme: &Them
         p.text(tr("Nothing to do"), RectF { x: PAD, y, w, h: 24.0 }, &st);
         y += 30.0;
     } else {
+        let rr = p.style().control_radius.min(6.0);
         for (idx, item) in data.todos.iter().take(6).enumerate() {
             let row = RectF { x: PAD, y, w, h: 26.0 };
-            p.round_rect(row, 6.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x0B));
+            p.round_rect(row, rr, p.well_bg());
+            p.round_rect_stroke(row, rr, 0.75, p.inner_border());
             p.icon(if item.done { '\u{E73A}' } else { '\u{E739}' }, RectF { x: row.x + 6.0, w: 18.0, ..row }, 13.0, if item.done { theme.accent } else { theme.text });
             let st = TextStyle { size: 12.0, color: if item.done { theme.subtext } else { theme.text }, align: Align::Left, ellipsis: true, ..TextStyle::default() };
             p.text(&item.text, RectF { x: row.x + 28.0, w: row.w - 34.0, ..row }, &st);
@@ -1205,9 +1279,11 @@ fn paint_notes_pop(p: &mut Painter, full: RectF, data: &WidgetData, theme: &Them
         p.text(tr("No notes yet"), RectF { x: PAD, y, w, h: 24.0 }, &st);
         y += 32.0;
     } else {
+        let rr = p.style().control_radius.min(6.0);
         for note in data.notes.iter().take(5) {
             let row = RectF { x: PAD, y, w, h: 28.0 };
-            p.round_rect(row, 6.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x0B));
+            p.round_rect(row, rr, p.well_bg());
+            p.round_rect_stroke(row, rr, 0.75, p.inner_border());
             p.icon('\u{E70B}', RectF { x: row.x + 8.0, w: 16.0, ..row }, 11.5, theme.accent);
             let st = TextStyle { size: 12.0, color: theme.text, align: Align::Left, ellipsis: true, ..TextStyle::default() };
             p.text(note.title(), RectF { x: row.x + 28.0, w: row.w - 34.0, ..row }, &st);
@@ -1236,9 +1312,11 @@ fn paint_whatsapp_pop(p: &mut Painter, full: RectF, data: &WidgetData, theme: &T
         p.text(tr("No unread WhatsApp messages"), RectF { x: PAD, y, w, h: 26.0 }, &st);
         y += 36.0;
     } else {
+        let rr = p.style().control_radius.min(6.0);
         for (sender, body) in data.whatsapp_msgs.iter().take(4) {
             let row = RectF { x: PAD, y, w, h: 32.0 };
-            p.round_rect(row, 6.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x0B));
+            p.round_rect(row, rr, p.well_bg());
+            p.round_rect_stroke(row, rr, 0.75, p.inner_border());
             let st_s = TextStyle { size: 11.5, weight: 600, color: theme.text, align: Align::Left, ellipsis: true, ..TextStyle::default() };
             let st_b = TextStyle { size: 10.5, color: theme.subtext, align: Align::Left, ellipsis: true, ..TextStyle::default() };
             p.text(sender, RectF { x: row.x + 8.0, y: row.y + 2.0, w: row.w - 16.0, h: 15.0 }, &st_s);
@@ -1279,9 +1357,11 @@ fn paint_currency_pop(p: &mut Painter, full: RectF, data: &WidgetData, theme: &T
     };
     let st_k = TextStyle { size: 12.0, weight: 500, color: theme.subtext, align: Align::Left, ..TextStyle::default() };
     let st_v = TextStyle { size: 12.5, weight: 700, color: theme.text, align: Align::Right, mono: true, ..TextStyle::default() };
+    let rr = p.style().control_radius.min(6.0);
     for (pair, val) in rows {
         let row = RectF { x: PAD, y, w, h: 24.0 };
-        p.round_rect(row, 6.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x0A));
+        p.round_rect(row, rr, p.well_bg());
+        p.round_rect_stroke(row, rr, 0.75, p.inner_border());
         p.text(pair, RectF { x: row.x + 8.0, w: row.w * 0.5, ..row }, &st_k);
         p.text(&val, RectF { x: row.x + row.w * 0.45, w: row.w * 0.55 - 8.0, ..row }, &st_v);
         y += 28.0;
@@ -1305,9 +1385,11 @@ fn paint_calendar_pop(p: &mut Painter, full: RectF, data: &WidgetData, theme: &T
         p.text(tr("No upcoming events"), RectF { x: PAD, y, w, h: 24.0 }, &st);
         y += 30.0;
     } else {
+        let rr = p.style().control_radius.min(6.0);
         for (col, ev) in data.upcoming_events.iter().take(5) {
             let row = RectF { x: PAD, y, w, h: 26.0 };
-            p.round_rect(row, 6.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x0B));
+            p.round_rect(row, rr, p.well_bg());
+            p.round_rect_stroke(row, rr, 0.75, p.inner_border());
             p.round_rect(RectF { x: row.x + 6.0, y: row.y + 5.0, w: 3.0, h: row.h - 10.0 }, 1.5, *col);
             let st_t = TextStyle { size: 12.0, color: theme.text, align: Align::Left, ellipsis: true, ..TextStyle::default() };
             let st_w = TextStyle { size: 11.0, weight: 600, color: theme.accent, align: Align::Right, mono: true, ..TextStyle::default() };
@@ -1358,9 +1440,11 @@ fn paint_gmail_pop(p: &mut Painter, full: RectF, data: &WidgetData, theme: &Them
         p.text(hint, RectF { x: PAD, y, w, h: 28.0 }, &st);
         y += 36.0;
     } else {
+        let rr = p.style().control_radius.min(6.0);
         for m in data.gmail.messages.iter().take(5) {
             let row = RectF { x: PAD, y, w, h: 32.0 };
-            p.round_rect(row, 6.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x0B));
+            p.round_rect(row, rr, p.well_bg());
+            p.round_rect_stroke(row, rr, 0.75, p.inner_border());
             let st_f = TextStyle { size: 11.5, weight: 600, color: theme.text, align: Align::Left, ellipsis: true, ..TextStyle::default() };
             let st_s = TextStyle { size: 10.5, color: theme.subtext, align: Align::Left, ellipsis: true, ..TextStyle::default() };
             p.text(&m.from, RectF { x: row.x + 8.0, y: row.y + 2.0, w: row.w - 16.0, h: 15.0 }, &st_f);

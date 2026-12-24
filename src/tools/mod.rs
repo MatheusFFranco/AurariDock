@@ -16,6 +16,7 @@ pub mod pdf;
 pub mod picker;
 pub mod pin;
 pub mod ruler;
+pub mod snap;
 
 use capture::{Saved, Thumb};
 

@@ -80,9 +80,6 @@ pub struct ShelfPanel {
     menu_open: bool,
 }
 
-fn faint(c: Rgba, a: u8) -> Rgba {
-    Rgba(c.0, c.1, c.2, a)
-}
 
 /// Where to drop to keep files, save into the active Vault, or convert them.
 fn zones(area: RectF, convert: bool) -> (RectF, RectF, Option<RectF>) {
@@ -212,7 +209,7 @@ impl ShelfPanel {
         let for_keep = !for_tools && !for_vault;
         let vault_name = crate::vault::vault_display_name(&crate::vault::VaultConfig::load().active_root());
         let mut zone = |r: RectF, glyph, title: &str, detail: &str, on: bool| {
-            p.round_rect(r, RADIUS, if on { faint(theme.accent, 0x3A) } else { faint(theme.text, 0x12) });
+            p.round_rect(r, RADIUS, if on { theme.accent.with_alpha(0x3A) } else { theme.text.with_alpha(0x12) });
             sign(p, r, glyph, if on { theme.accent } else { theme.subtext }, title, detail);
         };
         zone(keep, GLYPH_SHELF, tr("Keep on the shelf"), tr("Drag out again anywhere"), for_keep);
@@ -231,7 +228,7 @@ impl ShelfPanel {
             let icon = if glyph.is_some() { 20.0 } else { 0.0 };
             let tw = p.text_width(label, &mid).ceil() + 1.0;
             let b = RectF { x: right - tw - icon - 24.0, w: tw + icon + 24.0, ..r };
-            p.round_rect(b, b.h / 2.0, faint(theme.text, 0x1C));
+            p.panel_button(b, false);
             if let Some(g) = glyph {
                 p.icon(g, RectF { x: b.x + 12.0, w: 14.0, ..b }, 12.0, theme.accent);
             }
@@ -254,15 +251,19 @@ impl ShelfPanel {
         let theme = p.theme.clone();
         let sw = switch_w(p);
         let whole = RectF { x: r.x + r.w - sw, w: sw, ..r };
-        p.round_rect(whole, whole.h / 2.0, faint(theme.text, 0x12));
+        let spec = p.style();
+        p.round_rect(whole, spec.control_radius.min(whole.h / 2.0), spec.well_bg);
+        if spec.style == crate::config::VisualStyle::Hardware || spec.style == crate::config::VisualStyle::Zen {
+            p.round_rect_stroke(whole, spec.control_radius.min(whole.h / 2.0), 1.0, spec.inner_border);
+        }
         let w = sw / 2.0;
         for (i, (label, moves)) in [(tr("Copy"), false), (tr("Move"), true)].into_iter().enumerate() {
             let half = RectF { x: whole.x + i as f32 * w, w, ..whole };
             let on = self.moves == moves;
             if on {
-                p.round_rect(half.inset(2.0), half.h / 2.0 - 2.0, faint(theme.accent, 0x40));
+                p.panel_button(half.inset(2.0), true);
             }
-            let color = if on { theme.text } else { theme.subtext };
+            let color = if on { p.panel_button_ink(true) } else { theme.subtext };
             p.text(label, half, &TextStyle { size: 12.0, weight: 600, color, align: Align::Center, ..TextStyle::default() });
             hits.push(HitRegion { rect: half, action: Action::Shelf(ShelfAction::Moves(moves)), drag: false });
         }
@@ -271,7 +272,11 @@ impl ShelfPanel {
     fn draw_tile(&self, p: &mut Painter, r: RectF, i: &Item, hits: &mut Vec<HitRegion>) {
         let theme = p.theme.clone();
         let gone = self.gone.contains(&i.path);
-        p.round_rect(r, 10.0, faint(theme.text, if gone { 0x08 } else { 0x12 }));
+        if gone {
+            p.round_rect(r, p.style().card_radius.min(10.0), theme.text.with_alpha(0x08));
+        } else {
+            p.panel_card(r);
+        }
         let place = RectF { x: r.x + (r.w - PICTURE) / 2.0, y: r.y + 9.0, w: PICTURE, h: PICTURE };
         match self.pictures.get(&i.path).filter(|_| !gone) {
             Some(b) => {
@@ -391,7 +396,7 @@ impl Panel for ShelfPanel {
         }
         if self.items.is_empty() {
             let theme = p.theme.clone();
-            p.round_rect(area, RADIUS, faint(theme.text, 0x0C));
+            p.round_rect(area, RADIUS, theme.text.with_alpha(0x0C));
             sign(p, area, GLYPH_SHELF, theme.subtext, tr("Drop files here"), tr("Then go to another folder or app and drag them out again"));
             return;
         }
@@ -608,5 +613,26 @@ mod tests {
         let small = std::env::var("NP_WIDTH").is_ok_and(|w| w == "520");
         let mut s = ShelfPanel { dragged: (!small).then_some(true), at: (450.0, 100.0), ..ShelfPanel::default() };
         shot::tab(PanelId::Shelf, |p, area, hits| s.draw(p, area, hits));
+    }
+}
+
+#[cfg(feature = "design_lab")]
+impl ShelfPanel {
+    /// Renders the real File Shelf tab layout for Design Lab & offscreen PNG export.
+    pub fn paint_preview(p: &mut Painter, area: RectF) {
+        let mut s = ShelfPanel::new();
+        s.items = [
+            "Aurari-Spec.pdf",
+            "Hero-Banner.png",
+            "Notas-Reuniao.md",
+            "Icons-Export.svg",
+            "Roadmap.canvas",
+        ]
+        .into_iter()
+        .map(|n| Item { path: format!("D:\\Design\\{n}"), out: false })
+        .collect();
+        let mut hits = Vec::new();
+        s.draw_head(p, RectF { h: HEAD, ..area }, &mut hits);
+        s.draw_tiles(p, RectF { y: area.y + HEAD + 6.0, h: (area.h - HEAD - 6.0).max(0.0), ..area }, &mut hits);
     }
 }

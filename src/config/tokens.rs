@@ -204,6 +204,11 @@ pub fn set_live(tokens: ThemeTokens) {
     }
 }
 
+/// Invalidates cached DirectWrite text formats (e.g. when switching `VisualStyle`).
+pub fn bump_generation() {
+    GENERATION.fetch_add(1, Ordering::Relaxed);
+}
+
 /// Atomically writes `tokens` to `<dir>\theme.json` and updates the cached raw string.
 pub fn save_to_dir(dir: &Path, tokens: &ThemeTokens) -> Result<(), String> {
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;

@@ -208,20 +208,33 @@ pub fn popup_content(k: &PopupKind) -> PopupContent {
 /// The small pill: an icon, then a bar and its number, or a name and a word.
 fn draw_small(p: &mut Painter, r: RectF, c: &PopupContent) {
     let theme = p.theme.clone();
+    let spec = p.style();
     let icon = RectF { x: r.x + 12.0, y: r.y, w: 20.0, h: r.h };
     p.icon(c.glyph, icon, 15.0, theme.text);
     let word = TextStyle { size: 12.5, weight: 600, color: theme.text, align: Align::Right, ..TextStyle::default() };
     let (left, right) = (icon.x + icon.w + 10.0, r.x + r.w - 16.0);
     // Room for the word, however long it is in this language.
-    let word_w = (p.text_width(&c.detail, &word).ceil() + 2.0).clamp(46.0, (right - left) / 2.0);
-    p.text(&c.detail, RectF { x: right - word_w, y: r.y, w: word_w, h: r.h }, &word);
+    let detail_disp = if spec.uppercase_labels { c.detail.to_uppercase() } else { c.detail.clone() };
+    let word_w = (p.text_width(&detail_disp, &word).ceil() + 2.0).clamp(46.0, (right - left) / 2.0);
+    let use_dm = spec.style == crate::config::VisualStyle::Hardware
+        && !detail_disp.is_empty()
+        && detail_disp.chars().all(|ch| ch.is_ascii_digit() || matches!(ch, ':' | '.' | '-' | '+' | '%' | '°' | 'C' | 'F' | ' '));
+    let dm_h = 13.0;
+    if use_dm && crate::ui::dotmatrix::measure(&detail_disp, dm_h) <= word_w {
+        crate::ui::dotmatrix::draw(p, &detail_disp, RectF { x: right - word_w, y: r.y, w: word_w, h: r.h }, dm_h, theme.text, Align::Right);
+    } else {
+        p.text(&detail_disp, RectF { x: right - word_w, y: r.y, w: word_w, h: r.h }, &word);
+    }
     let rest = RectF { x: left, y: r.y, w: right - word_w - 8.0 - left, h: r.h };
     match c.level {
         Some(level) => {
             let color = if c.muted { theme.subtext } else { theme.accent };
             p.progress(RectF { y: r.y + (r.h - 5.0) / 2.0, h: 5.0, ..rest }, level, color);
         }
-        None => p.text(&c.title, rest, &TextStyle { align: Align::Left, ..word }),
+        None => {
+            let title_disp = if spec.uppercase_labels { c.title.to_uppercase() } else { c.title.clone() };
+            p.text(&title_disp, rest, &TextStyle { align: Align::Left, ..word });
+        }
     }
 }
 
@@ -238,7 +251,16 @@ pub fn draw_interactive(p: &mut Painter, r: RectF, k: &PopupKind, hits: &mut Vec
         return draw_small(p, r, &c);
     }
     let theme = p.theme.clone();
+    let spec = p.style();
     let accent = if matches!(k, PopupKind::Error(_)) { Rgba(0xFF, 0x6B, 0x6B, 0xFF) } else { theme.accent };
+    let tile_rad = match spec.style {
+        crate::config::VisualStyle::Hardware => 4.0,
+        crate::config::VisualStyle::Spatial => 20.0,
+        crate::config::VisualStyle::Zen => 8.0,
+        crate::config::VisualStyle::Obsidian => 12.0,
+    };
+    let btn_rad_max = spec.control_radius;
+    let upper = spec.uppercase_labels;
     let tile = RectF { x: r.x + 12.0, y: r.y + (r.h - 40.0) / 2.0, w: 40.0, h: 40.0 };
     // A notification shows its app's own picture once it is ready (#24).
     let app = match k {
@@ -248,7 +270,12 @@ pub fn draw_interactive(p: &mut Painter, r: RectF, k: &PopupKind, hits: &mut Vec
     match app {
         Some(bmp) => p.scaled_image(&bmp, RectF { x: tile.x + 4.0, y: tile.y + 4.0, w: 32.0, h: 32.0 }),
         None => {
-            p.round_rect(tile, 12.0, Rgba(accent.0, accent.1, accent.2, 0x2E));
+            if spec.style == crate::config::VisualStyle::Hardware || spec.style == crate::config::VisualStyle::Zen {
+                p.round_rect(tile, tile_rad, p.well_bg());
+                p.round_rect_stroke(tile, tile_rad, 1.0, p.inner_border());
+            } else {
+                p.round_rect(tile, tile_rad, Rgba(accent.0, accent.1, accent.2, 0x2E));
+            }
             p.icon(c.glyph, tile, 18.0, accent);
         }
     }
@@ -258,12 +285,14 @@ pub fn draw_interactive(p: &mut Painter, r: RectF, k: &PopupKind, hits: &mut Vec
     if let PopupKind::Meeting { title: mtitle, when, url } = k {
         let btn_h = 26.0;
         let btn_y = r.y + (r.h - btn_h) / 2.0;
-        let note_lbl = tr("Note");
-        let note_st = TextStyle { size: 11.5, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() };
-        let nw = (p.text_width(note_lbl, &note_st).ceil() + 18.0).max(54.0);
+        let btn_r = btn_rad_max.min(btn_h / 2.0);
+        let note_raw = tr("Note");
+        let note_lbl = if upper { note_raw.to_uppercase() } else { note_raw.to_string() };
+        let note_st = TextStyle { size: if upper { 10.5 } else { 11.5 }, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() };
+        let nw = (p.text_width(&note_lbl, &note_st).ceil() + 18.0).max(54.0);
         let note_r = RectF { x: right_edge - nw, y: btn_y, w: nw, h: btn_h };
-        p.round_rect(note_r, btn_h / 2.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x1E));
-        p.text(note_lbl, note_r, &note_st);
+        p.panel_button(note_r, false);
+        p.text(&note_lbl, note_r, &TextStyle { color: p.panel_button_ink(false), ..note_st });
         hits.push(crate::ui::hit::HitRegion {
             rect: note_r,
             action: crate::ui::hit::Action::CreateMeetingNote {
@@ -276,12 +305,13 @@ pub fn draw_interactive(p: &mut Painter, r: RectF, k: &PopupKind, hits: &mut Vec
         right_edge = note_r.x - 6.0;
 
         if let Some(u) = url {
-            let join_lbl = tr("Join");
-            let join_st = TextStyle { size: 11.5, weight: 700, color: Rgba(0x10, 0x12, 0x18, 0xFF), align: Align::Center, ..TextStyle::default() };
-            let jw = (p.text_width(join_lbl, &join_st).ceil() + 20.0).max(60.0);
+            let join_raw = tr("Join");
+            let join_lbl = if upper { join_raw.to_uppercase() } else { join_raw.to_string() };
+            let join_st = TextStyle { size: if upper { 10.5 } else { 11.5 }, weight: 700, color: p.ink_on(accent), align: Align::Center, ..TextStyle::default() };
+            let jw = (p.text_width(&join_lbl, &join_st).ceil() + 20.0).max(60.0);
             let join_r = RectF { x: right_edge - jw, y: btn_y, w: jw, h: btn_h };
-            p.round_rect(join_r, btn_h / 2.0, accent);
-            p.text(join_lbl, join_r, &join_st);
+            p.round_rect(join_r, btn_r, accent);
+            p.text(&join_lbl, join_r, &join_st);
             hits.push(crate::ui::hit::HitRegion {
                 rect: join_r,
                 action: crate::ui::hit::Action::OpenUrl(u.clone()),
@@ -294,11 +324,12 @@ pub fn draw_interactive(p: &mut Painter, r: RectF, k: &PopupKind, hits: &mut Vec
     } else if let PopupKind::Ocr { full_text, .. } = k {
         let btn_h = 26.0;
         let btn_y = r.y + (r.h - btn_h) / 2.0;
-        let lbl = "Nota do Dia";
-        let st = TextStyle { size: 11.5, weight: 700, color: Rgba(0x10, 0x12, 0x18, 0xFF), align: Align::Center, ..TextStyle::default() };
+        let btn_r = btn_rad_max.min(btn_h / 2.0);
+        let lbl = if upper { "NOTA DO DIA" } else { "Nota do Dia" };
+        let st = TextStyle { size: if upper { 10.5 } else { 11.5 }, weight: 700, color: p.ink_on(accent), align: Align::Center, ..TextStyle::default() };
         let bw = (p.text_width(lbl, &st).ceil() + 20.0).max(82.0);
         let br = RectF { x: right_edge - bw, y: btn_y, w: bw, h: btn_h };
-        p.round_rect(br, btn_h / 2.0, accent);
+        p.round_rect(br, btn_r, accent);
         p.text(lbl, br, &st);
         hits.push(crate::ui::hit::HitRegion {
             rect: br,
@@ -311,11 +342,12 @@ pub fn draw_interactive(p: &mut Painter, r: RectF, k: &PopupKind, hits: &mut Vec
     {
         let btn_h = 26.0;
         let btn_y = r.y + (r.h - btn_h) / 2.0;
-        let lbl = "Encerrar";
-        let st = TextStyle { size: 11.5, weight: 700, color: Rgba(0xFF, 0xFF, 0xFF, 0xFF), align: Align::Center, ..TextStyle::default() };
+        let btn_r = btn_rad_max.min(btn_h / 2.0);
+        let lbl = if upper { "ENCERRAR" } else { "Encerrar" };
+        let st = TextStyle { size: if upper { 10.5 } else { 11.5 }, weight: 700, color: Rgba(0xFF, 0xFF, 0xFF, 0xFF), align: Align::Center, ..TextStyle::default() };
         let bw = (p.text_width(lbl, &st).ceil() + 20.0).max(74.0);
         let br = RectF { x: right_edge - bw, y: btn_y, w: bw, h: btn_h };
-        p.round_rect(br, btn_h / 2.0, Rgba(0xD9, 0x45, 0x3A, 0xFF));
+        p.round_rect(br, btn_r, Rgba(0xD9, 0x45, 0x3A, 0xFF));
         p.text(lbl, br, &st);
         hits.push(crate::ui::hit::HitRegion {
             rect: br,

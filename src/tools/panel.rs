@@ -10,7 +10,6 @@ use super::capture::{self, SHOWN};
 use super::convert::{self, Kind, Outcome, To};
 use super::documents::{self, Engine};
 use super::{News, choose, libre};
-use crate::config::Rgba;
 use crate::controls::system;
 use crate::events::AppEvent;
 use crate::i18n::{tr, trf};
@@ -94,9 +93,6 @@ pub struct ToolsPanel {
     popups: Vec<PopupKind>,
 }
 
-fn faint(c: Rgba, a: u8) -> Rgba {
-    Rgba(c.0, c.1, c.2, a)
-}
 
 fn file_name(path: &str) -> String {
     Path::new(path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
@@ -225,7 +221,7 @@ impl ToolsPanel {
         let tw = (row.w - GAP * (SHOWN as f32 - 1.0)) / SHOWN as f32;
         for (i, (_, bmp, size)) in self.shots.iter().enumerate() {
             let cell = RectF { x: row.x + i as f32 * (tw + GAP), w: tw, ..row };
-            p.round_rect(cell, 8.0, faint(theme.text, TILE_ALPHA));
+            p.round_rect(cell, 8.0, theme.text.with_alpha(TILE_ALPHA));
             p.image(bmp, fitted(*size, cell.inset(3.0)), 5.0);
             hits.push(HitRegion { rect: cell, action: Action::Tool(ToolAction::OpenShot(i)), drag: false });
         }
@@ -307,10 +303,12 @@ fn fit(p: &Painter, label: &str, least: f32) -> f32 {
 
 fn head(p: &mut Painter, r: RectF, title: &str) {
     let theme = p.theme.clone();
-    p.round_rect(r, RADIUS, faint(theme.text, TILE_ALPHA));
+    let upper = p.style().uppercase_labels;
+    p.panel_card(r);
+    let shown = if upper { title.to_uppercase() } else { title.to_string() };
     let st = TextStyle { size: 12.5, weight: 600, color: theme.text, ..TextStyle::default() };
     let inner = r.inset(PAD);
-    p.text(title, RectF { w: inner.w - 26.0, h: HEAD, ..inner }, &st);
+    p.text(&shown, RectF { w: inner.w - 26.0, h: HEAD, ..inner }, &st);
 }
 
 /// A small button in a tile's top right corner.
@@ -323,7 +321,7 @@ fn corner(p: &mut Painter, r: RectF, glyph: char, size: f32, a: ToolAction, hits
 
 fn button(p: &mut Painter, r: RectF, glyph: Option<char>, label: &str, a: ToolAction, hits: &mut Vec<HitRegion>) {
     let theme = p.theme.clone();
-    p.round_rect(r, r.h / 2.0, faint(theme.text, BUTTON_ALPHA));
+    p.panel_button(r, false);
     let st = TextStyle { size: 12.5, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() };
     match glyph {
         Some(g) => {
@@ -501,5 +499,17 @@ mod tests {
             t.shots = (1..3).map(|i| (PathBuf::from(format!("{i}.png")), shot::landscape(p, 320, 180, i), (1920, 1080))).collect();
             t.draw(p, area, hits);
         });
+    }
+}
+
+#[cfg(feature = "design_lab")]
+impl ToolsPanel {
+    /// Renders the real Tools tab layout (OCR, Pin, Screenshot, Converter) for Design Lab.
+    pub fn paint_preview(p: &mut Painter, area: RectF) {
+        let mut t = ToolsPanel { key: "Ctrl+Shift+S".into(), engine: Some(Engine::Office), ..ToolsPanel::new() };
+        t.work = Work::Ready { kind: Kind::Document, files: vec!["D:\\Docs\\Aurari-Hub.docx".into()] };
+        let mut hits = Vec::new();
+        t.draw_shots(p, RectF { w: SHOT_W, ..area }, &mut hits);
+        t.draw_convert(p, RectF { x: area.x + SHOT_W + GAP, w: area.w - SHOT_W - GAP, ..area }, &mut hits);
     }
 }

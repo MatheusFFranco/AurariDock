@@ -292,6 +292,7 @@ impl Host {
         let pictures: Vec<Option<ID2D1Bitmap1>> = f.tray.iter().map(|ic| self.tray_bitmap(ic, scale)).collect();
         let cells = flyout::overflow_cells(f.tray.len());
         let res = f.flyout.draw(&self.dev, &self.text, &self.theme, |p| {
+            p.draw_surface_chrome(crate::layout::RectF { x: 0.0, y: 0.0, w: f.flyout.size.0, h: f.flyout.size.1 }, super::flyout::radius_dip(), self.theme.accent);
             for (c, bmp) in cells.iter().zip(&pictures) {
                 if let Some(bmp) = bmp {
                     p.crisp_image(bmp, centred(*c, TRAY_ICON));

@@ -196,6 +196,25 @@ pub fn corner_radius(cfg: &IslandCfg, size: SizeClass, scale: f32) -> f32 {
     r.min(h / 2.0) * scale
 }
 
+/// Single-source-of-truth corner radius (DIP) shared by both the compositor clip
+/// geometry (`IslandVisual::set_shape`) and the drawn Direct2D surface chrome.
+pub fn styled_island_radius_dip(cfg: &IslandCfg, size: SizeClass, h_dip: f32) -> f32 {
+    let spec = crate::config::style::current_spec();
+    let r = match size {
+        SizeClass::Slim => cfg.radius_collapsed,
+        SizeClass::Idle | SizeClass::Collapsed | SizeClass::Music => {
+            if spec.style == crate::config::VisualStyle::Hardware {
+                spec.popup_radius
+            } else {
+                spec.island_radius
+            }
+        }
+        SizeClass::Level | SizeClass::Popup => spec.popup_radius,
+        SizeClass::Expanded => spec.island_radius,
+    };
+    r.min(h_dip * 0.5)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

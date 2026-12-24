@@ -98,21 +98,7 @@ pub fn canvas_color_rgba(spec: &str) -> Option<Rgba> {
         "6" => return Some(Rgba(0xA8, 0x82, 0xFF, 0xFF)), // Purple
         _ => {}
     }
-    let hex = s.strip_prefix('#').unwrap_or(s);
-    if hex.len() == 6 {
-        let r = u8::from_str_radix(&hex[0..2], 16).ok()?;
-        let g = u8::from_str_radix(&hex[2..4], 16).ok()?;
-        let b = u8::from_str_radix(&hex[4..6], 16).ok()?;
-        return Some(Rgba(r, g, b, 0xFF));
-    }
-    if hex.len() == 8 {
-        let r = u8::from_str_radix(&hex[0..2], 16).ok()?;
-        let g = u8::from_str_radix(&hex[2..4], 16).ok()?;
-        let b = u8::from_str_radix(&hex[4..6], 16).ok()?;
-        let a = u8::from_str_radix(&hex[6..8], 16).ok()?;
-        return Some(Rgba(r, g, b, a));
-    }
-    None
+    Rgba::parse_hex(s)
 }
 
 /// Exact world anchor point on one side of `node`.
@@ -478,5 +464,12 @@ mod tests {
         assert_eq!(arrow.to_end.as_deref(), Some("arrow"));
         assert_eq!(arrow.from_side, Some(CanvasSide::Right));
         assert_eq!(arrow.to_side, Some(CanvasSide::Left));
+    }
+
+    #[test]
+    fn canvas_color_rejects_non_ascii_without_panic() {
+        assert_eq!(canvas_color_rgba("ééé"), None);
+        assert_eq!(canvas_color_rgba("#éééé"), None);
+        assert_eq!(canvas_color_rgba("🔥🔥"), None);
     }
 }

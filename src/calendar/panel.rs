@@ -296,13 +296,25 @@ impl CalendarPanel {
 
     fn draw_day(&self, p: &mut Painter, r: RectF, today: Day) {
         let theme = p.theme.clone();
+        let is_hw = p.style().style == crate::config::VisualStyle::Hardware;
         let d = self.picked;
         let line = |size: f32, weight: u16, color: Rgba| TextStyle { size, weight, color, ..TextStyle::default() };
-        let number = line(50.0, 600, theme.text);
-        let nw = p.text_width(&d.day.to_string(), &number).ceil() + 2.0;
-        p.text(&d.day.to_string(), RectF { y: r.y - 4.0, w: nw, ..r }, &number);
+        let day_str = d.day.to_string();
+        let nw = if is_hw {
+            crate::ui::dotmatrix::measure(&day_str, 34.0).ceil() + 4.0
+        } else {
+            let number = line(50.0, 600, theme.text);
+            p.text_width(&day_str, &number).ceil() + 2.0
+        };
+        if is_hw {
+            crate::ui::dotmatrix::draw(p, &day_str, RectF { x: r.x, y: r.y, w: nw, h: 46.0 }, 34.0, theme.text, Align::Left);
+        } else {
+            let number = line(50.0, 600, theme.text);
+            p.text(&day_str, RectF { y: r.y - 4.0, w: nw, ..r }, &number);
+        }
         let side = RectF { x: r.x + nw + 10.0, w: r.w - nw - 10.0, ..r };
-        p.text(&d.text("dddd"), RectF { h: 20.0, ..side }, &line(14.5, 600, theme.accent));
+        let wday = if is_hw { d.text("dddd").to_uppercase() } else { d.text("dddd") };
+        p.text(&wday, RectF { h: 20.0, ..side }, &line(14.5, 600, theme.accent));
         p.text(&format!("{}  ·  {}", distance(d, today), trf("W{}", &[&d.week()])), RectF { y: r.y + 19.0, h: 17.0, ..side }, &line(12.0, 400, theme.subtext));
         p.text(&clock_text().0, RectF { y: r.y + 35.0, h: 19.0, ..side }, &line(13.5, 600, theme.text));
     }
@@ -359,7 +371,12 @@ impl CalendarPanel {
     /// The trigger button in normal day view to open the visual event composer.
     fn draw_write(&self, p: &mut Painter, r: RectF, hits: &mut Vec<HitRegion>) {
         let theme = p.theme.clone();
-        p.round_rect(r, r.h / 2.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x17));
+        if p.style().style == crate::config::VisualStyle::Hardware {
+            p.round_rect(r, 4.0, Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x16));
+            p.round_rect_dashed(r, 4.0, 1.0, theme.accent);
+        } else {
+            p.panel_button(r, false);
+        }
         p.icon(GLYPH_ADD, RectF { x: r.x + 10.0, w: 14.0, ..r }, 10.5, theme.accent);
         let g_connected = crate::services::google_calendar::is_connected();
         let pill_w = if g_connected { 50.0 } else { 0.0 };
@@ -373,7 +390,8 @@ impl CalendarPanel {
             let fill = if self.save_to_google { Rgba(0x42, 0x85, 0xF4, 0xCC) } else { Rgba(theme.text.0, theme.text.1, theme.text.2, 0x22) };
             p.round_rect(pill, pill.h / 2.0, fill);
             let tag = if self.save_to_google { "Google" } else { tr("Local") };
-            let st_p = TextStyle { size: 10.0, weight: 700, color: Rgba(0xFF, 0xFF, 0xFF, 0xFF), align: Align::Center, ..TextStyle::default() };
+            let ink = if self.save_to_google { Rgba(0xFF, 0xFF, 0xFF, 0xFF) } else { theme.text };
+            let st_p = TextStyle { size: 10.0, weight: 700, color: ink, align: Align::Center, ..TextStyle::default() };
             p.text(tag, pill, &st_p);
             hits.push(HitRegion { rect: pill, action: Action::Cal(CalAction::ToggleGoogle), drag: false });
         }
@@ -399,7 +417,8 @@ impl CalendarPanel {
             let fill = if self.save_to_google { Rgba(0x42, 0x85, 0xF4, 0xD4) } else { faint(0x20) };
             p.round_rect(pill, pill.h / 2.0, fill);
             let tag = if self.save_to_google { "Google" } else { tr("Local") };
-            let st = TextStyle { size: 9.5, weight: 700, color: Rgba(0xFF, 0xFF, 0xFF, 0xFF), align: Align::Center, ..TextStyle::default() };
+            let ink = if self.save_to_google { Rgba(0xFF, 0xFF, 0xFF, 0xFF) } else { theme.text };
+            let st = TextStyle { size: 9.5, weight: 700, color: ink, align: Align::Center, ..TextStyle::default() };
             p.text(tag, pill, &st);
             hits.push(HitRegion { rect: pill, action: Action::Cal(CalAction::ToggleGoogle), drag: false });
         }
@@ -411,9 +430,11 @@ impl CalendarPanel {
         y += 28.0;
 
         // Row 2: Title input field (no date/time needed!)
+        let spec = p.style();
+        let fr = spec.control_radius.min(10.0);
         let field_r = RectF { x: r.x, y, w: r.w, h: 30.0 };
-        p.round_rect(field_r, 10.0, faint(if self.field.active() { 0x28 } else { 0x1A }));
-        p.round_rect_stroke(field_r, 10.0, 1.0, if self.field.active() { accent } else { faint(0x1E) });
+        p.round_rect(field_r, fr, spec.well_bg);
+        p.round_rect_stroke(field_r, fr, 1.0, if self.field.active() { accent } else { spec.inner_border });
         self.field.draw(p, RectF { x: field_r.x + 10.0, w: field_r.w - 20.0, ..field_r }, tr("Event title…"), 12.5);
         hits.push(HitRegion { rect: field_r, action: Action::Cal(CalAction::Write), drag: false });
         y += 37.0;
@@ -429,12 +450,9 @@ impl CalendarPanel {
         ];
         for (idx, (lbl, active, act)) in chips3.into_iter().enumerate() {
             let cr = RectF { x: r.x + idx as f32 * (cw3 + gap3), y, w: cw3, h: 24.0 };
-            let bg = if active { Rgba(accent.0, accent.1, accent.2, 0x34) } else { faint(0x14) };
-            p.round_rect(cr, 7.0, bg);
-            if active {
-                p.round_rect_stroke(cr, 7.0, 1.0, accent);
-            }
-            let st = TextStyle { size: 10.5, weight: if active { 700 } else { 500 }, color: if active { theme.text } else { theme.subtext }, align: Align::Center, ellipsis: true, ..TextStyle::default() };
+            p.panel_button(cr, active);
+            let col = if active { p.panel_button_ink(true) } else { theme.subtext };
+            let st = TextStyle { size: 10.5, weight: if active { 700 } else { 500 }, color: col, align: Align::Center, ellipsis: true, ..TextStyle::default() };
             p.text(lbl, cr, &st);
             hits.push(HitRegion { rect: cr, action: Action::Cal(act), drag: false });
         }
@@ -485,11 +503,9 @@ impl CalendarPanel {
             for (idx, preset) in [9u16 * 60, 14 * 60, 18 * 60, 20 * 60].into_iter().enumerate() {
                 let pr = RectF { x: r.x + idx as f32 * (cw4 + gap4), y, w: cw4, h: 24.0 };
                 let on = self.pick_time_min == preset;
-                p.round_rect(pr, 6.0, if on { Rgba(accent.0, accent.1, accent.2, 0x30) } else { faint(0x12) });
-                if on {
-                    p.round_rect_stroke(pr, 6.0, 1.0, accent);
-                }
-                let st_p = TextStyle { size: 10.5, weight: if on { 700 } else { 500 }, color: if on { theme.text } else { theme.subtext }, align: Align::Center, mono: true, ..TextStyle::default() };
+                p.panel_button(pr, on);
+                let col = if on { p.panel_button_ink(true) } else { theme.subtext };
+                let st_p = TextStyle { size: 10.5, weight: if on { 700 } else { 500 }, color: col, align: Align::Center, mono: true, ..TextStyle::default() };
                 p.text(&time_of(preset), pr, &st_p);
                 hits.push(HitRegion { rect: pr, action: Action::Cal(CalAction::SetTime(preset)), drag: false });
             }

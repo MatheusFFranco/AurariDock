@@ -213,6 +213,7 @@ fn draw_controls(
     hits: &mut Vec<HitRegion>,
 ) {
     let theme = p.theme.clone();
+    let spec = p.style();
     let c = theme.text;
     let cy = r.y + CONTROLS_CY;
     let right = r.x + r.w;
@@ -230,15 +231,57 @@ fn draw_controls(
             p.circle(x, cy, grow, Rgba(theme.text.0, theme.text.1, theme.text.2, alpha));
         }
     }
-    skip_glyph(p, prev, cy, 18.0, -1.0, c);
-    p.circle(play, cy, PLAY_R, accent);
-    let ink = ink_on(accent);
-    if playing {
-        pause_glyph(p, play, cy, 18.0, ink);
-    } else {
-        play_glyph(p, play + 2.0, cy, 18.0, ink);
+    match spec.style {
+        crate::config::VisualStyle::Hardware => {
+            for (x, dir) in [(prev, -1.0), (next, 1.0)] {
+                let b = RectF { x: x - 14.0, y: cy - 14.0, w: 28.0, h: 28.0 };
+                p.round_rect(b, 4.0, spec.well_bg);
+                p.round_rect_stroke(b, 4.0, 1.0, spec.inner_border);
+                skip_glyph(p, x, cy, 16.0, dir, c);
+            }
+            let pb = RectF { x: play - 16.0, y: cy - 16.0, w: 32.0, h: 32.0 };
+            p.round_rect(pb, 4.0, accent);
+            let ink = Rgba(0x0E, 0x10, 0x17, 0xFF);
+            if playing {
+                pause_glyph(p, play, cy, 16.0, ink);
+            } else {
+                play_glyph(p, play + 1.5, cy, 16.0, ink);
+            }
+        }
+        crate::config::VisualStyle::Spatial => {
+            let light = p.is_light_theme();
+            let (bg_s, rim_s, bg_p, rim_p, fg) = if light {
+                (Rgba(0x00, 0x00, 0x00, 0x12), Rgba(0x00, 0x00, 0x00, 0x26), Rgba(0x00, 0x00, 0x00, 0x1C), Rgba(0x00, 0x00, 0x00, 0x38), p.theme.text)
+            } else {
+                (Rgba(0xFF, 0xFF, 0xFF, 0x22), Rgba(0xFF, 0xFF, 0xFF, 0x38), Rgba(0xFF, 0xFF, 0xFF, 0x38), Rgba(0xFF, 0xFF, 0xFF, 0x58), Rgba(0xFF, 0xFF, 0xFF, 0xFF))
+            };
+            for (x, dir) in [(prev, -1.0), (next, 1.0)] {
+                let b = RectF { x: x - 14.0, y: cy - 14.0, w: 28.0, h: 28.0 };
+                p.round_rect(b, 14.0, bg_s);
+                p.round_rect_stroke(b, 14.0, 1.0, rim_s);
+                skip_glyph(p, x, cy, 16.0, dir, fg);
+            }
+            let pb = RectF { x: play - PLAY_R, y: cy - PLAY_R, w: 2.0 * PLAY_R, h: 2.0 * PLAY_R };
+            p.round_rect(pb, PLAY_R, bg_p);
+            p.round_rect_stroke(pb, PLAY_R, 1.0, rim_p);
+            if playing {
+                pause_glyph(p, play, cy, 18.0, fg);
+            } else {
+                play_glyph(p, play + 2.0, cy, 18.0, fg);
+            }
+        }
+        _ => {
+            skip_glyph(p, prev, cy, 18.0, -1.0, c);
+            p.circle(play, cy, PLAY_R, accent);
+            let ink = ink_on(accent);
+            if playing {
+                pause_glyph(p, play, cy, 18.0, ink);
+            } else {
+                play_glyph(p, play + 2.0, cy, 18.0, ink);
+            }
+            skip_glyph(p, next, cy, 18.0, 1.0, c);
+        }
     }
-    skip_glyph(p, next, cy, 18.0, 1.0, c);
     for (x, a) in [(prev, MusicAction::Prev), (play, MusicAction::PlayPause), (next, MusicAction::Next)] {
         let rect = RectF { x: x - BUTTON_R, y: cy - BUTTON_R, w: 2.0 * BUTTON_R, h: 2.0 * BUTTON_R };
         if a != MusicAction::PlayPause {
@@ -492,23 +535,37 @@ impl MusicPanel {
     /// with the music (`phase`).
     fn draw_art(&self, p: &mut Painter, art: RectF, accent: Rgba, phase: Option<f32>) {
         let theme = p.theme.clone();
-        if phase.is_some() {
+        let spec = p.style();
+        let art_r = match spec.style {
+            crate::config::VisualStyle::Hardware => 4.0,
+            crate::config::VisualStyle::Zen => 10.0,
+            crate::config::VisualStyle::Spatial => 14.0,
+            crate::config::VisualStyle::Obsidian => ART_RADIUS,
+        };
+        if phase.is_some() && (spec.corner_halos || spec.style == crate::config::VisualStyle::Spatial) {
             p.glow(art.x + art.w / 2.0, art.y + art.h / 2.0, art.w * 0.9, Rgba(accent.0, accent.1, accent.2, GLOW_ALPHA));
         }
         match &self.art {
-            Some(bmp) => p.image(bmp, art, ART_RADIUS),
+            Some(bmp) => p.image(bmp, art, art_r),
             _ => {
-                p.round_rect(art, ART_RADIUS, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x14));
+                p.round_rect(art, art_r, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x14));
                 p.icon(GLYPH_MUSIC, art, 28.0, theme.subtext);
             }
         }
         if phase.is_none() {
-            p.round_rect(art, ART_RADIUS, Rgba(0, 0, 0, PAUSED_SHADE));
+            p.round_rect(art, art_r, Rgba(0, 0, 0, PAUSED_SHADE));
         }
+        if spec.style == crate::config::VisualStyle::Hardware {
+            p.round_rect_stroke(art, art_r, 1.0, Rgba(0xA2, 0xA5, 0xAD, 0xFF));
+        } else if spec.style == crate::config::VisualStyle::Spatial {
+            p.round_rect_stroke(art, art_r, 1.0, Rgba(0xFF, 0xFF, 0xFF, 0x46));
+        }
+        let ring_r = if spec.style == crate::config::VisualStyle::Hardware { 3.0 } else { 10.0 };
+        let badge_r = if spec.style == crate::config::VisualStyle::Hardware { 2.0 } else { 8.0 };
         let ring = RectF { x: art.x + art.w - 22.0, y: art.y + art.h - 22.0, w: 30.0, h: 30.0 };
-        p.round_rect(ring, 10.0, Rgba(theme.tint.0, theme.tint.1, theme.tint.2, 0xFF));
+        p.round_rect(ring, ring_r, Rgba(theme.tint.0, theme.tint.1, theme.tint.2, 0xFF));
         let badge = ring.inset(3.0);
-        p.round_rect(badge, 8.0, accent);
+        p.round_rect(badge, badge_r, accent);
         let ink = ink_on(accent);
         let (bar_w, gap, tall) = (2.6, 2.4, badge.h * 0.56);
         let x0 = badge.x + (badge.w - 3.0 * bar_w - 2.0 * gap) / 2.0;
@@ -545,18 +602,32 @@ pub fn paint_preview(p: &mut Painter, area: RectF, title: &str, artist: &str, ap
     let phase = playing.then_some(1.15f32);
 
     // Art card with accent glow and EQ badge matching `MusicPanel::draw_art`.
-    if phase.is_some() {
+    let spec = p.style();
+    let art_r = match spec.style {
+        crate::config::VisualStyle::Hardware => 4.0,
+        crate::config::VisualStyle::Zen => 10.0,
+        crate::config::VisualStyle::Spatial => 14.0,
+        crate::config::VisualStyle::Obsidian => ART_RADIUS,
+    };
+    if phase.is_some() && (spec.corner_halos || spec.style == crate::config::VisualStyle::Spatial) {
         p.glow(art.x + art.w / 2.0, art.y + art.h / 2.0, art.w * 0.9, Rgba(accent.0, accent.1, accent.2, GLOW_ALPHA));
     }
-    p.round_rect(art, ART_RADIUS, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x14));
+    p.round_rect(art, art_r, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x14));
     p.icon(GLYPH_MUSIC, art, 28.0, theme.subtext);
     if phase.is_none() {
-        p.round_rect(art, ART_RADIUS, Rgba(0, 0, 0, PAUSED_SHADE));
+        p.round_rect(art, art_r, Rgba(0, 0, 0, PAUSED_SHADE));
     }
+    if spec.style == crate::config::VisualStyle::Hardware {
+        p.round_rect_stroke(art, art_r, 1.0, Rgba(0xA2, 0xA5, 0xAD, 0xFF));
+    } else if spec.style == crate::config::VisualStyle::Spatial {
+        p.round_rect_stroke(art, art_r, 1.0, Rgba(0xFF, 0xFF, 0xFF, 0x46));
+    }
+    let ring_r = if spec.style == crate::config::VisualStyle::Hardware { 3.0 } else { 10.0 };
+    let badge_r = if spec.style == crate::config::VisualStyle::Hardware { 2.0 } else { 8.0 };
     let ring = RectF { x: art.x + art.w - 22.0, y: art.y + art.h - 22.0, w: 30.0, h: 30.0 };
-    p.round_rect(ring, 10.0, Rgba(theme.tint.0, theme.tint.1, theme.tint.2, 0xFF));
+    p.round_rect(ring, ring_r, Rgba(theme.tint.0, theme.tint.1, theme.tint.2, 0xFF));
     let badge = ring.inset(3.0);
-    p.round_rect(badge, 8.0, accent);
+    p.round_rect(badge, badge_r, accent);
     let ink = ink_on(accent);
     let (bar_w, gap, tall) = (2.6, 2.4, badge.h * 0.56);
     let x0 = badge.x + (badge.w - 3.0 * bar_w - 2.0 * gap) / 2.0;

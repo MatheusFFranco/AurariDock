@@ -13,12 +13,12 @@ use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoTask
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::WinRT::Composition::ICompositorDesktopInterop;
 use windows::Win32::UI::HiDpi::{AdjustWindowRectExForDpi, GetDpiForWindow};
-use windows::Win32::UI::Input::KeyboardAndMouse::{VIRTUAL_KEY, VK_ESCAPE, VK_RETURN};
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VIRTUAL_KEY, VK_BACK, VK_CONTROL, VK_ESCAPE, VK_RETURN};
 use windows::Win32::UI::Shell::{FOS_FORCEFILESYSTEM, FOS_PICKFOLDERS, FileOpenDialog, IFileOpenDialog, SIGDN_FILESYSPATH};
 use windows::Win32::UI::WindowsAndMessaging::{
     CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GWLP_USERDATA, GetClientRect, GetMessageW, GetWindowLongPtrW, IDC_ARROW, LoadCursorW, LoadIconW,
     MB_ICONERROR, MB_OK, MSG, MessageBoxW, PostMessageW, PostQuitMessage, RegisterClassExW, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOZORDER, SetWindowLongPtrW, SetWindowPos, ShowWindow,
-    TranslateMessage, WINDOW_STYLE, WM_APP, WM_CLOSE, WM_DESTROY, WM_DPICHANGED, WM_KEYDOWN, WM_LBUTTONDOWN, WM_NCDESTROY, WM_SIZE, WNDCLASSEXW, WS_CAPTION, WS_EX_NOREDIRECTIONBITMAP,
+    TranslateMessage, WINDOW_STYLE, WM_APP, WM_CHAR, WM_CLOSE, WM_DESTROY, WM_DPICHANGED, WM_KEYDOWN, WM_LBUTTONDOWN, WM_NCDESTROY, WM_SIZE, WNDCLASSEXW, WS_CAPTION, WS_EX_NOREDIRECTIONBITMAP,
     WS_MINIMIZEBOX, WS_OVERLAPPED, WS_SYSMENU,
 };
 use windows::core::{HSTRING, Interface, PCWSTR, Result, w};
@@ -35,7 +35,7 @@ use crate::ui::painter::{Align, Painter, TextCache, TextStyle, draw_on};
 
 const CLASS: PCWSTR = w!("AurariDockSetup");
 const W: f32 = 520.0;
-const H: f32 = 372.0;
+const H: f32 = 446.0;
 const PAD: f32 = 28.0;
 const LINE: f32 = 18.0;
 const STYLE: WINDOW_STYLE = WINDOW_STYLE(WS_OVERLAPPED.0 | WS_CAPTION.0 | WS_SYSMENU.0 | WS_MINIMIZEBOX.0);
@@ -54,7 +54,7 @@ fn faint(a: u8) -> Rgba {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Page {
-    Install { dir: PathBuf, notifications: bool },
+    Install { dir: PathBuf, notifications: bool, dev_key: String, key_focused: bool, key_error: bool },
     Remove { dir: PathBuf, data: bool },
     /// What is being done.
     Busy(&'static str),
@@ -68,7 +68,7 @@ impl Page {
         if build() < WINDOWS_11 {
             return Page::Trouble(tr("Aurari Dock needs Windows 11.").into());
         }
-        Page::Install { dir: install::default_dir(), notifications: true }
+        Page::Install { dir: install::default_dir(), notifications: true, dev_key: String::new(), key_focused: false, key_error: false }
     }
 
     pub fn remove(dir: PathBuf) -> Page {
@@ -119,6 +119,7 @@ enum Hit {
     Main,
     Folder,
     Switch,
+    DevKey,
 }
 
 struct Win {
@@ -277,14 +278,34 @@ impl Win {
             }
             WM_LBUTTONDOWN => match self.hit_at(lparam) {
                 Some(Hit::Main) => self.go(),
-                Some(Hit::Switch) => self.flip(),
-                _ => {}
+                Some(Hit::Switch) => {
+                    self.set_key_focus(false);
+                    self.flip();
+                }
+                Some(Hit::DevKey) => self.set_key_focus(true),
+                _ => self.set_key_focus(false),
             },
             WM_KEYDOWN => match VIRTUAL_KEY(wparam.0 as u16) {
                 VK_RETURN => self.go(),
-                VK_ESCAPE => self.close(),
+                VK_ESCAPE => {
+                    if self.is_key_focused() {
+                        self.set_key_focus(false);
+                    } else {
+                        self.close();
+                    }
+                }
+                VK_BACK if self.is_key_focused() => self.key_backspace(),
+                VIRTUAL_KEY(0x56) if self.is_key_focused() && unsafe { GetKeyState(VK_CONTROL.0 as i32) < 0 } => self.key_paste(),
                 _ => return None,
             },
+            WM_CHAR if self.is_key_focused() => {
+                let ch = char::from_u32(wparam.0 as u32);
+                if let Some(c) = ch
+                    && !c.is_control()
+                {
+                    self.key_push(c);
+                }
+            }
             WM_DONE => {
                 if let Ok(page) = self.done.1.try_recv() {
                     self.page = page;
@@ -329,12 +350,65 @@ impl Win {
         self.redraw();
     }
 
+    fn is_key_focused(&self) -> bool {
+        matches!(self.page, Page::Install { key_focused: true, .. })
+    }
+
+    fn set_key_focus(&mut self, focused: bool) {
+        if let Page::Install { key_focused, .. } = &mut self.page
+            && *key_focused != focused
+        {
+            *key_focused = focused;
+            self.redraw();
+        }
+    }
+
+    fn key_backspace(&mut self) {
+        if let Page::Install { dev_key, key_error, .. } = &mut self.page {
+            dev_key.pop();
+            *key_error = false;
+            self.redraw();
+        }
+    }
+
+    fn key_push(&mut self, c: char) {
+        if let Page::Install { dev_key, key_error, .. } = &mut self.page
+            && dev_key.len() < 64
+        {
+            dev_key.push(c);
+            *key_error = false;
+            self.redraw();
+        }
+    }
+
+    fn key_paste(&mut self) {
+        let Some(text) = crate::clipboard::watch::read_text(self.hwnd) else { return };
+        if let Page::Install { dev_key, key_error, .. } = &mut self.page {
+            let clean: String = text.trim().chars().filter(|c| !c.is_control()).take(64).collect();
+            if !clean.is_empty() {
+                *dev_key = clean;
+                *key_error = false;
+                self.redraw();
+            }
+        }
+    }
+
     /// The main button.
     fn go(&mut self) {
         match self.page.clone() {
-            Page::Install { dir, notifications } => {
+            Page::Install { dir, notifications, dev_key, .. } => {
+                let trimmed = dev_key.trim().to_string();
+                if !trimmed.is_empty() && !super::dev_key::verify_dev_key(&trimmed) {
+                    if let Page::Install { key_error, key_focused, .. } = &mut self.page {
+                        *key_error = true;
+                        *key_focused = true;
+                    }
+                    self.redraw();
+                    return;
+                }
+                let opt_key = (!trimmed.is_empty()).then_some(trimmed);
                 let busy = if notifications { tr("Installing. Windows asks for your permission for notifications…") } else { tr("Installing…") };
-                self.work(busy, move || installed_page(install::install(&dir, notifications)));
+                self.work(busy, move || installed_page(install::install_with_dev_key(&dir, notifications, opt_key.as_deref())));
             }
             Page::Remove { dir, data } => self.work(tr("Removing. Windows may ask for your permission…"), move || removed_page(install::uninstall(&dir, data), data)),
             Page::Busy(_) => {}
@@ -392,18 +466,19 @@ impl Win {
 }
 
 fn theme() -> Theme {
-    let accent = Theme::default().accent;
-    Theme { text: WHITE, subtext: faint(0x9E), accent: Rgba(accent.0, accent.1, accent.2, 0xFF), ..Theme::default() }
+    Theme { text: WHITE, subtext: faint(0x9E), accent: Rgba(0xD9, 0xB9, 0xAE, 0xFF), ..Theme::default() }
 }
 
 fn draw(p: &mut Painter, page: &Page, hits: &mut Vec<(RectF, Hit)>) {
     draw_head(p);
     let body = RectF { x: PAD, y: 100.0, w: W - 2.0 * PAD, h: H - 100.0 - 76.0 };
     match page {
-        Page::Install { dir, notifications } => {
+        Page::Install { dir, notifications, dev_key, key_focused, key_error } => {
             draw_folder(p, RectF { h: 64.0, ..body }, &dir.to_string_lossy(), hits);
             let r = RectF { y: body.y + 72.0, h: 64.0, ..body };
             draw_switch(p, r, tr("Notifications in the island"), tr("Windows asks for your permission once"), *notifications, hits);
+            let kr = RectF { y: body.y + 144.0, h: 64.0, ..body };
+            draw_dev_key(p, kr, dev_key, *key_focused, *key_error, hits);
             note(p, tr("It starts with Windows, for this account only."));
         }
         Page::Remove { dir, data } => {
@@ -451,13 +526,18 @@ fn note(p: &mut Painter, text: &str) {
     p.text(text, RectF { x: PAD, y: H - 52.0, w: W - 2.0 * PAD - 130.0, h: 20.0 }, &st);
 }
 
-/// A card with a label and what stands under it, as in Settings.
-fn card(p: &mut Painter, r: RectF, label: &str, text: &str, room: f32) {
+/// A card with a label and a tinted subtitle underneath, as in Settings.
+fn card_sub(p: &mut Painter, r: RectF, label: &str, text: &str, sub_col: Rgba, room: f32) {
     widgets::card(p, r);
     let st = TextStyle { size: 13.5, weight: 600, color: WHITE, ..TextStyle::default() };
     p.text(label, RectF { x: r.x + 18.0, y: r.y + 12.0, w: r.w - 36.0 - room, h: 20.0 }, &st);
-    let st = TextStyle { size: 11.5, color: faint(0x96), ..TextStyle::default() };
+    let st = TextStyle { size: 11.5, color: sub_col, ..TextStyle::default() };
     p.text(text, RectF { x: r.x + 18.0, y: r.y + 33.0, w: r.w - 36.0 - room, h: 18.0 }, &st);
+}
+
+/// A card with a label and what stands under it, as in Settings.
+fn card(p: &mut Painter, r: RectF, label: &str, text: &str, room: f32) {
+    card_sub(p, r, label, text, faint(0x96), room);
 }
 
 fn draw_folder(p: &mut Painter, r: RectF, dir: &str, hits: &mut Vec<(RectF, Hit)>) {
@@ -474,6 +554,52 @@ fn draw_switch(p: &mut Painter, r: RectF, label: &str, text: &str, on: bool, hit
     card(p, r, label, text, 60.0);
     switch(p, r.x + r.w - 18.0, r.y + r.h / 2.0, on);
     hits.push((r, Hit::Switch));
+}
+
+fn draw_dev_key(p: &mut Painter, r: RectF, key: &str, focused: bool, error: bool, hits: &mut Vec<(RectF, Hit)>) {
+    let valid = !key.trim().is_empty() && super::dev_key::verify_dev_key(key);
+    let sub = if error {
+        "Chave inválida — deixe vazio ou tente novamente"
+    } else if valid {
+        "✓ Chave válida · Design Lab será liberado"
+    } else {
+        "Opcional · libera Design Lab e Exportador de Assets"
+    };
+    let sub_col = if valid {
+        Rgba(0x83, 0xE3, 0xA2, 0xFF)
+    } else if error {
+        Rgba(0xFF, 0x6B, 0x6B, 0xFF)
+    } else {
+        faint(0x96)
+    };
+    card_sub(p, r, "Chave de desenvolvedor", sub, sub_col, 166.0);
+    let field = RectF { x: r.x + r.w - 172.0, y: r.y + 17.0, w: 154.0, h: 30.0 };
+    let border = if error {
+        Rgba(0xFF, 0x6B, 0x6B, 0xE0)
+    } else if valid {
+        Rgba(0x83, 0xE3, 0xA2, 0xCC)
+    } else if focused {
+        p.theme.accent
+    } else {
+        faint(0x28)
+    };
+    p.round_rect(field, 8.0, Rgba(0x0B, 0x0D, 0x13, 0xE0));
+    p.round_rect_stroke(field, 8.0, if focused || error || valid { 1.3 } else { 1.0 }, border);
+    let shown = if key.is_empty() {
+        "Deixe em branco".to_string()
+    } else {
+        "\u{2022}".repeat(key.chars().count().min(18))
+    };
+    let fst = TextStyle {
+        size: 11.5,
+        weight: if key.is_empty() { 400 } else { 600 },
+        color: if key.is_empty() { faint(0x6E) } else { WHITE },
+        mono: !key.is_empty(),
+        ellipsis: true,
+        ..TextStyle::default()
+    };
+    p.text(&shown, RectF { x: field.x + 10.0, y: field.y, w: field.w - 20.0, h: field.h }, &fst);
+    hits.push((field, Hit::DevKey));
 }
 
 #[cfg(test)]
@@ -494,7 +620,10 @@ mod tests {
     #[test]
     fn each_page_offers_what_can_be_done() {
         let dir = PathBuf::from(r"C:\Users\You\AppData\Local\Programs\PixelPerch");
-        assert_eq!(hits("setup-install", &Page::Install { dir: dir.clone(), notifications: true }), [Hit::Folder, Hit::Switch, Hit::Main]);
+        assert_eq!(
+            hits("setup-install", &Page::Install { dir: dir.clone(), notifications: true, dev_key: String::new(), key_focused: false, key_error: false }),
+            [Hit::Folder, Hit::Switch, Hit::DevKey, Hit::Main]
+        );
         assert_eq!(hits("setup-remove", &Page::remove(dir)), [Hit::Switch, Hit::Main]);
         assert_eq!(hits("setup-busy", &Page::Busy("Installing…")), []);
         assert_eq!(hits("setup-done", &installed_page(Ok(Some(Outcome::Declined)))), [Hit::Main]);

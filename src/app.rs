@@ -26,7 +26,7 @@ use crate::config::{self, Config, ConfigHolder, Dodge, FollowMode};
 use crate::events::{
     AppEvent, EventSender, WM_APP_ANIM_DONE, WM_APP_EVENT, WM_APP_FOREGROUND, WM_APP_FRAME, WM_APP_PICKER, WM_APP_PREVIEW, WM_APP_QUIT, WM_APP_SHOW, WM_APP_TRAY,
 };
-use crate::layout::{RectF, RectI, SizeClass, corner_radius, frame_rect, island_rect, island_size_for};
+use crate::layout::{RectF, RectI, SizeClass, frame_rect, island_rect, island_size_for};
 use crate::log;
 use crate::monitors::{self, MonitorInfo};
 
@@ -163,6 +163,10 @@ pub struct App {
     game_paused: bool,
     /// Temporary monitor override triggered by touching another monitor's edge in `Focused` mode.
     edge_monitor: Option<String>,
+    /// Cached monitor list (updated in `refresh_monitor`, avoids enumerating 10×/sec on poll).
+    cached_monitors: Vec<crate::monitors::MonitorInfo>,
+    /// Last cursor position observed by `on_poll`, so idle frames skip monitor lookup.
+    last_poll_cursor: Option<(i32, i32)>,
     /// Last observed foreground HWND to detect actual focus switches.
     last_foreground: isize,
     polling: bool,
@@ -251,10 +255,10 @@ fn needs_redraw(size: SizeClass, changed: bool, before: Option<crate::config::Rg
     changed && (size != SizeClass::Slim || before != after)
 }
 
-fn shape_of(island: &crate::config::IslandCfg, size: SizeClass, scale: f32) -> (f32, Option<crate::render::shoulder::Edge>, f32) {
+fn shape_of(island: &crate::config::IslandCfg, size: SizeClass, h_dip: f32, scale: f32) -> (f32, Option<crate::render::shoulder::Edge>, f32) {
     let hang = island.shape == crate::config::Shape::Hanging || size == SizeClass::Slim;
     let edge = hang.then_some(crate::render::shoulder::Edge::Top);
-    (corner_radius(island, size, scale), edge, crate::layout::shoulder_dip(island, size) * scale)
+    (crate::layout::styled_island_radius_dip(island, size, h_dip) * scale, edge, crate::layout::shoulder_dip(island, size) * scale)
 }
 
 /// Whether the island brings its window in front of other topmost windows
@@ -350,9 +354,11 @@ pub fn draw_idle_preview(p: &mut Painter, area: RectF, theme: &crate::config::Th
 /// The closed island with nothing going on: the time, the day (or what is
 /// left of a running timer), and a dot for unread notifications.
 fn draw_idle(p: &mut Painter, area: RectF, theme: &crate::config::Theme, dot: Option<crate::panels::StripIndicator>, countdown: Option<String>) {
+    let is_hw = p.style().style == crate::config::VisualStyle::Hardware;
     let time = clock::clock_text().0;
     let soft_color = if countdown.is_some() { theme.accent } else { theme.subtext };
-    let day = countdown.unwrap_or_else(clock::day_text);
+    let day_raw = countdown.unwrap_or_else(clock::day_text);
+    let day = if is_hw { day_raw.to_uppercase() } else { day_raw };
     let bold = TextStyle { size: IDLE_TEXT, weight: 600, color: theme.text, ..TextStyle::default() };
     let soft = TextStyle { size: IDLE_TEXT, color: soft_color, ..TextStyle::default() };
     let mark = match &dot {
@@ -360,14 +366,19 @@ fn draw_idle(p: &mut Painter, area: RectF, theme: &crate::config::Theme, dot: Op
         None => 0.0,
     };
     let width = |p: &mut Painter, s: &str, st: &TextStyle| p.text_width(s, st).ceil() + 1.0;
-    let (tw, dw) = (width(p, &time, &bold), width(p, &day, &soft));
+    let tw = if is_hw { crate::ui::dotmatrix::measure(&time, 12.5).ceil() + 1.0 } else { width(p, &time, &bold) };
+    let dw = width(p, &day, &soft);
     // Longer words in some languages: smaller, then without the day (#47).
     let (k, show_day) = idle_fit(area.w, tw, dw, mark);
     let (bold, soft) = (TextStyle { size: IDLE_TEXT * k, ..bold }, TextStyle { size: IDLE_TEXT * k, ..soft });
-    let tw = width(p, &time, &bold);
+    let tw = if is_hw { crate::ui::dotmatrix::measure(&time, 12.5 * k).ceil() + 1.0 } else { width(p, &time, &bold) };
     let (gap, dw) = if show_day { (IDLE_GAP * k, width(p, &day, &soft)) } else { (0.0, 0.0) };
     let x = area.x + ((area.w - tw - gap - dw - mark) / 2.0).max(IDLE_PAD);
-    p.text(&time, RectF { x, y: area.y, w: tw, h: area.h }, &bold);
+    if is_hw {
+        crate::ui::dotmatrix::draw(p, &time, RectF { x, y: area.y, w: tw, h: area.h }, 12.5 * k, theme.text, Align::Left);
+    } else {
+        p.text(&time, RectF { x, y: area.y, w: tw, h: area.h }, &bold);
+    }
     if show_day {
         p.text(&day, RectF { x: x + tw + gap, y: area.y, w: dw, h: area.h }, &soft);
     }
@@ -475,6 +486,8 @@ impl App {
         config::tokens::reload_from_dir(&config::data_dir());
         config::preview::set(config::preview::PreviewState::from_args(std::env::args()));
         config::watch::spawn(config::data_dir(), tx.clone());
+        let cached_monitors = monitors::enumerate();
+        let monitor_count = cached_monitors.len();
         let mut app = App {
             cfg: ConfigHolder { current: cfg },
             config_text: read_config_text(),
@@ -486,7 +499,9 @@ impl App {
             solid_now: false,
             text: TextCache::default(),
             monitor,
-            monitor_count: monitors::enumerate().len(),
+            monitor_count,
+            cached_monitors,
+            last_poll_cursor: None,
             size: SizeClass::Collapsed,
             presence: Presence::Normal,
             dwell: HoverDwell::default(),
@@ -986,7 +1001,7 @@ impl App {
         let scale = self.monitor.scale;
         let area = self.island_area();
         let target = island_rect(area, scale, island, size);
-        let (radius, hang, shoulder) = shape_of(island, size, scale);
+        let (radius, hang, shoulder) = shape_of(island, size, target.height() as f32 / scale, scale);
         let seen = !unseen(size, self.is_live(), island.idle);
         let tsize = Vector2 { x: target.width() as f32, y: target.height() as f32 };
         let frame = frame_rect(area, scale, island);
@@ -1089,9 +1104,13 @@ impl App {
         let mut hits = Vec::new();
         let mut shapes = Vec::new();
         let res = draw_on(self.visual.content_surface(), &self.dev.dwrite, &self.text, &theme, self.monitor.scale, |p| {
+            let hang = (self.cfg.current.island.shape == crate::config::Shape::Hanging || size == SizeClass::Slim)
+                .then_some(crate::render::shoulder::Edge::Top);
+            let rad = crate::layout::styled_island_radius_dip(&self.cfg.current.island, size, full.h);
             match size {
                 SizeClass::Expanded => {
                     p.keep_shapes();
+                    p.draw_surface_chrome_hanging(full, rad, theme.accent, hang, sh);
                     let area = draw_tabs(p, full, &order, order[active], marker, &mut hits);
                     if matches!(update::status(), Status::Ready(_)) {
                         draw_update(p, full, order.len(), &mut hits);
@@ -1106,15 +1125,18 @@ impl App {
                     }
                 }
                 SizeClass::Idle => {
+                    p.draw_surface_chrome_hanging(full, rad, theme.accent, hang, sh);
                     let dot = panels.iter().find_map(|p| p.strip_indicator());
                     draw_idle(p, full, &theme, dot, panels.iter().find_map(|p| p.countdown()));
                 }
                 SizeClass::Level | SizeClass::Popup if popup_kind.is_some() => {
                     if let Some(k) = &popup_kind {
+                        p.draw_surface_chrome_hanging(full, rad, theme.accent, hang, sh);
                         popup::draw_interactive(p, full, k, &mut hits);
                     }
                 }
                 SizeClass::Collapsed | SizeClass::Music if live.is_some() => {
+                    p.draw_surface_chrome_hanging(full, rad, theme.accent, hang, sh);
                     if let Some(l) = &live {
                         let r = RectF { x: full.x + LIVE_PAD, y: (full.h - LIVE_ART) / 2.0, w: LIVE_ART, h: LIVE_ART };
                         match &l.art {
@@ -1134,6 +1156,7 @@ impl App {
                 // A popup on its way out has nothing left to show.
                 SizeClass::Level | SizeClass::Popup => {}
                 SizeClass::Collapsed | SizeClass::Music => {
+                    p.draw_surface_chrome_hanging(full, rad, theme.accent, hang, sh);
                     let indicators: Vec<_> = panels.iter().filter_map(|p| p.strip_indicator()).collect();
                     let widths: Vec<f32> = indicators.iter().map(|i| indicator_width(p, i, 16.0).max(16.0)).collect();
                     let mut x = full.x + full.w - 14.0 - widths.iter().sum::<f32>();
@@ -1860,6 +1883,8 @@ impl App {
     }
 
     fn apply_config(&mut self) {
+        crate::config::style::refresh_windows_light_mode();
+        crate::config::style::set_current(self.cfg.current.style);
         // Settings may have switched it already; the words are drawn again below.
         if crate::i18n::apply(&self.cfg.current.general.language) {
             // Changed in the file: an open Settings window follows too.
@@ -1887,6 +1912,7 @@ impl App {
             self.size = self.rest_size();
         }
         self.refresh_monitor();
+        let _ = self.place(self.size, false);
         self.apply_visibility();
         self.update_sources();
         self.redraw();
@@ -1934,7 +1960,8 @@ impl App {
     }
 
     fn refresh_monitor(&mut self) {
-        self.monitor_count = monitors::enumerate().len();
+        self.cached_monitors = monitors::enumerate();
+        self.monitor_count = self.cached_monitors.len();
         if let Some(m) = choose_monitor(&self.cfg.current, self.edge_monitor.as_deref()) {
             self.monitor = m;
         }
@@ -2054,15 +2081,23 @@ impl App {
         if unsafe { GetCursorPos(&mut pt) }.is_err() {
             return;
         }
+        let cur = (pt.x, pt.y);
+        let moved = self.last_poll_cursor != Some(cur);
+        self.last_poll_cursor = Some(cur);
         if self.presence == Presence::Hidden {
-            // Hidden for a fullscreen app: only follow the cursor to a screen without one.
-            self.follow_cursor();
+            // Hidden for a fullscreen app: only follow the cursor when it actually moved.
+            if moved {
+                self.follow_cursor(cur);
+            }
             return;
         }
         if self.dragging.is_some() || self.bar_drag.is_some() || self.tab_drag.is_some() || self.pressed_in || self.picker.is_some() {
             return;
         }
         let inside = self.hot_zone().contains(pt.x, pt.y);
+        if !moved && !inside && self.size != SizeClass::Expanded && self.waiting.is_empty() {
+            return;
+        }
         let now = unsafe { GetTickCount64() };
         let delay = self.cfg.current.island.hover_delay_ms;
         if self.size == SizeClass::Expanded {
@@ -2085,20 +2120,20 @@ impl App {
         if !self.waiting.is_empty() {
             self.show_waiting();
         }
-        if !inside {
-            self.follow_cursor();
+        if !inside && moved {
+            self.follow_cursor(cur);
         }
     }
 
     /// Moves the island to the cursor's monitor (`Follow`) or when touching the
     /// top/bottom edge of another monitor (`Focused`).
-    fn follow_cursor(&mut self) {
+    fn follow_cursor(&mut self, pt: (i32, i32)) {
         if self.monitor_count <= 1 || self.game_paused {
             return;
         }
         match self.cfg.current.general.follow {
             FollowMode::Follow => {
-                if let Some(m) = monitors::cursor_monitor()
+                if let Some(m) = self.cached_monitors.iter().find(|m| m.rect.contains(pt.0, pt.1))
                     && m.id != self.monitor.id
                 {
                     self.refresh_monitor();
@@ -2106,12 +2141,7 @@ impl App {
                 }
             }
             FollowMode::Focused => {
-                let mut pt = POINT::default();
-                if unsafe { GetCursorPos(&mut pt) }.is_err() {
-                    return;
-                }
-                let all = monitors::enumerate();
-                if let Some(m) = monitors::edge_trigger_monitor((pt.x, pt.y), &all, 4)
+                if let Some(m) = monitors::edge_trigger_monitor(pt, &self.cached_monitors, 4)
                     && m.id != self.monitor.id
                 {
                     let id = m.id.clone();
@@ -2265,9 +2295,9 @@ impl App {
             }
             WM_SETTINGCHANGE => {
                 // Transparency effects switched on/off: glass or dense tint.
-                self.set_island_theme();
-                // The colours changed (the accent too): look again in a moment.
-                if colours_changed(lparam) {
+                let col_changed = colours_changed(lparam);
+                if col_changed {
+                    crate::config::style::refresh_windows_light_mode();
                     if self.cfg.current.general.windows_accent {
                         unsafe {
                             SetTimer(Some(self.hwnd()), TIMER_ACCENT, ACCENT_WAIT_MS, None);
@@ -2276,6 +2306,11 @@ impl App {
                         // Forgotten, so switching the option on later reads the new one.
                         config::accent::set(None);
                     }
+                }
+                self.set_island_theme();
+                if col_changed {
+                    taskbar::sync(&self.cfg.current, &self.dev, &self.tx);
+                    self.redraw();
                 }
                 // A bar along the top came, went or moved: the island goes below it.
                 if wparam.0 == windows::Win32::UI::WindowsAndMessaging::SPI_SETWORKAREA.0 as usize {
@@ -2946,10 +2981,13 @@ fn colours_changed(lparam: LPARAM) -> bool {
 
 /// Loads config at startup; on error returns defaults plus the error.
 pub fn load_startup_config() -> (Config, Option<config::ConfigError>) {
-    match config::parse(&read_config_text()) {
+    let (cfg, err) = match config::parse(&read_config_text()) {
         Ok(c) => (c, None),
         Err(e) => (Config::default(), Some(e)),
-    }
+    };
+    config::style::refresh_windows_light_mode();
+    config::style::set_current(cfg.style);
+    (cfg, err)
 }
 
 /// How long the notch, opened from the dock, waits for the pointer.

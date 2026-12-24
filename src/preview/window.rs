@@ -273,7 +273,8 @@ impl PreviewWindow {
         self.lines = Vec::new();
         let (w, h) = ((self.size.0 * s).round(), (self.size.1 * s).round());
         self.visual.resize_content(dev, w, h)?;
-        self.visual.set_shape(Vector2 { x: w, y: h }, Vector2 { x: 0.0, y: 0.0 }, RADIUS * s, None, 0.0, false)?;
+        let r = crate::config::style::current_spec().island_radius.min(RADIUS);
+        self.visual.set_shape(Vector2 { x: w, y: h }, Vector2 { x: 0.0, y: 0.0 }, r * s, None, 0.0, false)?;
         self.draw(dev, text, theme)?;
         let (x, y) = (mon.rect.left + (mon.rect.width() - w as i32) / 2, mon.rect.top + (mon.rect.height() - h as i32) / 2);
         unsafe { SetWindowPos(self.hwnd, Some(HWND_TOPMOST), x, y, w as i32, h as i32, SWP_NOACTIVATE | SWP_SHOWWINDOW)? };
@@ -327,12 +328,16 @@ impl PreviewWindow {
         let (page, top) = (self.page(), self.top);
         let PreviewWindow { visual, file, picture, lines: shown, size, scale, back, .. } = self;
         draw_on(visual.content_surface(), &dev.dwrite, text, theme, *scale, |p| {
+            let full = RectF { x: 0.0, y: 0.0, w: size.0, h: size.1 };
+            let r = p.style().island_radius.min(RADIUS);
+            let card_r = p.style().card_radius.min(10.0);
+            p.draw_surface_chrome(full, r, theme.accent);
             draw_head(p, size.0, file, *back, theme);
             match (&file.body, &*picture) {
-                (Body::Picture(px) | Body::Handler(_, Some(px)), Some(bmp)) => p.image(bmp, fitted(px.size, body, *scale), 10.0),
+                (Body::Picture(px) | Body::Handler(_, Some(px)), Some(bmp)) => p.image(bmp, fitted(px.size, body, *scale), card_r),
                 (Body::Icon(_), Some(bmp)) => p.scaled_image(bmp, RectF { x: body.x + (body.w - ICON) / 2.0, y: body.y + (body.h - ICON) / 2.0, w: ICON, h: ICON }),
                 (Body::Text(t), _) => {
-                    p.round_rect(body, 10.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x0E));
+                    p.round_rect(body, card_r, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x0E));
                     let inner = body.inset(PAD);
                     if shown.is_empty() {
                         let one = p.text_width("0000000000", &mono) / 10.0;
@@ -342,7 +347,7 @@ impl PreviewWindow {
                         p.text(l, RectF { y: inner.y + k as f32 * LINE_H, h: LINE_H, ..inner }, &mono);
                     }
                 }
-                (Body::Folder(items), _) => draw_folder(p, body, items.iter().skip(top).take(page), theme),
+                (Body::Folder(items), _) => draw_folder(p, body, card_r, items.iter().skip(top).take(page), theme),
                 _ => {}
             }
         })
@@ -357,8 +362,8 @@ fn fitted(px: (u32, u32), r: RectF, scale: f32) -> RectF {
     RectF { x: r.x + (r.w - w) / 2.0, y: r.y + (r.h - h) / 2.0, w, h }
 }
 
-fn draw_folder<'a>(p: &mut Painter, body: RectF, on_view: impl Iterator<Item = &'a Item>, theme: &Theme) {
-    p.round_rect(body, 10.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x0E));
+fn draw_folder<'a>(p: &mut Painter, body: RectF, card_r: f32, on_view: impl Iterator<Item = &'a Item>, theme: &Theme) {
+    p.round_rect(body, card_r, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x0E));
     let list = body.inset(PAD);
     let name = TextStyle { size: TEXT, color: theme.text, ..TextStyle::default() };
     for (k, item) in on_view.enumerate() {

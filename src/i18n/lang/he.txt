@@ -229,6 +229,7 @@ Disconnected	מנותק
 Disconnected from Google Calendar.	Disconnected from Google Calendar.
 Display	תצוגה
 Display brightness level with interactive slider panel	בהירות מסך עם חלונית בקרה
+Distinct look for the dock, island and windows	מראה ייחודי עבור ה-Dock, האי והחלונות
 Divider	מפריד
 Do Not Disturb	נא לא להפריע
 Dock widgets	וידג'טים בעגינה
@@ -995,6 +996,7 @@ Visual dot progress for the day, month or year	התקדמות חזותית של 
 Visual dot progress of the current day	Visual dot progress of the current day
 Visual dot progress of the current month	Visual dot progress of the current month
 Visual dot progress of the current year	Visual dot progress of the current year
+Visual style	סגנון חזותי
 Voice access	גישה קולית
 Volume	עוצמת קול
 Volume bar and one-click audio output switcher	מד עוצמת שמע והחלפת פלט שמע בלחיצה אחת
@@ -1128,3 +1130,8 @@ there is no app to update	אין יישום לעדכן
 {}h	{} שע'
 {}m	{} דק'
 ↑↓ Navigate  ·  Enter Run  ·  Ctrl+K Actions  ·  n Note  ·  pc System  ·  > Commands  ·  Esc Close	↑↓ ניווט  ·  Enter הפעלה  ·  Ctrl+K פעולות  ·  n פתק  ·  pc מערכת  ·  > פקודות  ·  Esc סגירה
+Center	מרכז
+Focus shield	מגן מיקוד
+Maximize	הגדל
+Snap active window to halves, quarters or center	הצמד חלון פעיל לחצאים, רבעים או מרכז
+Window snap	הצמדת חלונות

@@ -229,6 +229,7 @@ Disconnected	डिस्कनेक्ट हुआ
 Disconnected from Google Calendar.	Disconnected from Google Calendar.
 Display	डिस्प्ले
 Display brightness level with interactive slider panel	स्लाइडर पैनल के साथ स्क्रीन चमक
+Distinct look for the dock, island and windows	डॉक, आइलैंड और विंडो के लिए अलग दृश्य रूप
 Divider	विभाजक
 Do Not Disturb	डू नॉट डिस्टर्ब
 Dock widgets	डॉक विजेट्स
@@ -995,6 +996,7 @@ Visual dot progress for the day, month or year	दिन, महीने या
 Visual dot progress of the current day	Visual dot progress of the current day
 Visual dot progress of the current month	Visual dot progress of the current month
 Visual dot progress of the current year	Visual dot progress of the current year
+Visual style	विज़ुअल स्टाइल
 Voice access	वॉइस एक्सेस
 Volume	वॉल्यूम
 Volume bar and one-click audio output switcher	वॉल्यूम बार और एक-क्लिक ऑडियो आउटपुट स्विचर
@@ -1128,3 +1130,8 @@ there is no app to update	अपडेट करने के लिए को�
 {}h	{}घं
 {}m	{}मि
 ↑↓ Navigate  ·  Enter Run  ·  Ctrl+K Actions  ·  n Note  ·  pc System  ·  > Commands  ·  Esc Close	↑↓ नेविगेट  ·  Enter चलाएँ  ·  Ctrl+K क्रियाएँ  ·  n नोट  ·  pc सिस्टम  ·  > कमांड  ·  Esc बंद
+Center	केंद्र
+Focus shield	फ़ोकस शील्ड
+Maximize	अधिकतम करें
+Snap active window to halves, quarters or center	सक्रिय विंडो को आधे, चौथाई या केंद्र में सेट करें
+Window snap	विंडो स्नैप

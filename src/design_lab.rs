@@ -24,6 +24,7 @@ use crate::config::tokens::{self, ThemeTokens};
 use crate::config::{Rgba, StartLogo, Theme};
 use crate::layout::RectF;
 use crate::panels::PanelId;
+use crate::popups::PopupKind;
 use crate::render::picture::{self, Format};
 use crate::taskbar::bar::{BarScene, Mic, Net, Sound, TaskCell};
 use crate::taskbar::lang::LangLabel;
@@ -83,21 +84,37 @@ impl Scale {
 pub enum ComponentKind {
     SmartDock,
     IslandCollapsed,
+    PopupMeeting,
+    PopupOcr,
+    PopupFileLock,
     IslandWidgets,
     IslandMusic,
     IslandCalendar,
+    IslandNotes,
+    IslandShelf,
+    IslandTools,
     SearchPalette,
+    ClipsPopup,
+    StudioSidebar,
     StudioCanvas,
 }
 
 impl ComponentKind {
-    pub const ALL: [ComponentKind; 7] = [
+    pub const ALL: [ComponentKind; 15] = [
         ComponentKind::SmartDock,
         ComponentKind::IslandCollapsed,
+        ComponentKind::PopupMeeting,
+        ComponentKind::PopupOcr,
+        ComponentKind::PopupFileLock,
         ComponentKind::IslandWidgets,
         ComponentKind::IslandMusic,
         ComponentKind::IslandCalendar,
+        ComponentKind::IslandNotes,
+        ComponentKind::IslandShelf,
+        ComponentKind::IslandTools,
         ComponentKind::SearchPalette,
+        ComponentKind::ClipsPopup,
+        ComponentKind::StudioSidebar,
         ComponentKind::StudioCanvas,
     ];
 
@@ -105,10 +122,18 @@ impl ComponentKind {
         match self {
             ComponentKind::SmartDock => "smart-dock",
             ComponentKind::IslandCollapsed => "island-collapsed",
+            ComponentKind::PopupMeeting => "popup-meeting",
+            ComponentKind::PopupOcr => "popup-ocr",
+            ComponentKind::PopupFileLock => "popup-file-lock",
             ComponentKind::IslandWidgets => "island-widgets",
             ComponentKind::IslandMusic => "island-music",
             ComponentKind::IslandCalendar => "island-calendar",
+            ComponentKind::IslandNotes => "island-notes",
+            ComponentKind::IslandShelf => "island-shelf",
+            ComponentKind::IslandTools => "island-tools",
             ComponentKind::SearchPalette => "search-palette",
+            ComponentKind::ClipsPopup => "clips-popup",
+            ComponentKind::StudioSidebar => "studio-sidebar",
             ComponentKind::StudioCanvas => "studio-canvas",
         }
     }
@@ -118,10 +143,16 @@ impl ComponentKind {
         match self {
             ComponentKind::SmartDock => (920.0, 54.0),
             ComponentKind::IslandCollapsed => (220.0, 34.0),
-            ComponentKind::IslandWidgets => (540.0, 244.0),
-            ComponentKind::IslandMusic => (540.0, 244.0),
-            ComponentKind::IslandCalendar => (540.0, 244.0),
+            ComponentKind::PopupMeeting | ComponentKind::PopupOcr | ComponentKind::PopupFileLock => (380.0, 60.0),
+            ComponentKind::IslandWidgets
+            | ComponentKind::IslandMusic
+            | ComponentKind::IslandCalendar
+            | ComponentKind::IslandNotes
+            | ComponentKind::IslandShelf
+            | ComponentKind::IslandTools => (540.0, 244.0),
             ComponentKind::SearchPalette => (640.0, 360.0),
+            ComponentKind::ClipsPopup => (364.0, 448.0),
+            ComponentKind::StudioSidebar => (248.0, 360.0),
             ComponentKind::StudioCanvas => (520.0, 280.0),
         }
     }
@@ -238,12 +269,12 @@ fn draw_island_shell(
     draw_body: impl FnOnce(&mut painter::Painter, RectF),
 ) {
     let t = p.theme.clone();
-    let rad = tok.island_radius.unwrap_or(24.0);
-    let surface = Rgba(t.tint.0, t.tint.1, t.tint.2, t.tint.3.max(0xCC));
-    let border = tok.border_color.unwrap_or(Rgba(t.text.0, t.text.1, t.text.2, 0x26));
+    let spec = p.style();
+    let rad = tok.island_radius.unwrap_or(spec.island_radius);
+    let alpha = spec.adaptive_opacity.unwrap_or(t.tint.3.max(0xCC));
+    let surface = Rgba(t.tint.0, t.tint.1, t.tint.2, alpha);
     p.round_rect(r, rad, surface);
-    p.sheen(r, rad, t.text, 0x16);
-    p.round_rect_stroke(r, rad, 1.0, border);
+    p.draw_surface_chrome(r, rad, t.accent);
     let mut hits = Vec::new();
     let body = crate::ui::tabs::draw_tabs(p, r, &ALL_12_PANELS, active_panel, None, &mut hits);
     draw_body(p, body);
@@ -375,16 +406,46 @@ pub fn draw_component(
     p.with_theme(&eff_theme, |p| match kind {
         ComponentKind::SmartDock => {
             let scene = build_dock_scene(p, &eff_theme, preview);
-            crate::taskbar::bar::paint_preview(p, r, &eff_theme, &scene, tok.dock_radius.unwrap_or(14.0));
+            let dock_r = tok.dock_radius.unwrap_or(p.style().dock_radius);
+            crate::taskbar::bar::paint_preview(p, r, &eff_theme, &scene, dock_r);
         }
         ComponentKind::IslandCollapsed => {
-            let rad = r.h * 0.5;
-            let surface = Rgba(eff_theme.tint.0, eff_theme.tint.1, eff_theme.tint.2, eff_theme.tint.3.max(0xCC));
-            let border = tok.border_color.unwrap_or(Rgba(eff_theme.text.0, eff_theme.text.1, eff_theme.text.2, 0x26));
+            let spec = p.style();
+            let rad = crate::layout::styled_island_radius_dip(
+                &crate::config::IslandCfg::default(),
+                crate::layout::SizeClass::Collapsed,
+                r.h,
+            );
+            let alpha = spec.adaptive_opacity.unwrap_or(eff_theme.tint.3.max(0xCC));
+            let surface = Rgba(eff_theme.tint.0, eff_theme.tint.1, eff_theme.tint.2, alpha);
             p.round_rect(r, rad, surface);
-            p.sheen(r, rad, eff_theme.text, 0x16);
-            p.round_rect_stroke(r, rad, 1.0, border);
+            p.draw_surface_chrome(r, rad, eff_theme.accent);
             crate::app::draw_idle_preview(p, r, &eff_theme);
+        }
+        ComponentKind::PopupMeeting | ComponentKind::PopupOcr | ComponentKind::PopupFileLock => {
+            let spec = p.style();
+            let rad = tok.island_radius.unwrap_or(spec.popup_radius).min(r.h * 0.5);
+            let alpha = spec.adaptive_opacity.unwrap_or(eff_theme.tint.3.max(0xD8));
+            let surface = Rgba(eff_theme.tint.0, eff_theme.tint.1, eff_theme.tint.2, alpha);
+            p.round_rect(r, rad, surface);
+            p.draw_surface_chrome(r, rad, eff_theme.accent);
+            let pop = match kind {
+                ComponentKind::PopupMeeting => PopupKind::Meeting {
+                    title: "Daily Design Review".into(),
+                    when: "Em 10 min · 16:30".into(),
+                    url: Some("https://meet.google.com/abc-defg-hij".into()),
+                },
+                ComponentKind::PopupOcr => PopupKind::Ocr {
+                    preview: "Aurari Dock — Native Windows 11".into(),
+                    full_text: "Aurari Dock — Native Windows 11".into(),
+                },
+                _ => PopupKind::FileLock {
+                    title: "Aurari-Spec.pdf".into(),
+                    detail: "Travado por: WINWORD.EXE (1234)".into(),
+                    pids: vec![1234],
+                },
+            };
+            crate::popups::draw(p, r, &pop);
         }
         ComponentKind::IslandWidgets => {
             draw_island_shell(p, r, tok, PanelId::Widgets, |p, body| {
@@ -408,8 +469,29 @@ pub fn draw_component(
                 crate::calendar::panel::CalendarPanel::paint_preview(p, body);
             });
         }
+        ComponentKind::IslandNotes => {
+            draw_island_shell(p, r, tok, PanelId::Notes, |p, body| {
+                crate::notes::panel::NotesPanel::paint_preview(p, body);
+            });
+        }
+        ComponentKind::IslandShelf => {
+            draw_island_shell(p, r, tok, PanelId::Shelf, |p, body| {
+                crate::shelf::panel::ShelfPanel::paint_preview(p, body);
+            });
+        }
+        ComponentKind::IslandTools => {
+            draw_island_shell(p, r, tok, PanelId::Tools, |p, body| {
+                crate::tools::panel::ToolsPanel::paint_preview(p, body);
+            });
+        }
         ComponentKind::SearchPalette => {
             crate::search::palette::paint_preview(p, r, &eff_theme);
+        }
+        ComponentKind::ClipsPopup => {
+            crate::clipboard::popup::paint_preview(p, r, &eff_theme);
+        }
+        ComponentKind::StudioSidebar => {
+            crate::vault::studio::paint_sidebar_preview(p, r, &eff_theme);
         }
         ComponentKind::StudioCanvas => {
             let doc = sample_canvas_doc();
@@ -458,8 +540,91 @@ pub fn export_batch(out_dir: &Path, theme: &Theme) -> Result<Vec<PathBuf>> {
     Ok(written)
 }
 
-/// Handles `--export-assets <dir>` CLI invocation when compiled with `--features design_lab`.
+/// Exports 10 clean `@2x` PureAsset PNGs showcasing all 4 official Visual Styles
+/// (`Obsidian`, `Zen`, `Spatial`, `Hardware`) plus `StudioCanvas` and `ClipsPopup`.
+pub fn export_styles_showcase(out_dir: &Path) -> Result<Vec<PathBuf>> {
+    use crate::config::VisualStyle;
+
+    std::fs::create_dir_all(out_dir).map_err(|_| windows::core::Error::from_hresult(windows::Win32::Foundation::E_FAIL))?;
+    let prev_style = crate::config::style::current();
+    let preview = PreviewState::sample();
+    let obsidian_theme = crate::config::Config::default().effective_theme();
+    let styles: [(VisualStyle, &str, Theme); 4] = [
+        (VisualStyle::Obsidian, "obsidian", obsidian_theme.clone()),
+        (
+            VisualStyle::Zen,
+            "zen",
+            Theme {
+                tint: Rgba(0x11, 0x13, 0x17, 0xEB),
+                accent: Rgba(0x10, 0xB9, 0x81, 0xFF),
+                text: Rgba(0xF5, 0xF5, 0xF7, 0xFF),
+                subtext: Rgba(0xA1, 0xA1, 0xAA, 0xFF),
+                ..obsidian_theme.clone()
+            },
+        ),
+        (
+            VisualStyle::Spatial,
+            "spatial",
+            Theme {
+                tint: Rgba(0x1B, 0x22, 0x33, 0xD8),
+                accent: Rgba(0x7D, 0xD3, 0xFC, 0xFF),
+                text: Rgba(0xF5, 0xF7, 0xFF, 0xFF),
+                subtext: Rgba(0xB8, 0xC4, 0xDC, 0xFF),
+                ..obsidian_theme.clone()
+            },
+        ),
+        (
+            VisualStyle::Hardware,
+            "hardware",
+            Theme {
+                tint: Rgba(0x12, 0x12, 0x12, 0xF8),
+                accent: Rgba(0xFF, 0x4D, 0x00, 0xFF),
+                text: Rgba(0xF5, 0xF5, 0xF5, 0xFF),
+                subtext: Rgba(0xB0, 0xB0, 0xB0, 0xFF),
+                ..obsidian_theme.clone()
+            },
+        ),
+    ];
+
+    let mut written = Vec::new();
+    let mut write_one = |kind: ComponentKind, file_name: String, theme: &Theme| -> Result<()> {
+        let bytes = render_component_to_png(kind, &preview, ExportMode::PureAsset, Scale::X2, theme)?;
+        let path = out_dir.join(file_name);
+        std::fs::write(&path, bytes).map_err(|_| windows::core::Error::from_hresult(windows::Win32::Foundation::E_FAIL))?;
+        written.push(path);
+        Ok(())
+    };
+
+    for (style, slug, theme) in &styles {
+        crate::config::style::set_current(*style);
+        write_one(ComponentKind::IslandMusic, format!("{slug}-island.png"), theme)?;
+        write_one(ComponentKind::SmartDock, format!("{slug}-dock.png"), theme)?;
+    }
+
+    crate::config::style::set_current(VisualStyle::Obsidian);
+    write_one(ComponentKind::StudioCanvas, "studio-canvas.png".into(), &obsidian_theme)?;
+    write_one(ComponentKind::ClipsPopup, "clips-popup.png".into(), &obsidian_theme)?;
+
+    crate::config::style::set_current(prev_style);
+    Ok(written)
+}
+
+/// Handles `--export-assets <dir>` and `--export-styles <dir>` CLI invocations when compiled with `--features design_lab`.
 pub fn maybe_run_cli(args: &[String]) -> Option<i32> {
+    if let Some(idx) = args.iter().position(|a| a == "--export-styles") {
+        let _ = unsafe { windows::Win32::System::Com::CoInitializeEx(None, windows::Win32::System::Com::COINIT_APARTMENTTHREADED) };
+        let out_dir = args.get(idx + 1).map(PathBuf::from).unwrap_or_else(|| PathBuf::from("docs/assets/styles"));
+        return match export_styles_showcase(&out_dir) {
+            Ok(paths) => {
+                crate::log::debug(&format!("design_lab exported {} style PNGs to {}", paths.len(), out_dir.display()));
+                Some(0)
+            }
+            Err(e) => {
+                crate::log::debug(&format!("design_lab styles export failed: {e}"));
+                Some(1)
+            }
+        };
+    }
     let idx = args.iter().position(|a| a == "--export-assets")?;
     let _ = unsafe { windows::Win32::System::Com::CoInitializeEx(None, windows::Win32::System::Com::COINIT_APARTMENTTHREADED) };
     let out_dir = args.get(idx + 1).map(PathBuf::from).unwrap_or_else(|| PathBuf::from("docs/assets-lab"));

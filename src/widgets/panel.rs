@@ -91,16 +91,13 @@ pub struct WidgetsPanel {
     popups: Vec<PopupKind>,
 }
 
-fn faint(c: Rgba, a: u8) -> Rgba {
-    Rgba(c.0, c.1, c.2, a)
-}
 
 fn style(size: f32, weight: u16, color: Rgba) -> TextStyle {
     TextStyle { size, weight, color, ..TextStyle::default() }
 }
 
 fn button(p: &mut Painter, r: RectF, a: WidgetAction, hits: &mut Vec<HitRegion>) {
-    let c = faint(p.theme.text, BUTTON_ALPHA);
+    let c = p.theme.text.with_alpha(BUTTON_ALPHA);
     p.round_rect(r, r.h.min(r.w) / 2.0, c);
     hits.push(HitRegion { rect: r, action: Action::Widget(a), drag: false });
 }
@@ -191,7 +188,7 @@ impl WidgetsPanel {
 
     fn draw_weather(&self, p: &mut Painter, r: RectF, hits: &mut Vec<HitRegion>) {
         let theme = p.theme.clone();
-        p.round_rect(r, RADIUS, faint(theme.text, TILE_ALPHA));
+        p.panel_card(r);
         let inner = r.inset(PAD);
         match &self.report {
             Some(w) if !self.editing => self.draw_report(p, inner, w, &theme, hits),
@@ -208,7 +205,12 @@ impl WidgetsPanel {
 
         let f = weather::fahrenheit(self.units, &w.country);
         let temp = RectF { y: r.y + 19.0, w: r.w - 62.0, h: 50.0, ..r };
-        p.text(&degrees_unit(w.now, f), temp, &style(38.0, 600, theme.text));
+        let deg = degrees_unit(w.now, f);
+        if p.style().style == crate::config::VisualStyle::Hardware {
+            crate::ui::dotmatrix::draw(p, &deg, temp, 26.0, theme.text, Align::Left);
+        } else {
+            p.text(&deg, temp, &style(38.0, 600, theme.text));
+        }
         hits.push(HitRegion { rect: temp, action: Action::Widget(WidgetAction::SwitchUnit), drag: false });
         sky::draw(p, RectF { x: r.x + r.w - 58.0, y: r.y + 18.0, w: 58.0, h: 58.0 }, w.sky, w.is_day);
         let words = trf("{}, feels like {}", &[&tr(w.words), &degrees(w.feels, f)]);
@@ -246,7 +248,14 @@ impl WidgetsPanel {
             return;
         }
         let f = RectF { y: r.y + 120.0, h: 30.0, ..r };
-        p.round_rect(f, f.h / 2.0, faint(theme.text, if self.field.active() { 0x2C } else { BUTTON_ALPHA }));
+        let spec = p.style();
+        let fr = spec.control_radius.min(f.h / 2.0);
+        if spec.style == crate::config::VisualStyle::Hardware || spec.style == crate::config::VisualStyle::Zen || spec.style == crate::config::VisualStyle::Spatial {
+            p.round_rect(f, fr, spec.well_bg);
+            p.round_rect_stroke(f, fr, 1.0, if self.field.active() { theme.accent } else { spec.inner_border });
+        } else {
+            p.round_rect(f, fr, theme.text.with_alpha(if self.field.active() { 0x2C } else { BUTTON_ALPHA }));
+        }
         let hint = if self.place.is_empty() { tr("Town or city") } else { self.place.as_str() };
         self.field.draw(p, RectF { x: f.x + 14.0, w: f.w - 28.0, ..f }, hint, 12.5);
         hits.push(HitRegion { rect: f, action: Action::Widget(WidgetAction::EditPlace), drag: false });
@@ -254,7 +263,8 @@ impl WidgetsPanel {
 
     fn draw_drives(&self, p: &mut Painter, r: RectF, hits: &mut Vec<HitRegion>) {
         let theme = p.theme.clone();
-        p.round_rect(r, RADIUS, faint(theme.text, TILE_ALPHA));
+        let spec = p.style();
+        p.panel_card(r);
         let inner = r.inset(PAD);
         let head = RectF { h: 18.0, ..inner };
         let right = TextStyle { align: Align::Right, ..style(11.0, 400, theme.subtext) };
@@ -268,7 +278,13 @@ impl WidgetsPanel {
         for (d, cell) in self.drives.iter().zip(&cells) {
             let wide = cell.w == inner.w;
             let card = drives::card(*cell);
-            p.round_rect(card, CARD_RADIUS, faint(theme.text, BUTTON_ALPHA));
+            let cr = spec.card_radius.min(CARD_RADIUS);
+            if spec.style == crate::config::VisualStyle::Hardware || spec.style == crate::config::VisualStyle::Zen {
+                p.round_rect(card, cr, spec.well_bg);
+                p.round_rect_stroke(card, cr, 0.9, spec.inner_border);
+            } else {
+                p.round_rect(card, cr, theme.text.with_alpha(BUTTON_ALPHA));
+            }
             hits.push(HitRegion { rect: card, action: Action::Widget(WidgetAction::OpenDrive(d.letter)), drag: false });
             let side = if wide { CARD_SIDE } else { CARD_SIDE_NARROW };
             let name = if wide { trf("Drive {}", &[&d.letter]) } else { d.letter.to_string() };
@@ -304,7 +320,7 @@ impl WidgetsPanel {
             return self.draw_minutes(p, r, hits);
         }
         let theme = p.theme.clone();
-        p.round_rect(r, RADIUS, faint(theme.text, TILE_ALPHA));
+        p.panel_card(r);
         let inner = r.inset(PAD);
         let mid = |size, weight, color| TextStyle { align: Align::Center, ..style(size, weight, color) };
         let now = now_ms();
@@ -312,7 +328,7 @@ impl WidgetsPanel {
         let ring = ring_size(inner);
         let (cx, cy) = (inner.x + inner.w / 2.0, inner.y + ring / 2.0 + 2.0);
         let radius = (ring - RING_W) / 2.0;
-        p.stroke(&arc(cx, cy, radius, 1.0), RING_W, faint(theme.accent, if done { 0xFF } else { 0x30 }));
+        p.stroke(&arc(cx, cy, radius, 1.0), RING_W, theme.accent.with_alpha(if done { 0xFF } else { 0x30 }));
         if !done && self.timer.fraction(now) > 0.0 {
             p.stroke(&arc(cx, cy, radius, self.timer.fraction(now)), RING_W, theme.accent);
         }
@@ -343,19 +359,22 @@ impl WidgetsPanel {
     /// No timer running: its name, and the minutes to start one, in a list.
     fn draw_minutes(&self, p: &mut Painter, r: RectF, hits: &mut Vec<HitRegion>) {
         let theme = p.theme.clone();
-        p.round_rect(r, RADIUS, faint(theme.text, TILE_ALPHA));
+        let upper = p.style().uppercase_labels;
+        p.panel_card(r);
         let inner = r.inset(PAD);
         let mid = |size, weight, color| TextStyle { align: Align::Center, ..style(size, weight, color) };
-        p.text(tr("Timer"), RectF { h: 18.0, ..inner }, &mid(13.0, 600, theme.text));
+        let title = if upper { tr("Timer").to_uppercase() } else { tr("Timer").to_string() };
+        p.text(&title, RectF { h: 18.0, ..inner }, &mid(13.0, 600, theme.text));
         let list = minute_columns(inner) == 1;
         for (m, b) in MINUTES.into_iter().zip(minute_rows(inner)) {
-            p.round_rect(b, (b.h / 2.0).min(14.0), faint(theme.text, BUTTON_ALPHA));
+            p.panel_button(b, false);
+            let unit = if upper { tr("min").to_uppercase() } else { tr("min").to_string() };
             if list {
-                p.text(&format!("{m} {}", tr("min")), b, &mid(13.0, 600, theme.text));
+                p.text(&format!("{m} {unit}"), b, &mid(13.0, 600, theme.text));
             } else {
                 // Too narrow for "5 min" on one line: the number over the word.
                 p.text(&m.to_string(), RectF { y: b.y + b.h / 2.0 - 17.0, h: 20.0, ..b }, &mid(15.0, 600, theme.text));
-                p.text(tr("min"), RectF { y: b.y + b.h / 2.0 + 2.0, h: 14.0, ..b }, &mid(10.0, 400, theme.subtext));
+                p.text(&unit, RectF { y: b.y + b.h / 2.0 + 2.0, h: 14.0, ..b }, &mid(10.0, 400, theme.subtext));
             }
             hits.push(HitRegion { rect: b, action: Action::Widget(WidgetAction::Start(m)), drag: false });
         }

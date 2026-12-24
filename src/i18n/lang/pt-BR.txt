@@ -229,6 +229,7 @@ Disconnected	Desconectado
 Disconnected from Google Calendar.	Desconectado do Google Calendar.
 Display	Tela
 Display brightness level with interactive slider panel	Brilho da tela com painel de ajuste rápido
+Distinct look for the dock, island and windows	Visual distinto para a Dock, Ilha e janelas
 Divider	Divisor
 Do Not Disturb	Não Perturbe
 Dock widgets	Widgets do Dock
@@ -995,6 +996,7 @@ Visual dot progress for the day, month or year	Progresso visual em pontos do dia
 Visual dot progress of the current day	Progresso visual em pontos do dia atual
 Visual dot progress of the current month	Progresso visual em pontos do mês atual
 Visual dot progress of the current year	Progresso visual em pontos do ano atual
+Visual style	Estilo visual
 Voice access	Acesso por voz
 Volume	Volume
 Volume bar and one-click audio output switcher	Barra de volume e troca da saída de áudio em um clique
@@ -1128,3 +1130,8 @@ there is no app to update	não há aplicativo para atualizar
 {}h	{}h
 {}m	{}min
 ↑↓ Navigate  ·  Enter Run  ·  Ctrl+K Actions  ·  n Note  ·  pc System  ·  > Commands  ·  Esc Close	↑↓ Navegar  ·  Enter Executar  ·  Ctrl+K Ações  ·  n Nota  ·  pc Sistema  ·  > Comandos  ·  Esc Fechar
+Center	Centro
+Focus shield	Escudo de foco
+Maximize	Maximizar
+Snap active window to halves, quarters or center	Organizar janela ativa em metades, quartos ou centro
+Window snap	Organizar janelas

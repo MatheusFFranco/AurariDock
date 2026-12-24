@@ -83,18 +83,34 @@ impl Tip {
     }
 }
 
-/// Draws `lines` on a tip's surface; the widest line's width (DIP).
-fn draw_lines(dev: &RenderDevice, cache: &TextCache, theme: &Theme, visual: &IslandVisual, scale: f32, lines: &[String]) -> Result<f32> {
+/// Draws `lines` with matching surface chrome on a tip's surface; returns the tip width (DIP).
+#[allow(clippy::too_many_arguments)]
+fn draw_lines(
+    dev: &RenderDevice,
+    cache: &TextCache,
+    theme: &Theme,
+    visual: &IslandVisual,
+    scale: f32,
+    lines: &[String],
+    min_w_dip: f32,
+    h_dip: f32,
+) -> Result<f32> {
     let st = TextStyle { size: TEXT, color: theme.text, align: Align::Left, ..TextStyle::default() };
-    let mut widest = 0.0f32;
+    let mut w_dip = min_w_dip;
     draw_on(visual.content_surface(), &dev.dwrite, cache, theme, scale, |p| {
+        let mut widest = 0.0f32;
+        for line in lines {
+            widest = widest.max(p.text_width(line, &st).min(MAX_W - 2.0 * PAD_X));
+        }
+        w_dip = (widest.ceil() + 2.0 * PAD_X).min(MAX_W).max(min_w_dip);
+        let r = p.style().control_radius.min(8.0);
+        p.draw_surface_chrome(RectF { x: 0.0, y: 0.0, w: w_dip, h: h_dip }, r, theme.accent);
         for (k, line) in lines.iter().enumerate() {
             let tw = p.text_width(line, &st).min(MAX_W - 2.0 * PAD_X);
-            widest = widest.max(tw);
             p.text(line, RectF { x: PAD_X, y: PAD_Y + k as f32 * LINE_H, w: tw + 1.0, h: LINE_H }, &st);
         }
     })?;
-    Ok(widest)
+    Ok(w_dip)
 }
 
 /// A tip's lines: blank ones dropped, at most `MAX_LINES`.
@@ -155,9 +171,10 @@ impl TipWindow {
             visual.set_theme(theme)?;
             visual.resize_content(dev, max_w as f32, h as f32)?;
             // Drawn first at the widest; the glass then fits the text.
-            let widest = draw_lines(dev, cache, theme, &visual, s, lines)?;
-            let w = px(widest.ceil() + 2.0 * PAD_X).min(max_w);
-            visual.set_shape(Vector2 { x: w as f32, y: h as f32 }, Vector2 { x: 0.0, y: 0.0 }, RADIUS * s, None, 0.0, false)?;
+            let w_dip = draw_lines(dev, cache, theme, &visual, s, lines, 0.0, h_dip)?;
+            let w = px(w_dip).min(max_w);
+            let r = crate::config::style::current_spec().control_radius.min(8.0);
+            visual.set_shape(Vector2 { x: w as f32, y: h as f32 }, Vector2 { x: 0.0, y: 0.0 }, r * s, None, 0.0, false)?;
             let r = geometry::beside(anchor, w, h, mon.rect, px(GAP), side);
             let (ox, oy) = pop_origin(r, anchor);
             visual.pop(Vector2 { x: ox, y: oy }, true)?;
@@ -184,14 +201,16 @@ impl TipWindow {
     fn redraw(&mut self, dev: &RenderDevice, cache: &TextCache, theme: &Theme, lines: &[String], anchor: RectI, mon: &MonitorInfo, side: Side) -> Result<()> {
         let s = mon.scale;
         let px = |v: f32| (v * s).round() as i32;
-        let widest = draw_lines(dev, cache, theme, &self.visual, s, lines)?;
-        let w = px(widest.ceil() + 2.0 * PAD_X).min(px(MAX_W)).max(self.w);
+        let h_dip = 2.0 * PAD_Y + lines.len() as f32 * LINE_H;
+        let w_dip = draw_lines(dev, cache, theme, &self.visual, s, lines, self.w as f32 / s, h_dip)?;
+        let w = px(w_dip).min(px(MAX_W)).max(self.w);
         if w == self.w {
             return Ok(());
         }
         self.w = w;
-        let h = px(2.0 * PAD_Y + lines.len() as f32 * LINE_H);
-        self.visual.set_shape(Vector2 { x: w as f32, y: h as f32 }, Vector2 { x: 0.0, y: 0.0 }, RADIUS * s, None, 0.0, false)?;
+        let h = px(h_dip);
+        let r = crate::config::style::current_spec().control_radius.min(8.0);
+        self.visual.set_shape(Vector2 { x: w as f32, y: h as f32 }, Vector2 { x: 0.0, y: 0.0 }, r * s, None, 0.0, false)?;
         let r = geometry::beside(anchor, w, h, mon.rect, px(GAP), side);
         unsafe { SetWindowPos(self.hwnd, Some(HWND_TOPMOST), r.left, r.top, w, h, SWP_NOACTIVATE) }
     }

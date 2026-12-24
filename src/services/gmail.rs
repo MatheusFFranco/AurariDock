@@ -428,7 +428,9 @@ fn q_decode(s: &str) -> String {
             out.push(b' ');
             i += 1;
         } else if bytes[i] == b'=' && i + 2 < bytes.len() {
-            if let Ok(v) = u8::from_str_radix(&s[i + 1..i + 3], 16) {
+            if let Ok(hex) = std::str::from_utf8(&bytes[i + 1..i + 3])
+                && let Ok(v) = u8::from_str_radix(hex, 16)
+            {
                 out.push(v);
                 i += 3;
                 continue;
@@ -493,5 +495,11 @@ mod tests {
         assert_eq!(msgs.len(), 1);
         assert_eq!(msgs[0].from, "GitHub");
         assert_eq!(msgs[0].subject, "Olá Mundo");
+    }
+
+    #[test]
+    fn q_decode_handles_non_ascii_after_equals_without_panic() {
+        assert_eq!(q_decode("=é"), "=é");
+        assert_eq!(q_decode("=🔥"), "=🔥");
     }
 }

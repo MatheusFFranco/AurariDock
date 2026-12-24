@@ -45,7 +45,7 @@ pub fn seal(text: &str) -> Option<String> {
 /// Decrypts what `seal` made; `None` for anything else or another user's data.
 pub fn unseal(sealed: &str) -> Option<String> {
     let hex = sealed.strip_prefix(PREFIX)?;
-    if hex.len() % 2 != 0 {
+    if !hex.is_ascii() || hex.len() % 2 != 0 {
         return None;
     }
     let bytes: Vec<u8> = (0..hex.len()).step_by(2).map(|i| u8::from_str_radix(&hex[i..i + 2], 16).ok()).collect::<Option<_>>()?;
@@ -68,6 +68,8 @@ mod tests {
     fn unseal_rejects_tampered_or_plain_text() {
         assert_eq!(unseal("hunter2"), None);
         assert_eq!(unseal("dpapi:zz"), None);
+        assert_eq!(unseal("dpapi:éé"), None);
+        assert_eq!(unseal("dpapi:🔥"), None);
         let mut s = seal("x").unwrap();
         // Always a different last byte (it can already be 00).
         let tail = if s.ends_with("00") { "ff" } else { "00" };

@@ -395,6 +395,12 @@ struct Host {
     prod: widgets_prod::ProdClocks,
     /// Last tick timestamp (`GetTickCount64`) for drift-free Pomodoro/Timer/Stopwatch stepping.
     prod_last_tick: u64,
+    /// Focus Shield snapshot so Awake/DND are restored when Focus ends or on shutdown.
+    pomo_shield_active: bool,
+    pomo_saved_awake: bool,
+    pomo_saved_dnd: bool,
+    /// Last snappable user window (for the Dock Window Snapper widget).
+    last_user_hwnd: isize,
     /// Parsed Smart Dock widget slots (for the active profile).
     slots: Vec<slots::SlotSpec>,
     /// Shared telemetry + media + volume snapshot painted onto widget pills.
@@ -506,7 +512,11 @@ fn sync_slot(slot: &mut Option<Host>, cfg: &Config, dev: &RenderDevice, tx: &Eve
         if h.flyout.as_ref().is_some_and(|f| f.flyout.kind == flyout::FlyoutKind::TrayOverflow && !h.bar_has_tray(f.bar)) {
             h.close_flyout();
         }
+        h.arm_clock();
         h.arm_live_speed();
+        for b in &mut h.bars {
+            let _ = b.refresh_shape();
+        }
         h.redraw_all();
         h.keep_space();
         h.refresh_hiding();
@@ -539,7 +549,10 @@ pub fn on_event(e: &AppEvent) {
             run(Deferred::Media(brief));
         }
         AppEvent::Weather { answer: Ok(rep), .. } => run(Deferred::Weather(rep.clone())),
-        AppEvent::Currency(r) => run(Deferred::Currency(r.clone())),
+        AppEvent::Currency(r) => {
+            crate::services::currency::set_latest(r.clone());
+            run(Deferred::Currency(r.clone()));
+        }
         AppEvent::Gmail(g) => run(Deferred::Gmail(g.clone())),
         AppEvent::CalendarsChanged => run(Deferred::CalendarsChanged),
         AppEvent::TodosChanged => run(Deferred::TodosChanged),
@@ -728,6 +741,10 @@ impl Host {
             auto_profile: None,
             prod,
             prod_last_tick: buttons::now_ms(),
+            pomo_shield_active: false,
+            pomo_saved_awake: false,
+            pomo_saved_dnd: false,
+            last_user_hwnd: 0,
             slots: slots::parse_slots(cfg.slots_for_profile(cfg.profiles.active)),
             widget_data: slots::WidgetData {
                 telemetry: metrics::DockTelemetry::default(),
@@ -794,6 +811,7 @@ impl Host {
         NOTES.with_borrow(|n| h.badges.update(n));
         h.redraw_all();
         h.refresh_hiding();
+        h.arm_clock();
         h.arm_clock();
         h.arm_live_speed();
         h.watch_power();
@@ -1016,7 +1034,11 @@ impl Host {
         if let Some(b) = self.bars.first() {
             unsafe {
                 SetTimer(Some(b.hwnd), TIMER_CLOCK, clock::delay_now(), None);
-                SetTimer(Some(b.hwnd), TIMER_LANG_WATCH, LANG_WATCH_MS, None);
+                if self.cfg.language && lang::layouts() > 1 {
+                    SetTimer(Some(b.hwnd), TIMER_LANG_WATCH, LANG_WATCH_MS, None);
+                } else {
+                    let _ = KillTimer(Some(b.hwnd), TIMER_LANG_WATCH);
+                }
             }
         }
     }
@@ -1289,6 +1311,7 @@ impl Host {
         if !self.prod.any_running() {
             self.arm_prod_timer();
         }
+        self.sync_pomo_focus_shield();
         if self.slots.iter().any(|s| matches!(s.id, slots::WidgetId::Pomodoro | slots::WidgetId::Timer | slots::WidgetId::Stopwatch)) {
             self.redraw_all();
         }
@@ -1336,6 +1359,35 @@ impl Host {
         self.arm_clock();
     }
 
+    pub(super) fn sync_pomo_focus_shield(&mut self) {
+        let want = self.widget_data.prod.pomo_cfg.focus_shield
+            && self.widget_data.prod.pomo_running
+            && self.widget_data.prod.pomo_phase == widgets_prod::PomodoroPhase::Focus;
+        if want && !self.pomo_shield_active {
+            self.pomo_saved_awake = self.widget_data.awake;
+            self.pomo_saved_dnd = self.widget_data.telemetry.dnd;
+            if !self.widget_data.awake {
+                self.widget_data.awake = true;
+                metrics::set_awake(true);
+            }
+            if !self.widget_data.telemetry.dnd {
+                metrics::toggle_dnd();
+                self.widget_data.telemetry.dnd = true;
+            }
+            self.pomo_shield_active = true;
+        } else if !want && self.pomo_shield_active {
+            if !self.pomo_saved_awake && self.widget_data.awake {
+                self.widget_data.awake = false;
+                metrics::set_awake(false);
+            }
+            if !self.pomo_saved_dnd && self.widget_data.telemetry.dnd {
+                metrics::toggle_dnd();
+                self.widget_data.telemetry.dnd = false;
+            }
+            self.pomo_shield_active = false;
+        }
+    }
+
     fn on_foreground(&mut self) {
         if self.cfg.monitors == crate::config::BarMonitors::Focused
             && let Some(m) = monitors::focused_monitor()
@@ -1360,6 +1412,11 @@ impl Host {
         let front = winwatch::foreground();
         if front != self.front {
             self.front = front;
+            if let Some(hwnd) = front
+                && crate::tools::snap::is_snappable(HWND(hwnd as _))
+            {
+                self.last_user_hwnd = hwnd;
+            }
             self.bars.iter().for_each(Bar::raise_strip);
             self.recheck_tray_settings();
             // Each app can keep its own language.
@@ -2001,6 +2058,9 @@ fn mic_muted() -> Option<bool> {
 
 /// The keyboard language to show: `None` when off or with only one.
 fn shown_lang(on: bool) -> Option<lang::LangLabel> {
+    if !on {
+        return None;
+    }
     lang::worth_showing(on, lang::layouts()).then(lang::current).flatten()
 }
 
@@ -2037,6 +2097,17 @@ impl Drop for Host {
     /// Takes the bars down; in Real mode gives Windows' bar back, then
     /// ends the watchdog.
     fn drop(&mut self) {
+        if self.pomo_shield_active {
+            if !self.pomo_saved_awake {
+                metrics::set_awake(false);
+                self.widget_data.awake = false;
+            }
+            if !self.pomo_saved_dnd && self.widget_data.telemetry.dnd {
+                metrics::toggle_dnd();
+                self.widget_data.telemetry.dnd = false;
+            }
+            self.pomo_shield_active = false;
+        }
         if self.widget_data.awake {
             metrics::set_awake(false);
         }

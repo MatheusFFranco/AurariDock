@@ -81,18 +81,6 @@ pub enum ClipAction {
     DragStart(u64),
 }
 
-const MENU_COPY_PLAIN: usize = 1;
-const MENU_COPY_HEX: usize = 2;
-const MENU_COPY_RGB: usize = 3;
-const MENU_FMT_JSON: usize = 10;
-const MENU_HTML_MD: usize = 11;
-const MENU_SEND_DAILY: usize = 12;
-const MENU_SEND_CANVAS: usize = 13;
-const MENU_QUEUE_TOGGLE: usize = 20;
-const MENU_PIN_TOGGLE: usize = 21;
-const MENU_SKIP_APP: usize = 22;
-const MENU_DELETE: usize = 99;
-
 /// Short "how long ago" for a card footer.
 pub fn relative_time(now_ms: i64, at_ms: i64) -> String {
     let s = (now_ms - at_ms).max(0) / 1000;
@@ -130,9 +118,6 @@ pub fn tick_ms() -> u64 {
     unsafe { GetTickCount64() }
 }
 
-fn faint(c: Rgba, a: u8) -> Rgba {
-    Rgba(c.0, c.1, c.2, a)
-}
 
 fn dir() -> PathBuf {
     let d = crate::config::data_dir().join("clipboard");
@@ -244,7 +229,7 @@ impl ClipPanel {
             let w = 12.0 + p.text_width(label, &st).ceil();
             let pill = RectF { x, y: r.y, w, h: r.h };
             if on {
-                p.round_rect(pill, r.h / 2.0, faint(theme.text, 0x1F));
+                p.round_rect(pill, r.h / 2.0, theme.text.with_alpha(0x1F));
             }
             p.text(label, pill, &st);
             hits.push(HitRegion { rect: pill, action: Action::Clip(ClipAction::Tab(kind)), drag: false });
@@ -258,7 +243,7 @@ impl ClipPanel {
             let words = tr("Clear unpinned?");
             let w = (p.text_width(words, &st).ceil() + 20.0).max(104.0);
             let c = RectF { x: right - w, y: r.y, w, h: r.h };
-            p.round_rect(c, r.h / 2.0, faint(DANGER, 0x33));
+            p.round_rect(c, r.h / 2.0, DANGER.with_alpha(0x33));
             p.text(words, c, &st);
             c
         } else {
@@ -274,7 +259,7 @@ impl ClipPanel {
         p.icon(g, pause, 12.0, c);
         hits.push(HitRegion { rect: pause, action: Action::Clip(ClipAction::TogglePause), drag: false });
         let search = RectF { x: pause.x - 6.0 - SEARCH_W, y: r.y, w: SEARCH_W, h: r.h };
-        p.round_rect(search, r.h / 2.0, faint(theme.text, if self.search.active() { 0x24 } else { 0x14 }));
+        p.round_rect(search, r.h / 2.0, theme.text.with_alpha(if self.search.active() { 0x24 } else { 0x14 }));
         p.icon(GLYPH_SEARCH, RectF { x: search.x + 6.0, w: 18.0, ..search }, 11.0, theme.subtext);
         let field = RectF { x: search.x + 26.0, w: search.w - 32.0, ..search };
         self.search.draw(p, field, tr("Search"), 12.0);
@@ -289,7 +274,7 @@ impl ClipPanel {
                 let qp = RectF { x: clear_q.x - qw - 4.0, y: r.y, w: qw, h: r.h };
                 p.round_rect(qp, r.h / 2.0, theme.accent);
                 p.text(&lbl, qp, &st);
-                p.round_rect(clear_q, clear_q.h / 2.0, faint(theme.text, 0x1C));
+                p.round_rect(clear_q, clear_q.h / 2.0, theme.text.with_alpha(0x1C));
                 p.icon('\u{E711}', clear_q, 9.0, theme.subtext);
                 hits.push(HitRegion { rect: qp, action: Action::Clip(ClipAction::PasteNext), drag: false });
                 hits.push(HitRegion { rect: clear_q, action: Action::Clip(ClipAction::ClearQueue), drag: false });
@@ -302,7 +287,7 @@ impl ClipPanel {
 
     fn draw_card(&self, p: &mut Painter, r: RectF, it: &ClipItem, now: i64, hits: &mut Vec<HitRegion>) {
         let theme = p.theme.clone();
-        p.round_rect(r, CARD_R, faint(theme.text, 0x12));
+        p.round_rect(r, CARD_R, theme.text.with_alpha(0x12));
         let body = RectF { x: r.x + 10.0, y: r.y + 10.0, w: r.w - 20.0, h: r.h - FOOT_H - 12.0 };
         hits.push(HitRegion { rect: RectF { h: r.h - FOOT_H, ..r }, action: Action::Clip(ClipAction::Copy(it.id)), drag: false });
         match it.kind {
@@ -335,7 +320,7 @@ impl ClipPanel {
                 let (cr, cg, cb) = parse_color_text(raw).unwrap_or((0x88, 0x88, 0x88));
                 let swatch = RectF { x: body.x, y: body.y, w: body.w, h: 48.0 };
                 p.round_rect(swatch, 10.0, Rgba(cr, cg, cb, 0xFF));
-                p.round_rect_stroke(swatch, 10.0, 1.0, faint(theme.text, 0x28));
+                p.round_rect_stroke(swatch, 10.0, 1.0, theme.text.with_alpha(0x28));
                 let hex = format!("#{cr:02X}{cg:02X}{cb:02X}");
                 let hst = TextStyle { size: 13.0, weight: 700, color: theme.text, mono: true, ..TextStyle::default() };
                 p.text(&hex, RectF { y: swatch.y + swatch.h + 8.0, h: 18.0, ..body }, &hst);

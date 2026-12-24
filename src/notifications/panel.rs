@@ -225,8 +225,14 @@ impl NotifPanel {
         let st = TextStyle { size: 11.5, weight: 600, color: fg, align: Align::Center, ..TextStyle::default() };
         let w = (p.text_width(label, &st).ceil() + 22.0).max(least);
         let b = RectF { x: r.x + r.w - w, w, ..r };
-        p.round_rect(b, r.h / 2.0, bg);
-        p.text(label, b, &st);
+        if armed {
+            let br = p.style().control_radius.min(r.h / 2.0);
+            p.round_rect(b, br, bg);
+            p.text(label, b, &st);
+        } else {
+            p.panel_button(b, false);
+            p.text(label, b, &TextStyle { color: theme.subtext, ..st });
+        }
         hits.push(HitRegion { rect: b, action: Action::Notif(NotifAction::DismissAll), drag: false });
     }
 
@@ -237,7 +243,7 @@ impl NotifPanel {
             Some(s) => RectF { x: r.x + s.offset(), ..r },
             None => r,
         };
-        p.round_rect(r, 12.0, Rgba(theme.text.0, theme.text.1, theme.text.2, 0x12));
+        p.panel_card(r);
         hits.push(HitRegion { rect: r, action: Action::Notif(NotifAction::Open(it.id)), drag: false });
         // The app's own picture says who sent it (#24).
         let pic = RectF { x: r.x + 12.0, y: r.y + (r.h - APP_ICON) / 2.0, w: APP_ICON, h: APP_ICON };
@@ -290,7 +296,8 @@ impl Panel for NotifPanel {
                 let label = tr("Set up");
                 let bw = (p.text_width(label, &st).ceil() + 28.0).max(92.0);
                 let b = RectF { x: area.x + (area.w - bw) / 2.0, y: area.y + area.h / 2.0 + 24.0, w: bw, h: 30.0 };
-                p.round_rect(b, 15.0, accent);
+                let br = p.style().control_radius.min(15.0);
+                p.round_rect(b, br, accent);
                 p.text(label, b, &st);
                 hits.push(HitRegion { rect: b, action: Action::Notif(NotifAction::SetUp), drag: false });
                 return;

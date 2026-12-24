@@ -1,4 +1,293 @@
-//! Sums typed into Search ("12*7+3", "200*15%"), worked out (pure).
+//! Sums and inline unit/currency/color/base conversions typed into Search.
+
+/// A structured answer returned by [`convert`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ConvertResult {
+    pub display: String,
+    pub copy_value: String,
+    pub detail: String,
+}
+
+/// Converts units, live currency, colours, numeric bases, or generates a UUID v4.
+pub fn convert(text: &str, rates: Option<&crate::services::currency::Rates>) -> Option<ConvertResult> {
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let lower = trimmed.to_ascii_lowercase();
+    if matches!(lower.as_str(), "uuid" | "uuid4") {
+        let id = gen_uuid_v4();
+        return Some(ConvertResult { display: id.clone(), copy_value: id, detail: "UUID v4".into() });
+    }
+
+    let (lhs_raw, rhs_raw) = split_conversion(trimmed)?;
+    let lhs = lhs_raw.trim();
+    let rhs = rhs_raw.trim().to_ascii_lowercase();
+    if lhs.is_empty() || rhs.is_empty() {
+        return None;
+    }
+
+    // Colour conversions
+    if lhs.starts_with('#')
+        && let Some(c) = crate::config::Rgba::parse_hex(lhs)
+    {
+        return match rhs.as_str() {
+            "rgb" => {
+                let s = format!("rgb({}, {}, {})", c.0, c.1, c.2);
+                Some(ConvertResult { display: s.clone(), copy_value: s, detail: format!("#{:02X}{:02X}{:02X} → RGB", c.0, c.1, c.2) })
+            }
+            "hsl" => {
+                let (h, s, l) = rgb_to_hsl(c.0, c.1, c.2);
+                let out = format!("hsl({h}, {s}%, {l}%)");
+                Some(ConvertResult { display: out.clone(), copy_value: out, detail: format!("#{:02X}{:02X}{:02X} → HSL", c.0, c.1, c.2) })
+            }
+            _ => None,
+        };
+    }
+    if let Some(inner) = lhs.to_ascii_lowercase().strip_prefix("rgb(").and_then(|s| s.strip_suffix(')')) {
+        if rhs == "hex" {
+            let parts: Vec<u8> = inner.split(',').filter_map(|p| p.trim().parse::<u8>().ok()).collect();
+            if parts.len() == 3 {
+                let hex = format!("#{:02X}{:02X}{:02X}", parts[0], parts[1], parts[2]);
+                return Some(ConvertResult { display: hex.clone(), copy_value: hex, detail: "RGB → HEX".into() });
+            }
+        }
+        return None;
+    }
+
+    // Numeric base conversions
+    let lhs_l = lhs.to_ascii_lowercase();
+    if let Some(hex_digits) = lhs_l.strip_prefix("0x")
+        && rhs == "dec"
+        && let Ok(n) = u128::from_str_radix(hex_digits, 16)
+    {
+        let s = n.to_string();
+        return Some(ConvertResult { display: s.clone(), copy_value: s, detail: "HEX → DEC".into() });
+    }
+    if let Some(bin_digits) = lhs_l.strip_prefix("0b")
+        && rhs == "dec"
+        && let Ok(n) = u128::from_str_radix(bin_digits, 2)
+    {
+        let s = n.to_string();
+        return Some(ConvertResult { display: s.clone(), copy_value: s, detail: "BIN → DEC".into() });
+    }
+    if matches!(rhs.as_str(), "hex" | "bin")
+        && lhs.chars().all(|c| c.is_ascii_digit())
+        && let Ok(n) = lhs.parse::<u128>()
+    {
+        let s = if rhs == "hex" { format!("0x{n:X}") } else { format!("0b{n:b}") };
+        let detail = if rhs == "hex" { "DEC → HEX" } else { "DEC → BIN" };
+        return Some(ConvertResult { display: s.clone(), copy_value: s, detail: detail.into() });
+    }
+
+    // Value + unit/currency conversion
+    let (val, from_raw) = split_num_unit(lhs)?;
+    let from = from_raw.trim().to_ascii_lowercase();
+    if from.is_empty() || !val.is_finite() {
+        return None;
+    }
+
+    if let Some(r) = convert_temp(val, &from, &rhs) {
+        let unit = temp_label(&rhs);
+        let num = fmt_unit(r);
+        let display = format!("{num} {unit}");
+        return Some(ConvertResult { display, copy_value: num, detail: format!("{} → {}", temp_label(&from), unit) });
+    }
+
+    if let Some(r) = convert_currency(val, &from, &rhs, rates) {
+        let num = format!("{r:.2}");
+        let up_from = from.to_ascii_uppercase();
+        let up_to = rhs.to_ascii_uppercase();
+        let updated = rates.map_or("", |rt| rt.updated.as_str());
+        let detail = if updated.is_empty() {
+            format!("{up_from}/{up_to}")
+        } else {
+            format!("{up_from}/{up_to} · {updated}")
+        };
+        return Some(ConvertResult { display: format!("{num} {up_to}"), copy_value: num, detail });
+    }
+
+    let (fk, fb) = linear_unit(&from)?;
+    let (tk, tb) = linear_unit(&rhs)?;
+    if fk != tk {
+        return None;
+    }
+    let out = val * fb / tb;
+    let num = fmt_unit(out);
+    Some(ConvertResult {
+        display: format!("{num} {rhs}"),
+        copy_value: num,
+        detail: format!("{from} → {rhs}"),
+    })
+}
+
+fn split_conversion(s: &str) -> Option<(&str, &str)> {
+    if let Some((a, b)) = s.split_once("->") {
+        return Some((a, b));
+    }
+    let lower = s.to_ascii_lowercase();
+    for kw in [" to ", " in ", " em ", " para "] {
+        if let Some(idx) = lower.rfind(kw) {
+            return Some((&s[..idx], &s[idx + kw.len()..]));
+        }
+    }
+    None
+}
+
+fn split_num_unit(s: &str) -> Option<(f64, &str)> {
+    let bytes = s.as_bytes();
+    let mut i = 0usize;
+    if matches!(bytes.first(), Some(b'+' | b'-')) {
+        i += 1;
+    }
+    let start_digits = i;
+    while i < bytes.len() && (bytes[i].is_ascii_digit() || bytes[i] == b'.' || bytes[i] == b',') {
+        i += 1;
+    }
+    if i == start_digits {
+        return None;
+    }
+    let num_str = s[..i].replace(',', ".");
+    let val = num_str.parse::<f64>().ok()?;
+    Some((val, &s[i..]))
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum UnitKind {
+    Length,
+    Mass,
+    Css,
+    Data,
+    Speed,
+}
+
+fn linear_unit(u: &str) -> Option<(UnitKind, f64)> {
+    use UnitKind::*;
+    Some(match u {
+        "mm" => (Length, 0.001),
+        "cm" => (Length, 0.01),
+        "m" => (Length, 1.0),
+        "km" => (Length, 1000.0),
+        "in" | "inch" | "inches" => (Length, 0.0254),
+        "ft" | "foot" | "feet" => (Length, 0.3048),
+        "yd" => (Length, 0.9144),
+        "mi" | "mile" | "miles" => (Length, 1609.344),
+        "mg" => (Mass, 0.001),
+        "g" => (Mass, 1.0),
+        "kg" => (Mass, 1000.0),
+        "oz" => (Mass, 28.349_523_125),
+        "lb" | "lbs" => (Mass, 453.592_37),
+        "px" => (Css, 1.0),
+        "rem" | "em" => (Css, 16.0),
+        "pt" => (Css, 4.0 / 3.0),
+        "b" => (Data, 1.0),
+        "kb" => (Data, 1_000.0),
+        "mb" => (Data, 1_000_000.0),
+        "gb" => (Data, 1_000_000_000.0),
+        "tb" => (Data, 1_000_000_000_000.0),
+        "kib" => (Data, 1_024.0),
+        "mib" => (Data, 1_048_576.0),
+        "gib" => (Data, 1_073_741_824.0),
+        "tib" => (Data, 1_099_511_627_776.0),
+        "ms" | "m/s" => (Speed, 1.0),
+        "kmh" | "km/h" => (Speed, 1.0 / 3.6),
+        "mph" => (Speed, 0.447_04),
+        _ => return None,
+    })
+}
+
+fn convert_temp(v: f64, from: &str, to: &str) -> Option<f64> {
+    let c = match from {
+        "c" | "°c" => v,
+        "f" | "°f" => (v - 32.0) * 5.0 / 9.0,
+        "k" => v - 273.15,
+        _ => return None,
+    };
+    Some(match to {
+        "c" | "°c" => c,
+        "f" | "°f" => c * 9.0 / 5.0 + 32.0,
+        "k" => c + 273.15,
+        _ => return None,
+    })
+}
+
+fn temp_label(u: &str) -> &'static str {
+    match u {
+        "c" | "°c" => "°C",
+        "f" | "°f" => "°F",
+        "k" => "K",
+        _ => "",
+    }
+}
+
+fn convert_currency(v: f64, from: &str, to: &str, rates: Option<&crate::services::currency::Rates>) -> Option<f64> {
+    let r = rates?;
+    let to_brl = |code: &str| match code {
+        "brl" => Some(1.0),
+        "usd" => (r.usd_brl > 0.0).then_some(r.usd_brl),
+        "eur" => (r.eur_brl > 0.0).then_some(r.eur_brl),
+        "gbp" => (r.gbp_brl > 0.0).then_some(r.gbp_brl),
+        _ => None,
+    };
+    let f = to_brl(from)?;
+    let t = to_brl(to)?;
+    Some(v * f / t)
+}
+
+fn fmt_unit(v: f64) -> String {
+    if v == 0.0 {
+        return "0".into();
+    }
+    let rounded = if v.abs() >= 100.0 { format!("{v:.2}") } else { format!("{v:.4}") };
+    let trimmed = rounded.trim_end_matches('0').trim_end_matches('.');
+    if trimmed == "-0" { "0".into() } else { trimmed.into() }
+}
+
+fn rgb_to_hsl(r: u8, g: u8, b: u8) -> (u16, u8, u8) {
+    let (rf, gf, bf) = (f32::from(r) / 255.0, f32::from(g) / 255.0, f32::from(b) / 255.0);
+    let max = rf.max(gf).max(bf);
+    let min = rf.min(gf).min(bf);
+    let d = max - min;
+    let l = (max + min) * 0.5;
+    if d < 1e-6 {
+        return (0, 0, (l * 100.0).round() as u8);
+    }
+    let s = if l > 0.5 { d / (2.0 - max - min) } else { d / (max + min) };
+    let h = if (max - rf).abs() < 1e-6 {
+        ((gf - bf) / d + if gf < bf { 6.0 } else { 0.0 }) * 60.0
+    } else if (max - gf).abs() < 1e-6 {
+        ((bf - rf) / d + 2.0) * 60.0
+    } else {
+        ((rf - gf) / d + 4.0) * 60.0
+    };
+    ((h.round() as u16) % 360, (s * 100.0).round() as u8, (l * 100.0).round() as u8)
+}
+
+fn gen_uuid_v4() -> String {
+    let mut b = [0u8; 16];
+    let ok = unsafe {
+        windows::Win32::Security::Cryptography::BCryptGenRandom(
+            None,
+            &mut b,
+            windows::Win32::Security::Cryptography::BCRYPT_USE_SYSTEM_PREFERRED_RNG,
+        )
+        .is_ok()
+    };
+    if !ok {
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0u128, |d| d.as_nanos());
+        let ticks = unsafe { windows::Win32::System::SystemInformation::GetTickCount64() } as u128;
+        let mix = nanos ^ ticks.rotate_left(37) ^ 0x9E37_79B9_7F4A_7C15_D1B5_4A32_D192_ED03;
+        b.copy_from_slice(&mix.to_le_bytes());
+    }
+    b[6] = (b[6] & 0x0F) | 0x40;
+    b[8] = (b[8] & 0x3F) | 0x80;
+    format!(
+        "{:02x}{:02x}{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}{:02x}{:02x}{:02x}{:02x}",
+        b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7], b[8], b[9], b[10], b[11], b[12], b[13], b[14], b[15]
+    )
+}
 
 /// The answer to `text` when it is a sum; `None` for words, a bare number
 /// or a sum without an answer (1/0).
@@ -311,5 +600,40 @@ mod tests {
         assert_eq!(eval("-(50%)^2"), Some(-0.25));
         assert_eq!(eval("(-50%)^2"), Some(0.25));
         assert_eq!(eval("2^-2^2"), Some(0.0625));
+    }
+
+    #[test]
+    fn smart_converter_handles_units_colors_bases_currency_and_uuid() {
+        assert_eq!(convert("16px to rem", None).unwrap().display, "1 rem");
+        assert_eq!(convert("2rem -> px", None).unwrap().copy_value, "32");
+        assert_eq!(convert("10km to mi", None).unwrap().copy_value, "6.2137");
+        assert_eq!(convert("25c to f", None).unwrap().display, "77 °F");
+        assert_eq!(convert("100kg to lb", None).unwrap().copy_value, "220.46");
+        assert_eq!(convert("1gib to mib", None).unwrap().copy_value, "1024");
+        assert_eq!(convert("100km/h to mph", None).unwrap().copy_value, "62.1371");
+        assert_eq!(convert("#D9B9AE to rgb", None).unwrap().display, "rgb(217, 185, 174)");
+        assert!(convert("#D9B9AE to hsl", None).unwrap().display.starts_with("hsl("));
+        assert_eq!(convert("rgb(217, 185, 174) to hex", None).unwrap().display, "#D9B9AE");
+        assert_eq!(convert("0xFF to dec", None).unwrap().display, "255");
+        assert_eq!(convert("255 to hex", None).unwrap().display, "0xFF");
+        assert_eq!(convert("10 to bin", None).unwrap().display, "0b1010");
+        assert_eq!(convert("0b1010 to dec", None).unwrap().display, "10");
+
+        let rates = crate::services::currency::Rates {
+            usd_brl: 5.80,
+            eur_brl: 6.30,
+            gbp_brl: 7.40,
+            usd_eur: 0.92,
+            updated: "12:00".into(),
+        };
+        let c = convert("100usd to brl", Some(&rates)).unwrap();
+        assert_eq!(c.copy_value, "580.00");
+        assert_eq!(c.detail, "USD/BRL · 12:00");
+        assert!(convert("100usd to brl", None).is_none());
+
+        let u = convert("uuid", None).unwrap().copy_value;
+        assert_eq!(u.len(), 36);
+        assert_eq!(u.as_bytes()[14], b'4');
+        assert!(matches!(u.as_bytes()[19], b'8' | b'9' | b'a' | b'b'));
     }
 }

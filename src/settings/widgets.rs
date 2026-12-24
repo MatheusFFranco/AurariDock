@@ -67,10 +67,42 @@ pub fn lit(a: u8, look: Look) -> Rgba {
     })
 }
 
+fn card_radius(p: &Painter) -> f32 {
+    match p.style().style {
+        crate::config::VisualStyle::Hardware => 4.0,
+        crate::config::VisualStyle::Zen => 10.0,
+        crate::config::VisualStyle::Spatial => 14.0,
+        crate::config::VisualStyle::Obsidian => R_CARD,
+    }
+}
+
+fn ctrl_radius(p: &Painter, h: f32) -> f32 {
+    match p.style().style {
+        crate::config::VisualStyle::Hardware => 4.0,
+        crate::config::VisualStyle::Zen => 7.0,
+        crate::config::VisualStyle::Spatial => h * 0.5,
+        crate::config::VisualStyle::Obsidian => R_CONTROL,
+    }
+}
+
 /// A settings card: a lighter layer over the window with a fine darker edge.
 pub fn card(p: &mut Painter, r: RectF) {
-    p.round_rect(r, R_CARD, CARD_FILL);
-    p.round_rect_stroke(r, R_CARD, 1.0, CARD_EDGE);
+    let rad = card_radius(p);
+    let spec = p.style();
+    match spec.style {
+        crate::config::VisualStyle::Hardware | crate::config::VisualStyle::Zen => {
+            p.round_rect(r, rad, spec.well_bg);
+            p.round_rect_stroke(r, rad, 1.0, spec.inner_border);
+        }
+        crate::config::VisualStyle::Spatial => {
+            p.round_rect(r, rad, Rgba(0xFF, 0xFF, 0xFF, 0x10));
+            p.round_rect_stroke(r, rad, 1.0, Rgba(0xFF, 0xFF, 0xFF, 0x22));
+        }
+        crate::config::VisualStyle::Obsidian => {
+            p.round_rect(r, rad, CARD_FILL);
+            p.round_rect_stroke(r, rad, 1.0, CARD_EDGE);
+        }
+    }
 }
 
 /// A card under the pointer, over its usual layer. Pressed looks the same:
@@ -78,20 +110,34 @@ pub fn card(p: &mut Painter, r: RectF) {
 /// on it shows the press instead.
 pub fn card_lit(p: &mut Painter, r: RectF, look: Look) {
     if look != Look::Idle {
-        p.round_rect(r, R_CARD, faint(0x06));
+        p.round_rect(r, card_radius(p), faint(0x06));
     }
 }
 
 /// A thin line between the rows of a card.
 pub fn hairline(p: &mut Painter, x: f32, y: f32, w: f32) {
-    p.round_rect(RectF { x, y, w, h: 1.0 }, 0.0, faint(0x10));
+    let spec = p.style();
+    let col = match spec.style {
+        crate::config::VisualStyle::Hardware | crate::config::VisualStyle::Zen => spec.inner_border,
+        crate::config::VisualStyle::Spatial => faint(0x18),
+        crate::config::VisualStyle::Obsidian => faint(0x10),
+    };
+    p.round_rect(RectF { x, y, w, h: 1.0 }, 0.0, col);
 }
 
 /// A page's icon: its glyph in white on its own colour.
 pub fn tile(p: &mut Painter, r: RectF, colour: Rgba, glyph: char) {
-    let radius = r.h * 0.3;
+    let spec = p.style();
+    let radius = match spec.style {
+        crate::config::VisualStyle::Hardware => 4.0,
+        crate::config::VisualStyle::Zen => 7.0,
+        crate::config::VisualStyle::Spatial => r.h * 0.35,
+        crate::config::VisualStyle::Obsidian => r.h * 0.3,
+    };
     p.round_rect(r, radius, colour);
-    p.sheen(r, radius, WHITE, 0x40);
+    if !matches!(spec.style, crate::config::VisualStyle::Hardware | crate::config::VisualStyle::Zen) {
+        p.sheen(r, radius, WHITE, 0x40);
+    }
     p.icon(glyph, r, r.h * 0.54, WHITE);
 }
 
@@ -139,7 +185,8 @@ pub fn switch_as(p: &mut Painter, right: f32, cy: f32, on: bool, look: Look) -> 
 pub fn switch_at(p: &mut Painter, right: f32, cy: f32, on: f32, look: Look) -> RectF {
     let on = on.clamp(0.0, 1.0);
     let t = RectF { x: right - SWITCH_W, y: cy - SWITCH_H / 2.0, w: SWITCH_W, h: SWITCH_H };
-    let r = SWITCH_H / 2.0;
+    let hw = p.style().style == crate::config::VisualStyle::Hardware;
+    let r = if hw { 4.0 } else { SWITCH_H / 2.0 };
     // The off track fades out as the accent fades in.
     if on < 1.0 {
         let fill = match look {
@@ -148,7 +195,12 @@ pub fn switch_at(p: &mut Painter, right: f32, cy: f32, on: f32, look: Look) -> R
             Look::Pressed => 0x0A,
         };
         p.round_rect(t, r, fade(faint(fill), 1.0 - on));
-        p.round_rect_stroke(t, r, 1.0, fade(faint(if look == Look::Idle { 0x9E } else { 0xC5 }), 1.0 - on));
+        let edge = if hw {
+            p.style().inner_border
+        } else {
+            faint(if look == Look::Idle { 0x9E } else { 0xC5 })
+        };
+        p.round_rect_stroke(t, r, 1.0, fade(edge, 1.0 - on));
     }
     if on > 0.0 {
         let accent = p.theme.accent;
@@ -160,6 +212,7 @@ pub fn switch_at(p: &mut Painter, right: f32, cy: f32, on: f32, look: Look) -> R
         p.round_rect(t, r, fade(fill, on));
     }
     let (k, kr) = knob(t, on, look);
+    let kr = if hw { 2.0 } else { kr };
     let off = faint(if look == Look::Idle { 0xC5 } else { 0xE6 });
     p.round_rect(k, kr, blend(off, INK, on));
     t
@@ -212,10 +265,30 @@ pub fn segments_width(p: &Painter, labels: &[&str]) -> f32 {
 /// A segmented control from `x`, centred on `cy`, with `chosen` raised;
 /// returns where each segment is.
 pub fn segments(p: &mut Painter, ptr: &Pointer, x: f32, cy: f32, labels: &[&str], chosen: Option<usize>) -> Vec<RectF> {
+    let spec = p.style();
     let widths = segment_widths(p, labels);
     let bg = RectF { x, y: cy - SEG_H / 2.0, w: widths.iter().sum::<f32>() + 2.0 * SEG_PAD, h: SEG_H };
-    p.round_rect(bg, R_CONTROL, faint(0x0B));
-    p.round_rect_stroke(bg, R_CONTROL, 1.0, faint(0x12));
+    let outer_r = ctrl_radius(p, SEG_H);
+    let inner_r = match spec.style {
+        crate::config::VisualStyle::Hardware => 2.0,
+        crate::config::VisualStyle::Zen => 5.0,
+        crate::config::VisualStyle::Spatial => (SEG_H - 2.0 * SEG_PAD) * 0.5,
+        crate::config::VisualStyle::Obsidian => R_INNER,
+    };
+    match spec.style {
+        crate::config::VisualStyle::Hardware | crate::config::VisualStyle::Zen => {
+            p.round_rect(bg, outer_r, spec.well_bg);
+            p.round_rect_stroke(bg, outer_r, 1.0, spec.inner_border);
+        }
+        crate::config::VisualStyle::Spatial => {
+            p.round_rect(bg, outer_r, Rgba(0xFF, 0xFF, 0xFF, 0x10));
+            p.round_rect_stroke(bg, outer_r, 1.0, Rgba(0xFF, 0xFF, 0xFF, 0x22));
+        }
+        crate::config::VisualStyle::Obsidian => {
+            p.round_rect(bg, outer_r, faint(0x0B));
+            p.round_rect_stroke(bg, outer_r, 1.0, faint(0x12));
+        }
+    }
     let mut sx = bg.x + SEG_PAD;
     let mut out = Vec::with_capacity(labels.len());
     for (i, (label, w)) in labels.iter().zip(widths).enumerate() {
@@ -223,29 +296,69 @@ pub fn segments(p: &mut Painter, ptr: &Pointer, x: f32, cy: f32, labels: &[&str]
         let on = chosen == Some(i);
         let look = ptr.look(s);
         if on {
-            raised(p, s, look);
+            raised(p, s, inner_r, look);
         } else if look != Look::Idle {
-            p.round_rect(s, R_INNER, lit(0x00, look));
+            p.round_rect(s, inner_r, lit(0x00, look));
         }
-        // A little above the middle, so the chosen one's bar clears its words.
-        p.text(label, RectF { y: s.y - SEG_LIFT, ..s }, &seg_style(on));
+        let mut st = seg_style(on);
+        if on {
+            st.color = match spec.style {
+                crate::config::VisualStyle::Hardware => Rgba(0x0E, 0x10, 0x17, 0xFF),
+                crate::config::VisualStyle::Zen => p.theme.accent,
+                _ => WHITE,
+            };
+        }
+        // Only lift when Obsidian's short bottom bar is drawn under the label.
+        let lift = if spec.style == crate::config::VisualStyle::Obsidian { SEG_LIFT } else { 0.0 };
+        p.text(label, RectF { y: s.y - lift, ..s }, &st);
         out.push(s);
         sx += w;
     }
     out
 }
 
-/// A chosen segment: a lighter layer with a short accent bar under its
-/// words, like Windows' selector bar.
-fn raised(p: &mut Painter, s: RectF, look: Look) {
-    let fill = match look {
-        Look::Idle => 0x12,
-        Look::Hover => 0x18,
-        Look::Pressed => 0x0C,
-    };
-    p.round_rect(s, R_INNER, faint(fill));
-    let bar = RectF { x: s.x + (s.w - SEG_BAR_W) / 2.0, y: s.y + s.h - SEG_BAR_H - 1.0, w: SEG_BAR_W, h: SEG_BAR_H };
-    p.round_rect(bar, SEG_BAR_H / 2.0, p.theme.accent);
+/// A chosen segment, adapted to the active `VisualStyle`.
+fn raised(p: &mut Painter, s: RectF, r: f32, look: Look) {
+    let spec = p.style();
+    let a = p.theme.accent;
+    match spec.style {
+        crate::config::VisualStyle::Hardware => {
+            let fill = match look {
+                Look::Idle => a,
+                Look::Hover => blend(a, WHITE, 0.1),
+                Look::Pressed => blend(a, Rgba(0, 0, 0, 0xFF), 0.15),
+            };
+            p.round_rect(s, r, fill);
+        }
+        crate::config::VisualStyle::Spatial => {
+            let alpha = match look {
+                Look::Idle => 0x3A,
+                Look::Hover => 0x48,
+                Look::Pressed => 0x2E,
+            };
+            p.round_rect(s, r, Rgba(0xFF, 0xFF, 0xFF, alpha));
+            p.round_rect_stroke(s, r, 1.0, Rgba(0xFF, 0xFF, 0xFF, 0x58));
+        }
+        crate::config::VisualStyle::Zen => {
+            let alpha = match look {
+                Look::Idle => 0x24,
+                Look::Hover => 0x30,
+                Look::Pressed => 0x1C,
+            };
+            p.round_rect(s, r, Rgba(a.0, a.1, a.2, alpha));
+            p.round_rect_stroke(s, r, 1.0, Rgba(a.0, a.1, a.2, 0x58));
+        }
+        crate::config::VisualStyle::Obsidian => {
+            let fill = match look {
+                Look::Idle => 0x12,
+                Look::Hover => 0x18,
+                Look::Pressed => 0x0C,
+            };
+            p.round_rect(s, r, faint(fill));
+            let bar = RectF { x: s.x + (s.w - SEG_BAR_W) / 2.0, y: s.y + s.h - SEG_BAR_H - 1.0, w: SEG_BAR_W, h: SEG_BAR_H };
+            p.round_rect(bar, SEG_BAR_H / 2.0, a);
+        }
+    }
 }
 
 /// The accent bar under a chosen segment.
@@ -285,13 +398,33 @@ pub fn button(p: &mut Painter, ptr: &Pointer, x: f32, y: f32, label: &str) -> Re
     let st = TextStyle { size: 13.0, color: WHITE, align: Align::Center, ..TextStyle::default() };
     let b = RectF { x, y, w: p.text_width(label, &st).ceil() + 2.0 * BUTTON_ROOM, h: BUTTON_H };
     let look = ptr.look(b);
-    let fill = match look {
-        Look::Idle => 0x0F,
-        Look::Hover => 0x15,
-        Look::Pressed => 0x08,
-    };
-    p.round_rect(b, R_CONTROL, faint(fill));
-    p.round_rect_stroke(b, R_CONTROL, 1.0, faint(0x12));
+    let spec = p.style();
+    let rad = ctrl_radius(p, BUTTON_H);
+    match spec.style {
+        crate::config::VisualStyle::Hardware | crate::config::VisualStyle::Zen => {
+            let fill = if look == Look::Hover { faint(0x16) } else if look == Look::Pressed { faint(0x0A) } else { spec.well_bg };
+            p.round_rect(b, rad, fill);
+            p.round_rect_stroke(b, rad, 1.0, spec.inner_border);
+        }
+        crate::config::VisualStyle::Spatial => {
+            let fill = match look {
+                Look::Idle => 0x16,
+                Look::Hover => 0x22,
+                Look::Pressed => 0x10,
+            };
+            p.round_rect(b, rad, Rgba(0xFF, 0xFF, 0xFF, fill));
+            p.round_rect_stroke(b, rad, 1.0, Rgba(0xFF, 0xFF, 0xFF, 0x2E));
+        }
+        crate::config::VisualStyle::Obsidian => {
+            let fill = match look {
+                Look::Idle => 0x0F,
+                Look::Hover => 0x15,
+                Look::Pressed => 0x08,
+            };
+            p.round_rect(b, rad, faint(fill));
+            p.round_rect_stroke(b, rad, 1.0, faint(0x12));
+        }
+    }
     let words = if look == Look::Pressed { TextStyle { color: faint(0xC8), ..st } } else { st };
     p.text(label, b, &words);
     b
@@ -316,25 +449,58 @@ pub fn own_chip(p: &mut Painter, ptr: &Pointer, r: RectF, name: &str, sub: Optio
 fn chip_as(p: &mut Painter, ptr: &Pointer, r: RectF, name: &str, sub: Option<&str>, tone: Option<Rgba>, tick: bool) {
     let look = ptr.look(r);
     let marked = tone.is_some();
+    let spec = p.style();
+    let rad = match spec.style {
+        crate::config::VisualStyle::Hardware => 4.0,
+        crate::config::VisualStyle::Zen => 7.0,
+        crate::config::VisualStyle::Spatial => 14.0,
+        crate::config::VisualStyle::Obsidian => R_CONTROL,
+    };
+    let solid_hw = spec.solid_active && marked;
     match tone {
+        Some(t) if spec.solid_active => {
+            let fill = if look == Look::Pressed { blend(t, Rgba(0, 0, 0, 0xFF), 0.14) } else { t };
+            p.round_rect(r, rad, fill);
+            p.round_rect_stroke(r, rad, 1.0, t);
+        }
         Some(t) => {
-            p.round_rect(r, R_CONTROL, Rgba(t.0, t.1, t.2, if look == Look::Pressed { 0x20 } else { 0x2C }));
-            p.round_rect_stroke(r, R_CONTROL, 1.5, t);
+            p.round_rect(r, rad, Rgba(t.0, t.1, t.2, if look == Look::Pressed { 0x20 } else { 0x2C }));
+            p.round_rect_stroke(r, rad, 1.5, t);
         }
         None => {
-            p.round_rect(r, R_CONTROL, lit(0x0B, look));
-            p.round_rect_stroke(r, R_CONTROL, 1.0, faint(if look == Look::Idle { 0x10 } else { 0x20 }));
+            let fill = if matches!(spec.style, crate::config::VisualStyle::Hardware | crate::config::VisualStyle::Zen) && look == Look::Idle {
+                spec.well_bg
+            } else {
+                lit(0x0B, look)
+            };
+            let border = if matches!(spec.style, crate::config::VisualStyle::Hardware | crate::config::VisualStyle::Zen) && look == Look::Idle {
+                spec.inner_border
+            } else if spec.style == crate::config::VisualStyle::Spatial {
+                Rgba(0xFF, 0xFF, 0xFF, if look == Look::Idle { 0x20 } else { 0x34 })
+            } else {
+                faint(if look == Look::Idle { 0x10 } else { 0x20 })
+            };
+            p.round_rect(r, rad, fill);
+            p.round_rect_stroke(r, rad, 1.0, border);
         }
     }
     // The check mark sits at the end of the last line, which leaves it room.
     let check = if tick { 22.0 } else { 0.0 };
     let words = RectF { x: r.x + 12.0, w: r.w - 24.0, ..r };
     let short = RectF { w: words.w - check, ..words };
-    let st = TextStyle { size: 12.5, weight: if marked { 600 } else { 400 }, color: if marked { WHITE } else { faint(0xDC) }, ..TextStyle::default() };
+    let fg = if solid_hw {
+        Rgba(0x0E, 0x10, 0x17, 0xFF)
+    } else if marked {
+        WHITE
+    } else {
+        faint(0xDC)
+    };
+    let sub_fg = if solid_hw { Rgba(0x0E, 0x10, 0x17, 0xC8) } else { faint(0x96) };
+    let st = TextStyle { size: 12.5, weight: if marked { 600 } else { 400 }, color: fg, ..TextStyle::default() };
     match sub {
         Some(sub) => {
             p.text(name, RectF { y: r.y + r.h / 2.0 - 16.0, h: 17.0, ..short }, &st);
-            let small = TextStyle { size: 11.0, color: faint(0x96), ..TextStyle::default() };
+            let small = TextStyle { size: 11.0, color: sub_fg, ..TextStyle::default() };
             let line = RectF { y: r.y + r.h / 2.0 + 1.0, h: 15.0, ..short };
             p.text(sub, line, &small);
         }
@@ -343,7 +509,8 @@ fn chip_as(p: &mut Painter, ptr: &Pointer, r: RectF, name: &str, sub: Option<&st
     if tick
         && let Some(t) = tone
     {
-        p.icon('\u{E73E}', tick_cell(r), 12.0, t);
+        let tick_col = if solid_hw { Rgba(0x0E, 0x10, 0x17, 0xFF) } else { t };
+        p.icon('\u{E73E}', tick_cell(r), 12.0, tick_col);
     }
 }
 

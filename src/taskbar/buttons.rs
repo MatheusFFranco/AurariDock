@@ -804,6 +804,7 @@ impl Host {
         let (rows, _) = flyout::menu_layout(&kinds, f.menu_width);
         let theme = &self.theme;
         let res = f.flyout.draw(&self.dev, &self.text, theme, |p| {
+            p.draw_surface_chrome(RectF { x: 0.0, y: 0.0, w: f.flyout.size.0, h: f.flyout.size.1 }, super::flyout::radius_dip(), theme.accent);
             for (r, it) in rows.iter().zip(&f.items) {
                 match it.kind {
                     MenuRowKind::Header => {
@@ -1030,6 +1031,7 @@ impl Host {
             f.rows.iter().map(|h| (self.tasks.window(*h).map(|w| w.title.clone()).unwrap_or_default(), Some(*h) == active)).collect();
         let theme = &self.theme;
         let res = f.flyout.draw(&self.dev, &self.text, theme, |p| {
+            p.draw_surface_chrome(RectF { x: 0.0, y: 0.0, w: f.flyout.size.0, h: f.flyout.size.1 }, super::flyout::radius_dip(), theme.accent);
             for (r, (title, front)) in rows.iter().zip(&items) {
                 let st = TextStyle {
                     size: ROW_TEXT,
@@ -1409,6 +1411,7 @@ impl Host {
             PopoverAction::PomodoroToggle => {
                 self.prod.pomo_toggle();
                 self.widget_data.prod = self.prod.snapshot();
+                self.sync_pomo_focus_shield();
                 self.arm_prod_timer();
                 self.redraw_all();
                 self.refresh_widget_popover(false);
@@ -1416,6 +1419,7 @@ impl Host {
             PopoverAction::PomodoroSkip => {
                 self.prod.pomo_skip();
                 self.widget_data.prod = self.prod.snapshot();
+                self.sync_pomo_focus_shield();
                 self.arm_prod_timer();
                 self.redraw_all();
                 self.refresh_widget_popover(false);
@@ -1423,6 +1427,7 @@ impl Host {
             PopoverAction::PomodoroReset => {
                 self.prod.pomo_reset();
                 self.widget_data.prod = self.prod.snapshot();
+                self.sync_pomo_focus_shield();
                 self.arm_prod_timer();
                 self.redraw_all();
                 self.refresh_widget_popover(false);
@@ -1430,6 +1435,7 @@ impl Host {
             PopoverAction::PomodoroPreset { focus, short_break, long_break } => {
                 self.prod.pomo_set_preset(focus, short_break, long_break);
                 self.widget_data.prod = self.prod.snapshot();
+                self.sync_pomo_focus_shield();
                 self.arm_prod_timer();
                 self.redraw_all();
                 self.refresh_widget_popover(false);
@@ -1446,6 +1452,20 @@ impl Host {
                 self.widget_data.prod = self.prod.snapshot();
                 self.redraw_all();
                 self.refresh_widget_popover(false);
+            }
+            PopoverAction::PomodoroToggleFocusShield => {
+                self.prod.pomo_toggle_focus_shield();
+                self.widget_data.prod = self.prod.snapshot();
+                self.sync_pomo_focus_shield();
+                self.redraw_all();
+                self.refresh_widget_popover(false);
+            }
+            PopoverAction::SnapWindow(zone) => {
+                let target = self.last_user_hwnd;
+                self.close_flyout();
+                if target != 0 {
+                    crate::tools::snap::snap_window(windows::Win32::Foundation::HWND(target as _), zone);
+                }
             }
             PopoverAction::TimerStart(mins) => {
                 self.prod.timer_start_mins(mins);

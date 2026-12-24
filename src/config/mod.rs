@@ -6,8 +6,11 @@
 
 pub mod accent;
 pub mod preview;
+pub mod style;
 pub mod tokens;
 pub mod watch;
+
+pub use style::{BorderStyle, StyleSpec, VisualStyle};
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -33,6 +36,36 @@ impl Rgba {
             8 => Some(Rgba(byte(0)?, byte(2)?, byte(4)?, byte(6)?)),
             _ => None,
         }
+    }
+
+    /// Parses `#RGB`, `#RRGGBB`, or `#RRGGBBAA` (with optional leading `#`).
+    /// Validates ASCII hex digits so non-ASCII input can never panic.
+    pub fn parse_hex(s: &str) -> Option<Rgba> {
+        let hex = s.trim();
+        let hex = hex.strip_prefix('#').unwrap_or(hex);
+        if !hex.chars().all(|c| c.is_ascii_hexdigit()) {
+            return None;
+        }
+        let byte = |i: usize| u8::from_str_radix(&hex[i..i + 2], 16).ok();
+        match hex.len() {
+            3 => {
+                let nib = |i: usize| u8::from_str_radix(&hex[i..i + 1], 16).ok().map(|v| v * 17);
+                Some(Rgba(nib(0)?, nib(1)?, nib(2)?, 0xFF))
+            }
+            6 => Some(Rgba(byte(0)?, byte(2)?, byte(4)?, 0xFF)),
+            8 => Some(Rgba(byte(0)?, byte(2)?, byte(4)?, byte(6)?)),
+            _ => None,
+        }
+    }
+
+    /// Perceptual luminance check (`true` for light surfaces/accents where dark ink reads best).
+    pub fn is_light(self) -> bool {
+        0.299 * f32::from(self.0) + 0.587 * f32::from(self.1) + 0.114 * f32::from(self.2) > 152.0
+    }
+
+    /// Returns this colour with alpha replaced by `a`.
+    pub fn with_alpha(self, a: u8) -> Rgba {
+        Rgba(self.0, self.1, self.2, a)
     }
 }
 
@@ -130,6 +163,8 @@ pub struct General {
     pub pause_in_games: bool,
     /// Process names (lowercase) treated as fullscreen games for automatic pause.
     pub game_processes: Vec<String>,
+    /// Unlocks the Design Lab & Asset Exporter tabs inside Settings (set via installer dev key).
+    pub dev_mode: bool,
 }
 
 impl Default for General {
@@ -148,6 +183,7 @@ impl Default for General {
                 "csgo.exe".into(),
                 "valorant-win64-shipping.exe".into(),
             ],
+            dev_mode: false,
         }
     }
 }
@@ -295,7 +331,7 @@ pub fn with_panel(list: &[String], name: &str) -> Vec<String> {
 }
 
 /// In the order Settings shows them (Aurari signature theme first).
-fn builtin_themes() -> [(&'static str, Theme); 12] {
+fn builtin_themes() -> [(&'static str, Theme); 16] {
     let solid = |tint| Theme { backdrop: Backdrop::Solid, tint, ..Theme::default() };
     let glass = |(r, g, b), accent| Theme { tint: Rgba(r, g, b, 0xB8), accent, ..Theme::default() };
     [
@@ -307,6 +343,50 @@ fn builtin_themes() -> [(&'static str, Theme); 12] {
                 text: Rgba(0xF7, 0xE7, 0xCE, 0xFF),
                 subtext: Rgba(0xE8, 0xD5, 0xBC, 0xA6),
                 accent: Rgba(0xD9, 0xB9, 0xAE, 0xFF),
+                chosen: false,
+            },
+        ),
+        (
+            "obsidian",
+            Theme {
+                backdrop: Backdrop::Glass,
+                tint: Rgba(0x13, 0x16, 0x1F, 0xCC),
+                text: Rgba(0xF8, 0xFA, 0xFC, 0xFF),
+                subtext: Rgba(0x94, 0xA3, 0xB8, 0xFF),
+                accent: Rgba(0x38, 0xBD, 0xF8, 0xFF),
+                chosen: false,
+            },
+        ),
+        (
+            "zen",
+            Theme {
+                backdrop: Backdrop::Glass,
+                tint: Rgba(0x11, 0x12, 0x16, 0xE0),
+                text: Rgba(0xF4, 0xF4, 0xF5, 0xFF),
+                subtext: Rgba(0xA1, 0xA1, 0xAA, 0xFF),
+                accent: Rgba(0x10, 0xB9, 0x81, 0xFF),
+                chosen: false,
+            },
+        ),
+        (
+            "spatial",
+            Theme {
+                backdrop: Backdrop::Glass,
+                tint: Rgba(0x18, 0x22, 0x3E, 0x76),
+                text: Rgba(0xFF, 0xFF, 0xFF, 0xF5),
+                subtext: Rgba(0xFF, 0xFF, 0xFF, 0xB2),
+                accent: Rgba(0x93, 0xC5, 0xFD, 0xFF),
+                chosen: false,
+            },
+        ),
+        (
+            "hardware",
+            Theme {
+                backdrop: Backdrop::Glass,
+                tint: Rgba(0x16, 0x18, 0x1D, 0xE0),
+                text: Rgba(0xF2, 0xF1, 0xEC, 0xFF),
+                subtext: Rgba(0x98, 0x9C, 0xA6, 0xFF),
+                accent: Rgba(0xFF, 0x4D, 0x00, 0xFF),
                 chosen: false,
             },
         ),
@@ -900,6 +980,7 @@ impl Default for ProfilesCfg {
 pub struct Config {
     pub general: General,
     pub island: IslandCfg,
+    pub style: VisualStyle,
     pub theme: String,
     pub themes: BTreeMap<String, Theme>,
     pub panels: Vec<String>,
@@ -926,6 +1007,7 @@ impl Default for Config {
         let mut c = Self {
             general: General::default(),
             island: IslandCfg::default(),
+            style: VisualStyle::Obsidian,
             theme: "aurari".into(),
             themes: BTreeMap::new(),
             panels: DEFAULT_PANELS.map(String::from).to_vec(),
@@ -985,9 +1067,16 @@ impl Config {
             .expect("built-in glass theme is always present")
     }
 
-    /// Returns the active theme with any `data\theme.json` token overrides applied.
+    /// Returns the active theme with adaptive Spatial glass opacity and any `data\theme.json` overrides.
     pub fn effective_theme(&self) -> Theme {
-        tokens::get().apply_to_theme(self.active_theme())
+        let mut base = self.active_theme().clone();
+        if self.island.opacity.is_none()
+            && let Some(alpha) = self.style.spec(style::windows_is_light_mode()).adaptive_opacity
+            && base.backdrop == Backdrop::Glass
+        {
+            base.tint.3 = alpha;
+        }
+        tokens::get().apply_to_theme(&base)
     }
 
     /// Returns the Smart Dock widget slots list for `mode`.
@@ -1041,6 +1130,11 @@ pub fn data_dir() -> PathBuf {
     let dir = beside.unwrap_or_else(|| PathBuf::from("data"));
     let _ = std::fs::create_dir_all(&dir);
     dir
+}
+
+/// Loads `config.toml` (falling back to defaults on error) and refreshes active style state.
+pub fn load_or_default() -> Config {
+    crate::app::load_startup_config().0
 }
 
 pub fn config_path() -> PathBuf {
@@ -1272,7 +1366,7 @@ speed = \"quick\"
     fn themes_are_listed_built_in_ones_first() {
         let c = parse("[themes.aqua]\ntint=\"#101010\"").unwrap();
         let names = c.theme_names();
-        assert_eq!((names[0], names[1], *names.last().unwrap()), ("aurari", "glass", "aqua"));
+        assert_eq!((names[0], names[1], *names.last().unwrap()), ("aurari", "obsidian", "aqua"));
         assert_eq!(names.len(), c.themes.len());
         let aurari = parse("theme = \"aurari\"").unwrap();
         assert_eq!(aurari.active_theme().text, Rgba(0xF7, 0xE7, 0xCE, 0xFF));

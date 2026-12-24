@@ -218,7 +218,8 @@ impl Peek {
             visual.set_pace(super::pace());
             visual.set_theme(theme)?;
             visual.resize_content(dev, w as f32, h as f32)?;
-            visual.set_shape(Vector2 { x: w as f32, y: h as f32 }, Vector2 { x: 0.0, y: 0.0 }, RADIUS * s, None, 0.0, false)?;
+            let r = crate::config::style::current_spec().popup_radius.min(14.0);
+            visual.set_shape(Vector2 { x: w as f32, y: h as f32 }, Vector2 { x: 0.0, y: 0.0 }, r * s, None, 0.0, false)?;
             Ok(visual)
         })();
         let visual = match built {
@@ -265,6 +266,9 @@ impl Peek {
     /// Draws the titles (one per window) and close buttons.
     pub fn draw(&self, dev: &RenderDevice, text: &TextCache, theme: &Theme, titles: &[(String, bool)]) {
         let res = draw_on(self.visual.content_surface(), &dev.dwrite, text, theme, self.scale, |p| {
+            let full = RectF { x: 0.0, y: 0.0, w: self.rect.width() as f32 / self.scale, h: self.rect.height() as f32 / self.scale };
+            let r = p.style().popup_radius.min(14.0);
+            p.draw_surface_chrome(full, r, theme.accent);
             for ((c, (title, front)), thumb) in self.cards.iter().zip(titles).zip(&self.thumbs) {
                 let st = TextStyle { size: TITLE, weight: if *front { 600 } else { 400 }, color: theme.text, align: Align::Left, ellipsis: true, ..TextStyle::default() };
                 p.text(if title.is_empty() { tr("Untitled window") } else { title }, c.title, &st);
@@ -305,7 +309,8 @@ impl Peek {
         let s = self.scale;
         let px = r.map(|r| RectF { x: r.x * s, y: r.y * s, w: r.w * s, h: r.h * s });
         let c = Rgba(theme.text.0, theme.text.1, theme.text.2, HOVER_ALPHA);
-        if let Err(e) = self.visual.set_highlight_now(px, CARD_RADIUS * s, c) {
+        let card_r = crate::config::style::current_spec().card_radius.min(CARD_RADIUS);
+        if let Err(e) = self.visual.set_highlight_now(px, card_r * s, c) {
             log::debug(&format!("taskbar preview hover failed: {e}"));
         }
     }

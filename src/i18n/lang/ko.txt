@@ -229,6 +229,7 @@ Disconnected	연결 끊김
 Disconnected from Google Calendar.	Disconnected from Google Calendar.
 Display	디스플레이
 Display brightness level with interactive slider panel	슬라이더 패널이 있는 화면 밝기
+Distinct look for the dock, island and windows	Dock, 아일랜드, 창을 위한 고유 스타일
 Divider	구분선
 Do Not Disturb	방해 금지
 Dock widgets	Dock 위젯
@@ -995,6 +996,7 @@ Visual dot progress for the day, month or year	일, 월, 연도의 진행 상태
 Visual dot progress of the current day	Visual dot progress of the current day
 Visual dot progress of the current month	Visual dot progress of the current month
 Visual dot progress of the current year	Visual dot progress of the current year
+Visual style	비주얼 스타일
 Voice access	음성 액세스
 Volume	볼륨
 Volume bar and one-click audio output switcher	볼륨 막대와 원클릭 오디오 출력 전환
@@ -1128,3 +1130,8 @@ there is no app to update	업데이트할 앱이 없음
 {}h	{}시간
 {}m	{}분
 ↑↓ Navigate  ·  Enter Run  ·  Ctrl+K Actions  ·  n Note  ·  pc System  ·  > Commands  ·  Esc Close	↑↓ 이동  ·  Enter 실행  ·  Ctrl+K 작업  ·  n 노트  ·  pc 시스템  ·  > 명령  ·  Esc 닫기
+Center	가운데
+Focus shield	집중 보호
+Maximize	최대화
+Snap active window to halves, quarters or center	활성 창을 절반, 4분할 또는 중앙에 배치
+Window snap	창 스냅

@@ -163,16 +163,8 @@ impl SliderId {
 /// Parses `#RGB`, `#RRGGBB`, `#RRGGBBAA` (with or without leading `#`) into `Rgba`.
 pub fn parse_hex_rgba(input: &str, fallback_alpha: u8) -> Option<Rgba> {
     let s = input.trim().strip_prefix('#').unwrap_or(input.trim());
-    let byte = |hi: usize| u8::from_str_radix(&s[hi..hi + 2], 16).ok();
-    match s.len() {
-        3 => {
-            let h = |i: usize| u8::from_str_radix(&s[i..i + 1], 16).ok().map(|v| v * 17);
-            Some(Rgba(h(0)?, h(1)?, h(2)?, fallback_alpha))
-        }
-        6 => Some(Rgba(byte(0)?, byte(2)?, byte(4)?, fallback_alpha)),
-        8 => Some(Rgba(byte(0)?, byte(2)?, byte(4)?, byte(6)?)),
-        _ => None,
-    }
+    let c = Rgba::parse_hex(s)?;
+    Some(if s.len() == 8 { c } else { c.with_alpha(fallback_alpha) })
 }
 
 pub fn format_hex_rgb(c: Rgba) -> String {
@@ -219,6 +211,7 @@ enum LabHit {
     Slider(SliderId, RectF),
     RgbSlider(u8, RectF),
     Preset(u8),
+    SelectStyle(crate::config::VisualStyle),
     SelectTheme(String, Theme),
     ResetColors,
     ColorSlotBtn(ColorSlot),
@@ -526,15 +519,28 @@ impl LabState {
         }
     }
 
-    fn artboards(&self) -> [(ComponentKind, PreviewState, RectF, &'static str); 6] {
+    fn artboards(&self) -> [(ComponentKind, PreviewState, RectF, &'static str); 15] {
         let base = PreviewState { weather_loaded: self.weather_loaded, ..PreviewState::sample() };
         [
+            // Row 1 — Dock & Ilha Mini
             (ComponentKind::SmartDock, base, RectF { x: 40.0, y: 40.0, w: 920.0, h: 54.0 }, "Smart Dock (real)"),
             (ComponentKind::IslandCollapsed, base, RectF { x: 1000.0, y: 50.0, w: 220.0, h: 34.0 }, "Ilha (recolhida)"),
-            (ComponentKind::IslandWidgets, base, RectF { x: 40.0, y: 148.0, w: 540.0, h: 244.0 }, "Ilha — Widgets"),
-            (ComponentKind::IslandMusic, base, RectF { x: 620.0, y: 148.0, w: 540.0, h: 244.0 }, "Ilha — Música"),
-            (ComponentKind::IslandCalendar, base, RectF { x: 40.0, y: 446.0, w: 540.0, h: 244.0 }, "Ilha — Calendário"),
-            (ComponentKind::SearchPalette, base, RectF { x: 620.0, y: 446.0, w: 640.0, h: 360.0 }, "Paleta Alt+Space"),
+            // Row 2 — Popups interativos v1.3.0
+            (ComponentKind::PopupMeeting, base, RectF { x: 40.0, y: 148.0, w: 380.0, h: 60.0 }, "Popup — Reunião (10 min)"),
+            (ComponentKind::PopupOcr, base, RectF { x: 450.0, y: 148.0, w: 380.0, h: 60.0 }, "Popup — OCR Nativo"),
+            (ComponentKind::PopupFileLock, base, RectF { x: 860.0, y: 148.0, w: 380.0, h: 60.0 }, "Popup — File Locksmith"),
+            // Row 3 — Ilha Expandida (Abas)
+            (ComponentKind::IslandWidgets, base, RectF { x: 40.0, y: 262.0, w: 540.0, h: 244.0 }, "Ilha — Widgets"),
+            (ComponentKind::IslandMusic, base, RectF { x: 620.0, y: 262.0, w: 540.0, h: 244.0 }, "Ilha — Música"),
+            (ComponentKind::IslandCalendar, base, RectF { x: 1200.0, y: 262.0, w: 540.0, h: 244.0 }, "Ilha — Calendário"),
+            (ComponentKind::IslandNotes, base, RectF { x: 40.0, y: 546.0, w: 540.0, h: 244.0 }, "Ilha — Notas (Hoje)"),
+            (ComponentKind::IslandShelf, base, RectF { x: 620.0, y: 546.0, w: 540.0, h: 244.0 }, "Ilha — Estante (Shelf)"),
+            (ComponentKind::IslandTools, base, RectF { x: 1200.0, y: 546.0, w: 540.0, h: 244.0 }, "Ilha — Ferramentas (OCR/Pin)"),
+            // Row 4 — Janelas flutuantes & Aurari Studio
+            (ComponentKind::SearchPalette, base, RectF { x: 40.0, y: 844.0, w: 640.0, h: 360.0 }, "Paleta Alt+Space"),
+            (ComponentKind::ClipsPopup, base, RectF { x: 720.0, y: 844.0, w: 364.0, h: 448.0 }, "Clips Flutuante (Alt+V)"),
+            (ComponentKind::StudioSidebar, base, RectF { x: 1124.0, y: 844.0, w: 248.0, h: 360.0 }, "Studio — Sidebar (Grupos)"),
+            (ComponentKind::StudioCanvas, base, RectF { x: 1412.0, y: 844.0, w: 520.0, h: 280.0 }, "Studio — Canvas"),
         ]
     }
 
@@ -617,6 +623,16 @@ impl LabState {
                 self.set_slot_color(c, base_theme, true);
                 self.rgb_drag = Some((ch, track));
                 act.capture = true;
+            }
+            LabHit::SelectStyle(s) => {
+                crate::config::style::set_current(s);
+                let sig = s.signature_theme();
+                if let Some(th) = cfg.themes.get(sig).cloned() {
+                    self.apply_theme_swatch(sig.to_string(), &th);
+                }
+                let _ = save_keys("", &[("style", &toml_string(s.code())), ("theme", &toml_string(sig))]);
+                act.reload_cfg = true;
+                self.status = Some(format!("Estilo: {}", s.label()));
             }
             LabHit::SelectTheme(name, theme) => {
                 self.apply_theme_swatch(name, &theme);
@@ -795,7 +811,44 @@ impl LabState {
         let hdr_st = TextStyle { size: 12.5, weight: 600, color: t.text, ..TextStyle::default() };
         let sub_st = TextStyle { size: 10.5, weight: 500, color: t.subtext, ..TextStyle::default() };
 
-        // --- SECTION 1: TEMAS DO APP (all 12 built-ins + custom themes in config.toml) ---
+        // --- SECTION 0: ESTILO VISUAL (4 distinct architectures) ---
+        p.text("Estilo Visual", RectF { x, y, w, h: 20.0 }, &hdr_st);
+        y += 24.0;
+        let sg = 6.0;
+        let sw_st = (w - sg) / 2.0;
+        let sh_st = 28.0;
+        let cur_style = crate::config::style::current();
+        for (i, st_kind) in crate::config::VisualStyle::ALL.into_iter().enumerate() {
+            let col = i % 2;
+            let row = i / 2;
+            let sr = RectF { x: x + col as f32 * (sw_st + sg), y: y + row as f32 * (sh_st + sg), w: sw_st, h: sh_st };
+            if visible(sr) {
+                let on = cur_style == st_kind;
+                let spec = st_kind.spec(false);
+                let cr = spec.control_radius.min(8.0);
+                p.round_rect(sr, cr, if on { t.accent } else { Rgba(t.text.0, t.text.1, t.text.2, 0x10) });
+                if !on {
+                    p.round_rect_stroke(sr, cr, 1.0, Rgba(t.text.0, t.text.1, t.text.2, 0x20));
+                }
+                p.text(
+                    st_kind.label(),
+                    sr,
+                    &TextStyle {
+                        size: 11.0,
+                        weight: if on { 700 } else { 500 },
+                        color: if on { Rgba(0x0E, 0x10, 0x17, 0xFF) } else { t.text },
+                        align: Align::Center,
+                        ..TextStyle::default()
+                    },
+                );
+                self.hits.push((sr, LabHit::SelectStyle(st_kind)));
+            }
+        }
+        y += 2.0 * (sh_st + sg) + 10.0;
+        p.round_rect(RectF { x, y, w, h: 1.0 }, 0.0, Rgba(t.text.0, t.text.1, t.text.2, 0x16));
+        y += 10.0;
+
+        // --- SECTION 1: TEMAS DO APP (all 16 built-ins + custom themes in config.toml) ---
         p.text("Temas", RectF { x, y, w: w - 66.0, h: 20.0 }, &hdr_st);
         let rst = RectF { x: x + w - 62.0, y: y - 1.0, w: 62.0, h: 22.0 };
         p.round_rect(rst, 6.0, Rgba(t.text.0, t.text.1, t.text.2, 0x10));
@@ -1061,7 +1114,7 @@ impl LabState {
     fn draw_exporter(&mut self, p: &mut Painter, area: RectF, cfg: &Config) {
         let t = p.theme.clone();
         let base_theme = cfg.active_theme();
-        let stage = RectF { x: area.x + 20.0, y: area.y + 20.0, w: (area.w - 40.0).max(200.0), h: (area.h - 208.0).max(150.0) };
+        let stage = RectF { x: area.x + 20.0, y: area.y + 20.0, w: (area.w - 40.0).max(200.0), h: (area.h - 242.0).max(150.0) };
 
         // Preview backdrop
         match self.exp_backdrop {
@@ -1116,13 +1169,21 @@ impl LabState {
         let mut bx = x;
         let max_bx = stage.x + stage.w;
         for (k, lbl, bw) in [
-            (ComponentKind::SmartDock, "Dock", 62.0),
-            (ComponentKind::IslandCollapsed, "Ilha Mini", 76.0),
-            (ComponentKind::IslandWidgets, "Widgets", 74.0),
-            (ComponentKind::IslandMusic, "Música", 68.0),
-            (ComponentKind::IslandCalendar, "Calendário", 86.0),
-            (ComponentKind::SearchPalette, "Paleta", 64.0),
-            (ComponentKind::StudioCanvas, "Studio", 64.0),
+            (ComponentKind::SmartDock, "Dock", 54.0),
+            (ComponentKind::IslandCollapsed, "Ilha Mini", 70.0),
+            (ComponentKind::PopupMeeting, "Reunião", 68.0),
+            (ComponentKind::PopupOcr, "OCR", 50.0),
+            (ComponentKind::PopupFileLock, "Locksmith", 76.0),
+            (ComponentKind::IslandWidgets, "Widgets", 68.0),
+            (ComponentKind::IslandMusic, "Música", 62.0),
+            (ComponentKind::IslandCalendar, "Calendário", 80.0),
+            (ComponentKind::IslandNotes, "Notas", 56.0),
+            (ComponentKind::IslandShelf, "Estante", 64.0),
+            (ComponentKind::IslandTools, "Tools", 54.0),
+            (ComponentKind::SearchPalette, "Paleta", 58.0),
+            (ComponentKind::ClipsPopup, "Clips Alt+V", 86.0),
+            (ComponentKind::StudioSidebar, "Sidebar", 64.0),
+            (ComponentKind::StudioCanvas, "Canvas", 62.0),
         ] {
             if bx > x && bx + bw > max_bx {
                 bx = x;
@@ -1206,6 +1267,8 @@ mod tests {
         assert_eq!(parse_hex_rgba("#F0A", 0x80), Some(Rgba(0xFF, 0x00, 0xAA, 0x80)));
         assert_eq!(parse_hex_rgba("invalid", 0xFF), None);
         assert_eq!(parse_hex_rgba("#12345", 0xFF), None);
+        assert_eq!(parse_hex_rgba("ééé", 0xFF), None);
+        assert_eq!(parse_hex_rgba("🔥🔥", 0xFF), None);
     }
 
     #[test]

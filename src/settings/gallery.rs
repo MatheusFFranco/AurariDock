@@ -208,6 +208,7 @@ pub const GROUPS: &[WidgetGroup] = &[
     single!("color_picker", SlotCategory::AppsFiles, k!("Color picker"), k!("Pick any screen pixel as HEX/RGB with magnifier loupe")),
     single!("pixel_ruler", SlotCategory::AppsFiles, k!("Pixel ruler"), k!("Measure distances and boxes in pixels across the screen")),
     single!("studio", SlotCategory::AppsFiles, k!("Aurari Studio"), k!("Quick launcher for notes, Canvas boards and Graph view")),
+    single!("window_snap", SlotCategory::AppsFiles, k!("Window snap"), k!("Snap active window to halves, quarters or center")),
     single!("divider", SlotCategory::AppsFiles, k!("Divider"), k!("Thin visual separator line between dock widgets")),
     // --- Clocks ---
     WidgetGroup {
@@ -551,12 +552,15 @@ pub fn draw(
     p.text(&badge_text, RectF { x: x0 + inner_w * 0.55, y: r.y + 14.0, w: inner_w * 0.45, h: 20.0 }, &st_badge);
 
     // Row 1: Instant Search Box + 3-segment Profile Selector
+    let spec = p.style();
+    let ctrl_r = spec.control_radius.min(R_CONTROL);
+    let card_r = spec.card_radius.clamp(4.0, R_CARD + 3.0);
     let stacked = search_row_stacked(inner_w);
     let search_w = if stacked { inner_w } else { (inner_w - PROFILE_SEG_W - 10.0).max(120.0) };
     let search_rect = RectF { x: x0, y: r.y + TOP_Y, w: search_w, h: SEARCH_H };
-    let search_bg = if search_focused { faint(0x1E) } else { faint(0x10) };
-    p.round_rect(search_rect, R_CONTROL, search_bg);
-    p.round_rect_stroke(search_rect, R_CONTROL, if search_focused { 1.3 } else { 1.0 }, if search_focused { accent } else { faint(0x20) });
+    let search_bg = if search_focused { p.theme.text.with_alpha(0x18) } else { p.well_bg() };
+    p.round_rect(search_rect, ctrl_r, search_bg);
+    p.round_rect_stroke(search_rect, ctrl_r, if search_focused { 1.3 } else { 1.0 }, if search_focused { accent } else { p.inner_border() });
     p.icon('\u{E721}', RectF { x: search_rect.x + 8.0, y: search_rect.y, w: 18.0, h: search_rect.h }, 12.5, faint(0xAA));
     let query_text = if query.is_empty() { tr("Search widgets…") } else { query };
     let query_st = TextStyle { size: 12.0, color: if query.is_empty() { faint(0x7A) } else { WHITE }, ellipsis: true, ..TextStyle::default() };
@@ -573,8 +577,8 @@ pub fn draw(
     let prof_y = if stacked { search_rect.y + SEARCH_H + 6.0 } else { r.y + TOP_Y };
     let prof_w = if stacked { inner_w } else { PROFILE_SEG_W };
     let prof_bar = RectF { x: prof_x, y: prof_y, w: prof_w, h: SEARCH_H };
-    p.round_rect(prof_bar, R_CONTROL, faint(0x0E));
-    p.round_rect_stroke(prof_bar, R_CONTROL, 1.0, faint(0x16));
+    p.round_rect(prof_bar, ctrl_r, p.well_bg());
+    p.round_rect_stroke(prof_bar, ctrl_r, 1.0, p.inner_border());
     let profiles = [
         (ProfileMode::Normal, k!("Normal")),
         (ProfileMode::Work, k!("Work")),
@@ -582,16 +586,20 @@ pub fn draw(
     ];
     let pw = (prof_w - 4.0) / 3.0;
     let pst = TextStyle { size: 11.5, weight: 600, color: WHITE, align: Align::Center, ellipsis: true, ..TextStyle::default() };
+    let inner_r = (ctrl_r - 1.5).max(2.0);
     for (idx, (mode, label_key)) in profiles.into_iter().enumerate() {
         let seg = RectF { x: prof_bar.x + 2.0 + idx as f32 * pw, y: prof_bar.y + 2.0, w: pw, h: prof_bar.h - 4.0 };
         let on = cfg.profiles.active == mode;
         if on {
-            p.round_rect(seg, R_CONTROL - 2.0, Rgba(accent.0, accent.1, accent.2, 0x38));
-            p.round_rect_stroke(seg, R_CONTROL - 2.0, 1.0, accent);
+            p.round_rect(seg, inner_r, p.active_fill());
+            if !spec.solid_active {
+                p.round_rect_stroke(seg, inner_r, 1.0, accent);
+            }
         } else if ptr.look(seg) == Look::Hover {
-            p.round_rect(seg, R_CONTROL - 2.0, faint(0x14));
+            p.round_rect(seg, inner_r, faint(0x14));
         }
-        p.text(tr(label_key), seg, &TextStyle { color: if on { WHITE } else { faint(0xB8) }, ..pst.clone() });
+        let fg = if on { p.active_ink() } else { faint(0xB8) };
+        p.text(tr(label_key), seg, &TextStyle { color: fg, ..pst.clone() });
         hits.push((seg, GalleryHit::SetProfile(mode)));
     }
 
@@ -618,8 +626,8 @@ pub fn draw(
             Look::Hover => 0x1E,
             Look::Pressed => 0x0A,
         };
-        p.round_rect(btn, R_CONTROL, faint(alpha));
-        p.round_rect_stroke(btn, R_CONTROL, 1.0, if look != Look::Idle { accent } else { faint(0x1C) });
+        p.round_rect(btn, ctrl_r, if look == Look::Idle { p.well_bg() } else { faint(alpha) });
+        p.round_rect_stroke(btn, ctrl_r, 1.0, if look != Look::Idle { accent } else { p.inner_border() });
         p.text(label, btn, &TextStyle { color: if look != Look::Idle { WHITE } else { faint(0xD8) }, ..pr_st.clone() });
         hits.push((btn, GalleryHit::ApplyPreset(preset.slots)));
         px += bw + CHIP_GAP_X;
@@ -640,18 +648,21 @@ pub fn draw(
         let on = filter == f_kind;
         let look = ptr.look(chip);
         if on {
-            p.round_rect(chip, R_CONTROL, Rgba(accent.0, accent.1, accent.2, 0x34));
-            p.round_rect_stroke(chip, R_CONTROL, 1.25, accent);
+            p.round_rect(chip, ctrl_r, p.active_fill());
+            if !spec.solid_active {
+                p.round_rect_stroke(chip, ctrl_r, 1.25, accent);
+            }
         } else {
             let alpha = match look {
                 Look::Idle => 0x0E,
                 Look::Hover => 0x18,
                 Look::Pressed => 0x0A,
             };
-            p.round_rect(chip, R_CONTROL, faint(alpha));
-            p.round_rect_stroke(chip, R_CONTROL, 1.0, faint(0x14));
+            p.round_rect(chip, ctrl_r, if look == Look::Idle { p.well_bg() } else { faint(alpha) });
+            p.round_rect_stroke(chip, ctrl_r, 1.0, p.inner_border());
         }
-        let st = TextStyle { color: if on { WHITE } else { faint(0xCC) }, ..chip_st.clone() };
+        let fg = if on { p.active_ink() } else { faint(0xCC) };
+        let st = TextStyle { color: fg, ..chip_st.clone() };
         p.text(label, chip, &st);
         hits.push((chip, GalleryHit::Filter(f_kind)));
         cx += cw + CHIP_GAP_X;
@@ -665,7 +676,7 @@ pub fn draw(
 
     if list.is_empty() {
         let empty = RectF { x: x0, y: grid_y, w: inner_w, h: 64.0 };
-        p.round_rect(empty, R_CARD, faint(0x0A));
+        p.round_rect(empty, card_r, p.well_bg());
         let st = TextStyle { size: 12.5, color: faint(0x9A), align: Align::Center, ..TextStyle::default() };
         p.text(tr("No matching widgets"), empty, &st);
         return;
@@ -674,12 +685,8 @@ pub fn draw(
     let cols = columns(inner_w);
     let card_w = (inner_w - (cols - 1) as f32 * CARD_GAP) / cols as f32;
     let sample = sample_data(cfg);
-    let preview_theme = Theme {
-        text: WHITE,
-        subtext: Rgba(0xFF, 0xFF, 0xFF, 0xA6),
-        accent,
-        ..Theme::default()
-    };
+    let active_t = cfg.active_theme();
+    let preview_theme = Theme { accent, ..active_t.clone() };
 
     for (idx, group) in list.iter().enumerate() {
         let col = idx % cols;
@@ -700,26 +707,34 @@ pub fn draw(
             Rgba(accent.0, accent.1, accent.2, if look == Look::Hover { 0x22 } else { 0x18 })
         } else {
             match look {
-                Look::Idle => faint(0x0A),
+                Look::Idle => p.well_bg(),
                 Look::Hover => faint(0x12),
                 Look::Pressed => faint(0x08),
             }
         };
-        p.round_rect(card, R_CARD + 3.0, fill);
+        p.round_rect(card, card_r, fill);
         let border = if enabled {
             accent
         } else if look != Look::Idle {
             faint(0x34)
         } else {
-            faint(0x16)
+            p.inner_border()
         };
-        p.round_rect_stroke(card, R_CARD + 3.0, if enabled { 1.6 } else { 1.0 }, border);
+        p.round_rect_stroke(card, card_r, if enabled { 1.6 } else { 1.0 }, border);
 
         // Live Direct2D widget preview stage
         let stage = RectF { x: card.x + 9.0, y: card.y + 9.0, w: card.w - 18.0, h: STAGE_H };
-        p.round_rect(stage, 9.0, Rgba(0x0E, 0x11, 0x1A, 0xDC));
-        p.sheen(RectF { h: 22.0, ..stage }, 9.0, WHITE, 0x0C);
-        p.round_rect_stroke(stage, 9.0, 0.75, faint(0x18));
+        let stage_r = spec.card_radius.clamp(4.0, 9.0);
+        let stage_bg = if active_t.tint.is_light() {
+            Rgba(active_t.tint.0, active_t.tint.1, active_t.tint.2, 0xEC)
+        } else {
+            Rgba(0x0E, 0x11, 0x1A, 0xDC)
+        };
+        p.round_rect(stage, stage_r, stage_bg);
+        if spec.sheen_alpha > 0 {
+            p.sheen(RectF { h: 22.0, ..stage }, stage_r, WHITE, 0x0C);
+        }
+        p.round_rect_stroke(stage, stage_r, 0.75, p.inner_border());
 
         if let Some(meta) = shown_meta {
             let spec = SlotSpec { raw: meta.key.to_string(), id: meta.id, variant: SlotVariant::Default };
@@ -742,7 +757,7 @@ pub fn draw(
             let bx = card.x + card.w - 17.0;
             let by = card.y + 17.0;
             p.circle(bx, by, 8.5, accent);
-            p.icon('\u{E73E}', RectF { x: bx - 8.5, y: by - 8.5, w: 17.0, h: 17.0 }, 9.5, Rgba(0x10, 0x10, 0x12, 0xFF));
+            p.icon('\u{E73E}', RectF { x: bx - 8.5, y: by - 8.5, w: 17.0, h: 17.0 }, 9.5, p.ink_on(accent));
         }
 
         // Title + optional amber setup badge on same row
@@ -783,15 +798,17 @@ pub fn draw(
                 let is_sel = active_key == Some(v.key);
                 let vlook = ptr.look(vr);
                 let bg = if is_sel {
-                    Rgba(accent.0, accent.1, accent.2, 0x42)
+                    p.active_fill()
                 } else if vlook != Look::Idle {
                     faint(0x1E)
                 } else {
-                    faint(0x0E)
+                    p.well_bg()
                 };
-                p.round_rect(vr, 6.0, bg);
-                p.round_rect_stroke(vr, 6.0, if is_sel { 1.0 } else { 0.7 }, if is_sel { accent } else { faint(0x18) });
-                p.text(tr(v.label), vr, &TextStyle { color: if is_sel { WHITE } else { faint(0xC2) }, ..vst.clone() });
+                let vr_rad = spec.control_radius.min(6.0);
+                p.round_rect(vr, vr_rad, bg);
+                p.round_rect_stroke(vr, vr_rad, if is_sel { 1.0 } else { 0.7 }, if is_sel { accent } else { p.inner_border() });
+                let vfg = if is_sel { p.active_ink() } else { faint(0xC2) };
+                p.text(tr(v.label), vr, &TextStyle { color: vfg, ..vst.clone() });
                 hits.push((vr, GalleryHit::SelectVariant(group.id, v.key)));
             }
         }
