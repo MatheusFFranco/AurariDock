@@ -788,10 +788,9 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
         }
         return LRESULT(0);
     }
-    if let Some(cell) = state(hwnd)
-        && let Ok(mut w) = cell.try_borrow_mut()
-    {
-        return w.handle(msg, wparam, lparam).unwrap_or_else(|| unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) });
+    let handled = state(hwnd).and_then(|cell| cell.try_borrow_mut().ok()?.handle(msg, wparam, lparam));
+    if let Some(r) = handled {
+        return r;
     }
     unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
 }
