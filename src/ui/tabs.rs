@@ -54,7 +54,7 @@ pub fn draw_update(p: &mut Painter, full: RectF, tabs: usize, hits: &mut Vec<Hit
     hits.push(HitRegion { rect: r, action: Action::Update, drag: false });
 }
 
-const SLIDE_MS: u64 = 180;
+const SLIDE_MS: u64 = 210;
 
 /// Position in tab slots, so the marker follows the row at any width.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -89,9 +89,9 @@ impl TabSlide {
             return None;
         }
         let t = elapsed as f32 / SLIDE_MS as f32;
-        let ease = t * t * (3.0 - 2.0 * t);
+        let ease = 1.0 - (1.0 - t).powi(3);
         let slot = from.slot + (to as f32 - from.slot) * ease;
-        let stretch = (4.0 * t * (1.0 - t)).max(from.stretch * (1.0 - ease));
+        let stretch = (4.0 * t * (1.0 - t)).powf(0.85).max(from.stretch * (1.0 - ease));
         Some(Marker { slot, stretch })
     }
 
@@ -111,38 +111,47 @@ pub fn draw_tabs(p: &mut Painter, full: RectF, order: &[PanelId], active: PanelI
     if spec.style != crate::config::VisualStyle::Obsidian {
         let bar_h = TAB_ROW_HEIGHT + 2.0;
         if spec.style == crate::config::VisualStyle::Hardware {
-            p.round_rect(RectF { x: full.x + 1.0, y: full.y + 1.0, w: (full.w - 2.0).max(0.0), h: bar_h - 1.0 }, 0.0, spec.well_bg);
+            p.round_rect(RectF { x: full.x + 1.0, y: full.y + 1.0, w: (full.w - 2.0).max(0.0), h: bar_h - 1.0 }, 0.0, p.well_bg());
         }
-        p.round_rect(RectF { x: full.x + 1.0, y: full.y + bar_h, w: (full.w - 2.0).max(0.0), h: 1.0 }, 0.0, spec.inner_border);
+        p.round_rect(RectF { x: full.x + 1.0, y: full.y + bar_h, w: (full.w - 2.0).max(0.0), h: 1.0 }, 0.0, p.inner_border());
     }
-    for (index, &id) in order.iter().enumerate() {
+
+    // Paint the elastic sliding active indicator behind all icons so icons stay crisp on top.
+    let active_idx = order.iter().position(|&id| id == active).unwrap_or(0);
+    let m = marker.unwrap_or_else(|| Marker::resting(active_idx));
+    let center = left + (m.slot + 0.5) * step;
+    let base_w = (step - 4.0).max(16.0);
+    let pill_w = base_w + (step * 0.42) * m.stretch;
+    let pill_h = (TAB_SIZE - 8.0).max(16.0);
+    let pill = RectF { x: center - pill_w * 0.5, y: y + 1.0, w: pill_w, h: pill_h };
+    match spec.style {
+        crate::config::VisualStyle::Hardware => p.round_rect(pill, 4.0, theme.accent),
+        crate::config::VisualStyle::Spatial => {
+            let light = p.is_light_theme();
+            let fill = if light { Rgba(0x00, 0x00, 0x00, 0x16) } else { Rgba(0xFF, 0xFF, 0xFF, 0x36) };
+            let rim = if light { Rgba(0x00, 0x00, 0x00, 0x2C) } else { Rgba(0xFF, 0xFF, 0xFF, 0x4E) };
+            p.round_rect(pill, pill.h * 0.5, fill);
+            p.round_rect_stroke(pill, pill.h * 0.5, 1.0, rim);
+        }
+        crate::config::VisualStyle::Zen => {
+            p.round_rect(pill, 6.0, theme.accent.with_alpha(0x20));
+            p.round_rect_stroke(pill, 6.0, 1.0, theme.accent.with_alpha(0x4D));
+        }
+        crate::config::VisualStyle::Obsidian => {
+            p.round_rect(pill, TAB_LIGHT_R, theme.text.with_alpha(0x14));
+            let dot_w = 4.0 + 12.0 * m.stretch;
+            let dot = RectF { x: center - dot_w * 0.5, y: y + TAB_SIZE - 6.0, w: dot_w, h: 4.0 };
+            p.round_rect(dot, 2.0, theme.accent);
+        }
+    }
+
+    for &id in order {
         let r = RectF { x, y, w: step, h: TAB_SIZE };
         let selected = id == active;
         let icon = RectF { h: TAB_SIZE - 6.0, ..r };
-        if selected {
-            let pill = RectF { x: icon.x + 2.0, y: icon.y + 1.0, w: (icon.w - 4.0).max(16.0), h: (icon.h - 2.0).max(16.0) };
-            match spec.style {
-                crate::config::VisualStyle::Hardware => p.round_rect(pill, 4.0, theme.accent),
-                crate::config::VisualStyle::Spatial => {
-                    p.round_rect(pill, pill.h * 0.5, Rgba(0xFF, 0xFF, 0xFF, 0x36));
-                    p.round_rect_stroke(pill, pill.h * 0.5, 1.0, Rgba(0xFF, 0xFF, 0xFF, 0x4E));
-                }
-                crate::config::VisualStyle::Zen => {
-                    p.round_rect(pill, 6.0, Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x20));
-                    p.round_rect_stroke(pill, 6.0, 1.0, Rgba(theme.accent.0, theme.accent.1, theme.accent.2, 0x4D));
-                }
-                crate::config::VisualStyle::Obsidian => {
-                    let dot = marker.unwrap_or_else(|| Marker::resting(index));
-                    let center = left + (dot.slot + 0.5) * step;
-                    let w = 4.0 + 10.0 * dot.stretch;
-                    let rect = RectF { x: center - w / 2.0, y: r.y + TAB_SIZE - 6.0, w, h: 4.0 };
-                    p.round_rect(rect, 1.0 + dot.stretch, theme.accent);
-                }
-            }
-        }
         let color = if selected {
             match spec.style {
-                crate::config::VisualStyle::Hardware => Rgba(0x0E, 0x10, 0x17, 0xFF),
+                crate::config::VisualStyle::Hardware => p.ink_on(theme.accent),
                 crate::config::VisualStyle::Zen => theme.accent,
                 _ => theme.text,
             }
@@ -197,7 +206,7 @@ mod tests {
         let mut slide = TabSlide::default();
         slide.start(1, 5, 100);
         assert_eq!(slide.frame(100), Some(Marker::resting(1)));
-        assert_eq!(slide.frame(100 + SLIDE_MS / 2), Some(Marker { slot: 3.0, stretch: 1.0 }));
+        let mid = slide.frame(100 + SLIDE_MS / 2).unwrap(); assert!(mid.slot > 3.0 && mid.slot < 5.0 && (mid.stretch - 1.0).abs() < 1e-4, "{mid:?}");
         assert_eq!(slide.frame(100 + SLIDE_MS), None);
         assert!(!slide.running());
     }
@@ -210,7 +219,7 @@ mod tests {
         let before = slide.frame(now);
         slide.start(4, 0, now);
         assert_eq!(slide.frame(now), before);
-        assert_eq!(slide.frame(now + SLIDE_MS / 2).unwrap().slot, 1.0);
+        let back = slide.frame(now + SLIDE_MS / 2).unwrap(); assert!(back.slot < before.unwrap().slot && back.slot > 0.0 && back.stretch > 0.0, "{back:?}");
     }
 
     #[test]

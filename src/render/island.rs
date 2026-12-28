@@ -19,7 +19,7 @@ use windows::Foundation::{IReference, TimeSpan, TypedEventHandler};
 use windows::UI::Color;
 use windows::UI::Composition::Desktop::DesktopWindowTarget;
 use windows::UI::Composition::{
-    AnimationIterationBehavior, CompositionBatchTypes, CompositionBrush, CompositionColorBrush, CompositionDrawingSurface, CompositionPropertySet, CompositionRoundedRectangleGeometry,
+    AnimationIterationBehavior, CompositionBatchTypes, CompositionBrush, CompositionClip, CompositionColorBrush, CompositionDrawingSurface, CompositionPropertySet, CompositionRoundedRectangleGeometry,
     CompositionStretch, Compositor, ContainerVisual, SpriteVisual, Vector2KeyFrameAnimation, Vector3KeyFrameAnimation,
 };
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
@@ -28,13 +28,19 @@ use windows::Win32::UI::WindowsAndMessaging::PostMessageW;
 use windows::core::{HSTRING, Interface, Result};
 
 use crate::config::{Backdrop, Rgba, Theme};
-use crate::events::WM_APP_ANIM_DONE;
+use crate::events::{WM_APP_ANIM_DONE, WM_APP_TAB_DONE};
 use crate::render::device::RenderDevice;
 use crate::render::shoulder::{Edge, Shoulders, body_clip};
 
 /// Spring feel: silky under-damped macOS-like elasticity without overshoot jitter.
 const SPRING_DAMPING: f32 = 0.78;
 const SPRING_PERIOD_100NS: i64 = 520_000; // 52 ms
+/// Organic opening spring: livelier liquid overshoot when expanding the Island.
+const SPRING_OPEN_DAMPING: f32 = 0.70;
+const SPRING_OPEN_PERIOD_100NS: i64 = 480_000; // 48 ms
+/// Crisp closing spring: settles cleanly without rubbery bounce.
+const SPRING_CLOSE_DAMPING: f32 = 0.85;
+const SPRING_CLOSE_PERIOD_100NS: i64 = 440_000; // 44 ms
 
 pub struct IslandVisual {
     _target: DesktopWindowTarget,
@@ -76,6 +82,9 @@ pub struct IslandVisual {
     /// The next shape goes with its content at once (see
     /// `snap_content_next_shape`).
     snap_content: bool,
+    /// Active dual-layer tab carousel stage (held only during the 230 ms GPU cross-slide).
+    tab_stage: Option<(ContainerVisual, CompositionDrawingSurface)>,
+    tab_gen: u64,
     /// The island's size as last set.
     shape_size: Vector2,
     /// How long its animations take next to the usual ones.
@@ -127,20 +136,44 @@ fn period(pace: f32) -> TimeSpan {
     TimeSpan { duration: (SPRING_PERIOD_100NS as f32 * pace) as i64 }
 }
 
-fn spring2(c: &windows::UI::Composition::Compositor, pace: f32, v: Vector2) -> Result<windows::UI::Composition::SpringVector2NaturalMotionAnimation> {
+fn period_tuned(pace: f32, period_100ns: i64) -> TimeSpan {
+    TimeSpan { duration: (period_100ns as f32 * pace) as i64 }
+}
+
+fn spring2_tuned(
+    c: &windows::UI::Composition::Compositor,
+    pace: f32,
+    v: Vector2,
+    damping: f32,
+    period_100ns: i64,
+) -> Result<windows::UI::Composition::SpringVector2NaturalMotionAnimation> {
     let a = c.CreateSpringVector2Animation()?;
     a.SetFinalValue(&IReference::from(v))?;
-    a.SetDampingRatio(SPRING_DAMPING)?;
-    a.SetPeriod(period(pace))?;
+    a.SetDampingRatio(damping)?;
+    a.SetPeriod(period_tuned(pace, period_100ns))?;
     Ok(a)
 }
 
-fn spring3(c: &windows::UI::Composition::Compositor, pace: f32, v: Vector3) -> Result<windows::UI::Composition::SpringVector3NaturalMotionAnimation> {
+fn spring3_tuned(
+    c: &windows::UI::Composition::Compositor,
+    pace: f32,
+    v: Vector3,
+    damping: f32,
+    period_100ns: i64,
+) -> Result<windows::UI::Composition::SpringVector3NaturalMotionAnimation> {
     let a = c.CreateSpringVector3Animation()?;
     a.SetFinalValue(&IReference::from(v))?;
-    a.SetDampingRatio(SPRING_DAMPING)?;
-    a.SetPeriod(period(pace))?;
+    a.SetDampingRatio(damping)?;
+    a.SetPeriod(period_tuned(pace, period_100ns))?;
     Ok(a)
+}
+
+fn spring2(c: &windows::UI::Composition::Compositor, pace: f32, v: Vector2) -> Result<windows::UI::Composition::SpringVector2NaturalMotionAnimation> {
+    spring2_tuned(c, pace, v, SPRING_DAMPING, SPRING_PERIOD_100NS)
+}
+
+fn spring3(c: &windows::UI::Composition::Compositor, pace: f32, v: Vector3) -> Result<windows::UI::Composition::SpringVector3NaturalMotionAnimation> {
+    spring3_tuned(c, pace, v, SPRING_DAMPING, SPRING_PERIOD_100NS)
 }
 
 fn fade(c: &windows::UI::Composition::Compositor, pace: f32, to: f32, ms: i64) -> Result<windows::UI::Composition::ScalarKeyFrameAnimation> {
@@ -260,6 +293,8 @@ impl IslandVisual {
             content_from_island: false,
             content_after: None,
             snap_content: false,
+            tab_stage: None,
+            tab_gen: 0,
             shape_size: Vector2 { x: 0.0, y: 0.0 },
             pace: 1.0,
         })
@@ -303,7 +338,7 @@ impl IslandVisual {
         if self.last_backdrop == Some(mode)
             && let Some(brush) = &self.tint_brush
         {
-            let _ = self.shoulders.refresh_stroke();
+            let _ = self.shoulders.refresh_overlay(t.accent);
             let anim = c.CreateColorKeyFrameAnimation()?;
             let ease = c.CreateCubicBezierEasingFunction(Vector2 { x: 0.22, y: 1.0 }, Vector2 { x: 0.36, y: 1.0 })?;
             anim.InsertKeyFrameWithEasingFunction(1.0, target_col, &ease)?;
@@ -341,15 +376,15 @@ impl IslandVisual {
             }
         }
         self.last_backdrop = Some(mode);
-        let _ = self.shoulders.refresh_stroke();
+        let _ = self.shoulders.refresh_overlay(t.accent);
         Ok(())
     }
 
-    /// Gentle compositor-only directional slide + crossfade when switching tabs (0% CPU idle).
+    /// Gentle compositor-only directional slide + micro-scale + crossfade when switching tabs (0% CPU idle).
     pub fn nudge_content(&self, dx_px: f32) -> Result<()> {
         let c = &self.dev_compositor;
         let ease = c.CreateCubicBezierEasingFunction(Vector2 { x: 0.22, y: 1.0 }, Vector2 { x: 0.36, y: 1.0 })?;
-        let dur = TimeSpan { duration: ((140.0 * self.pace) as i64).max(1) * 10_000 };
+        let dur = TimeSpan { duration: ((170.0 * self.pace) as i64).max(1) * 10_000 };
 
         let shift = c.CreateVector3KeyFrameAnimation()?;
         shift.InsertKeyFrame(0.0, Vector3 { x: dx_px, y: 0.0, z: 0.0 })?;
@@ -358,10 +393,17 @@ impl IslandVisual {
         self.anchor.StartAnimation(&HSTRING::from("shift"), &shift)?;
 
         let op = c.CreateScalarKeyFrameAnimation()?;
-        op.InsertKeyFrame(0.0, 0.45)?;
+        op.InsertKeyFrame(0.0, 0.42)?;
         op.InsertKeyFrameWithEasingFunction(1.0, 1.0, &ease)?;
         op.SetDuration(dur)?;
         self.content.StartAnimation(&HSTRING::from("Opacity"), &op)?;
+
+        self.content.SetCenterPoint(Vector3 { x: self.shape_size.x * 0.5, y: self.shape_size.y * 0.5, z: 0.0 })?;
+        let sc = c.CreateVector3KeyFrameAnimation()?;
+        sc.InsertKeyFrame(0.0, Vector3 { x: 0.985, y: 0.985, z: 1.0 })?;
+        sc.InsertKeyFrameWithEasingFunction(1.0, Vector3 { x: 1.0, y: 1.0, z: 1.0 }, &ease)?;
+        sc.SetDuration(dur)?;
+        self.content.StartAnimation(&HSTRING::from("Scale"), &sc)?;
         Ok(())
     }
 
@@ -386,6 +428,131 @@ impl IslandVisual {
         self.root.StartAnimation(&HSTRING::from("Opacity"), &fade(&self.dev_compositor, self.pace, if seen { 1.0 } else { 0.0 }, ms)?)
     }
 
+    /// Clears any in-flight dual-layer tab carousel transition immediately.
+    pub fn finish_tab_transition(&mut self) {
+        let _ = self.content.SetClip(None::<&CompositionClip>);
+        if let Some((stage, _old_surf)) = self.tab_stage.take()
+            && let Ok(kids) = self.island.Children()
+        {
+            let _ = kids.Remove(&stage);
+        }
+    }
+
+    /// Completes a tab carousel transition only if `gen_id` matches the active one.
+    pub fn finish_tab_transition_if(&mut self, gen_id: u64) {
+        if gen_id == self.tab_gen {
+            self.finish_tab_transition();
+        }
+    }
+
+    /// Starts a dual-layer GPU tab carousel: keeps the top tab bar rock-solid on
+    /// `self.content` while the outgoing panel slides out and the incoming panel
+    /// slides in underneath on a clipped temporary stage (0% idle CPU once settled).
+    pub fn begin_tab_transition(&mut self, dev: &RenderDevice, dx_px: f32, tab_bar_h_px: f32) -> Result<()> {
+        self.finish_tab_transition();
+        let sz = self.content.Size()?;
+        let (pw, ph) = (sz.x, sz.y);
+        if pw < 8.0 || ph <= tab_bar_h_px + 4.0 {
+            return Ok(());
+        }
+        let c = &self.dev_compositor;
+        let new_surf = dev.create_surface(pw, ph)?;
+        let new_brush = c.CreateSurfaceBrushWithSurface(&new_surf)?;
+        new_brush.SetStretch(CompositionStretch::None)?;
+        new_brush.SetHorizontalAlignmentRatio(0.0)?;
+        new_brush.SetVerticalAlignmentRatio(0.0)?;
+        let old_surf = std::mem::replace(&mut self.surface, new_surf.clone());
+        self.content.SetBrush(&new_brush)?;
+
+        let old_brush = c.CreateSurfaceBrushWithSurface(&old_surf)?;
+        old_brush.SetStretch(CompositionStretch::None)?;
+        old_brush.SetHorizontalAlignmentRatio(0.0)?;
+        old_brush.SetVerticalAlignmentRatio(0.0)?;
+
+        let stage = c.CreateContainerVisual()?;
+        let pin = c.CreateExpressionAnimationWithExpression(&HSTRING::from("anchor.at + anchor.shift - island.Offset"))?;
+        pin.SetReferenceParameter(&HSTRING::from("island"), &self.island)?;
+        pin.SetReferenceParameter(&HSTRING::from("anchor"), &self.anchor)?;
+        stage.StartAnimation(&HSTRING::from("Offset"), &pin)?;
+
+        let body_center = Vector3 { x: pw * 0.5, y: tab_bar_h_px + (ph - tab_bar_h_px) * 0.5, z: 0.0 };
+
+        let prev_vis = c.CreateSpriteVisual()?;
+        prev_vis.SetBrush(&old_brush)?;
+        prev_vis.SetSize(Vector2 { x: pw, y: ph })?;
+        prev_vis.SetCenterPoint(body_center)?;
+        prev_vis.SetClip(&c.CreateInsetClipWithInsets(0.0, tab_bar_h_px, 0.0, 0.0)?)?;
+
+        let next_vis = c.CreateSpriteVisual()?;
+        next_vis.SetBrush(&new_brush)?;
+        next_vis.SetSize(Vector2 { x: pw, y: ph })?;
+        next_vis.SetCenterPoint(body_center)?;
+        next_vis.SetClip(&c.CreateInsetClipWithInsets(0.0, tab_bar_h_px, 0.0, 0.0)?)?;
+        next_vis.SetOpacity(0.0)?;
+        next_vis.SetOffset(Vector3 { x: dx_px, y: 0.0, z: 0.0 })?;
+        next_vis.SetScale(Vector3 { x: 0.97, y: 0.97, z: 1.0 })?;
+
+        let stage_kids = stage.Children()?;
+        stage_kids.InsertAtTop(&prev_vis)?;
+        stage_kids.InsertAtTop(&next_vis)?;
+
+        // Clip main content to ONLY the rock-solid top tab bar while the body carousel animates.
+        let bar_clip = c.CreateInsetClipWithInsets(0.0, 0.0, 0.0, (ph - tab_bar_h_px).max(0.0))?;
+        self.content.SetClip(&bar_clip)?;
+        self.island.Children()?.InsertAbove(&stage, &self.content)?;
+
+        let ease = c.CreateCubicBezierEasingFunction(Vector2 { x: 0.22, y: 1.0 }, Vector2 { x: 0.36, y: 1.0 })?;
+        let dur = TimeSpan { duration: ((230.0 * self.pace) as i64).max(1) * 10_000 };
+
+        let p_off = c.CreateScalarKeyFrameAnimation()?;
+        p_off.InsertKeyFrame(0.0, 0.0)?;
+        p_off.InsertKeyFrameWithEasingFunction(1.0, -dx_px, &ease)?;
+        p_off.SetDuration(dur)?;
+        let p_op = c.CreateScalarKeyFrameAnimation()?;
+        p_op.InsertKeyFrame(0.0, 1.0)?;
+        p_op.InsertKeyFrameWithEasingFunction(1.0, 0.0, &ease)?;
+        p_op.SetDuration(dur)?;
+        let p_sc = c.CreateVector3KeyFrameAnimation()?;
+        p_sc.InsertKeyFrame(0.0, Vector3 { x: 1.0, y: 1.0, z: 1.0 })?;
+        p_sc.InsertKeyFrameWithEasingFunction(1.0, Vector3 { x: 0.965, y: 0.965, z: 1.0 }, &ease)?;
+        p_sc.SetDuration(dur)?;
+
+        let n_off = c.CreateScalarKeyFrameAnimation()?;
+        n_off.InsertKeyFrame(0.0, dx_px)?;
+        n_off.InsertKeyFrameWithEasingFunction(1.0, 0.0, &ease)?;
+        n_off.SetDuration(dur)?;
+        let n_op = c.CreateScalarKeyFrameAnimation()?;
+        n_op.InsertKeyFrame(0.0, 0.0)?;
+        n_op.InsertKeyFrameWithEasingFunction(1.0, 1.0, &ease)?;
+        n_op.SetDuration(dur)?;
+        let n_sc = c.CreateVector3KeyFrameAnimation()?;
+        n_sc.InsertKeyFrame(0.0, Vector3 { x: 0.97, y: 0.97, z: 1.0 })?;
+        n_sc.InsertKeyFrameWithEasingFunction(1.0, Vector3 { x: 1.0, y: 1.0, z: 1.0 }, &ease)?;
+        n_sc.SetDuration(dur)?;
+
+        self.tab_gen = self.tab_gen.wrapping_add(1);
+        let gen_id = self.tab_gen;
+        let hwnd = self.hwnd;
+
+        let batch = c.CreateScopedBatch(CompositionBatchTypes::Animation)?;
+        prev_vis.StartAnimation(&HSTRING::from("Offset.X"), &p_off)?;
+        prev_vis.StartAnimation(&HSTRING::from("Opacity"), &p_op)?;
+        prev_vis.StartAnimation(&HSTRING::from("Scale"), &p_sc)?;
+        next_vis.StartAnimation(&HSTRING::from("Offset.X"), &n_off)?;
+        next_vis.StartAnimation(&HSTRING::from("Opacity"), &n_op)?;
+        next_vis.StartAnimation(&HSTRING::from("Scale"), &n_sc)?;
+        batch.End()?;
+        batch.Completed(&TypedEventHandler::new(move |_, _| {
+            unsafe {
+                let _ = PostMessageW(Some(HWND(hwnd as *mut _)), WM_APP_TAB_DONE, WPARAM(gen_id as usize), LPARAM(0));
+            }
+            Ok(())
+        }))?;
+
+        self.tab_stage = Some((stage, old_surf));
+        Ok(())
+    }
+
     /// Sets the island's size, its offset inside the window and its corner
     /// radius (all physical pixels). An island that `hang`s from an edge has
     /// square corners on that edge (flush with the screen) and, with
@@ -393,14 +560,18 @@ impl IslandVisual {
     /// With `animate`, the compositor springs to the new values and
     /// `WM_APP_ANIM_DONE` is posted when it settles.
     pub fn set_shape(&mut self, size: Vector2, offset: Vector2, radius: f32, hang: Option<Edge>, shoulder: f32, animate: bool) -> Result<()> {
+        self.finish_tab_transition();
         let r = Vector2 { x: radius, y: radius };
         let off3 = Vector3 { x: offset.x, y: offset.y, z: 0.0 };
         let (geo_off, geo_size) = body_clip(hang, size, radius, shoulder);
         let sh = if hang.is_some() { shoulder } else { 0.0 };
         self.shoulders.set_size(hang.unwrap_or(Edge::Top), sh)?;
+        let prev_area = self.shape_size.x * self.shape_size.y;
+        let next_area = size.x * size.y;
+        let opening = next_area > prev_area + 1.0;
         let snap = std::mem::take(&mut self.snap_content);
         if self.content_from_island {
-            let shrinks = animate && !snap && size.x * size.y < self.shape_size.x * self.shape_size.y;
+            let shrinks = animate && !snap && next_area < prev_area;
             if shrinks {
                 self.content_after = Some(off3);
             } else {
@@ -411,6 +582,7 @@ impl IslandVisual {
         self.shape_size = size;
         let c = &self.dev_compositor;
         if !animate {
+            self.content.SetScale(Vector3 { x: 1.0, y: 1.0, z: 1.0 })?;
             self.island.SetSize(size)?;
             self.island.SetOffset(off3)?;
             self.geometry.SetSize(geo_size)?;
@@ -423,12 +595,25 @@ impl IslandVisual {
             return self.geometry.StartAnimation(&HSTRING::from("CornerRadius"), &at_once2(c, r)?);
         }
 
+        let (damping, period_ns) = if opening {
+            (SPRING_OPEN_DAMPING, SPRING_OPEN_PERIOD_100NS)
+        } else {
+            (SPRING_CLOSE_DAMPING, SPRING_CLOSE_PERIOD_100NS)
+        };
         let batch = c.CreateScopedBatch(CompositionBatchTypes::Animation)?;
-        self.island.StartAnimation(&HSTRING::from("Size"), &spring2(c, self.pace, size)?)?;
-        self.island.StartAnimation(&HSTRING::from("Offset"), &spring3(c, self.pace, off3)?)?;
-        self.geometry.StartAnimation(&HSTRING::from("Size"), &spring2(c, self.pace, geo_size)?)?;
-        self.geometry.StartAnimation(&HSTRING::from("Offset"), &spring2(c, self.pace, geo_off)?)?;
-        self.geometry.StartAnimation(&HSTRING::from("CornerRadius"), &spring2(c, self.pace, r)?)?;
+        self.island.StartAnimation(&HSTRING::from("Size"), &spring2_tuned(c, self.pace, size, damping, period_ns)?)?;
+        self.island.StartAnimation(&HSTRING::from("Offset"), &spring3_tuned(c, self.pace, off3, damping, period_ns)?)?;
+        self.geometry.StartAnimation(&HSTRING::from("Size"), &spring2_tuned(c, self.pace, geo_size, damping, period_ns)?)?;
+        self.geometry.StartAnimation(&HSTRING::from("Offset"), &spring2_tuned(c, self.pace, geo_off, damping, period_ns)?)?;
+        self.geometry.StartAnimation(&HSTRING::from("CornerRadius"), &spring2_tuned(c, self.pace, r, damping, period_ns)?)?;
+        if opening {
+            self.content.SetCenterPoint(Vector3 { x: size.x * 0.5, y: 0.0, z: 0.0 })?;
+            self.content.SetScale(Vector3 { x: 0.95, y: 0.95, z: 1.0 })?;
+            self.content.StartAnimation(
+                &HSTRING::from("Scale"),
+                &spring3_tuned(c, self.pace, Vector3 { x: 1.0, y: 1.0, z: 1.0 }, 0.78, 500_000)?,
+            )?;
+        }
         batch.End()?;
 
         let hwnd = self.hwnd;
@@ -625,6 +810,7 @@ impl IslandVisual {
 
     /// Resizes the content drawing surface (physical pixels) and the visual showing it.
     pub fn resize_content(&mut self, dev: &RenderDevice, w: f32, h: f32) -> Result<()> {
+        self.finish_tab_transition();
         self.surface = dev.create_surface(w, h)?;
         let brush = self.dev_compositor.CreateSurfaceBrushWithSurface(&self.surface)?;
         brush.SetStretch(CompositionStretch::None)?;

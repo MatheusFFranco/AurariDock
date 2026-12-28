@@ -24,7 +24,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
     CS_HREDRAW, CS_VREDRAW, CreateWindowExW, DefWindowProcW, DestroyWindow, GWLP_USERDATA, GetClientRect,
-    GetSystemMetrics, GetWindowLongPtrW, HICON, IDC_ARROW, IMAGE_ICON, IsIconic, LR_DEFAULTCOLOR, LoadCursorW,
+    GetSystemMetrics, GetWindowLongPtrW, HICON, IDC_ARROW, IMAGE_ICON, IsIconic, IsWindow, LR_DEFAULTCOLOR, LoadCursorW,
     LoadIconW, LoadImageW, PostMessageW, RegisterClassExW, SM_CXSMICON, SM_CYSMICON, SW_RESTORE,
     SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOZORDER, SetWindowLongPtrW, SetWindowPos, SetWindowTextW, ShowWindow,
     WINDOW_EX_STYLE, WINDOW_STYLE, WM_ACTIVATE, WM_CHAR, WM_CLOSE, WM_DPICHANGED, WM_KEYDOWN,
@@ -307,14 +307,26 @@ fn create(dev: &RenderDevice, tx: EventSender, mode: StartupModal) -> Result<()>
     Ok(())
 }
 
+/// Closes the Welcome / What's New dialog if it is currently open.
+pub fn close() {
+    let open = OPEN.with(|o| o.get());
+    if open != 0 {
+        let h = HWND(open as *mut _);
+        unsafe {
+            if IsWindow(Some(h)).as_bool() {
+                let _ = DestroyWindow(h);
+            }
+        }
+        OPEN.with(|o| o.set(0));
+    }
+}
+
 extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     if msg == WM_NCDESTROY {
         let p = unsafe { SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0) } as *mut std::cell::RefCell<ModalWin>;
         if !p.is_null() {
             let win = unsafe { Box::from_raw(p).into_inner() };
-            let dev = win.dev.clone();
             drop(win);
-            dev.trim_memory(true);
         }
         OPEN.with(|o| o.set(0));
         return unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) };

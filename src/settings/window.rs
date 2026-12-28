@@ -9,8 +9,12 @@ use std::ops::Range;
 use std::time::{Duration, Instant};
 
 use windows::Foundation::Numerics::Vector2;
+use windows::Foundation::{TimeSpan, TypedEventHandler};
 use windows::UI::Composition::Desktop::DesktopWindowTarget;
-use windows::UI::Composition::{CompositionDrawingSurface, CompositionStretch, SpriteVisual};
+use windows::UI::Composition::{
+    CompositionBatchTypes, CompositionClip, CompositionDrawingSurface, CompositionStretch, ContainerVisual,
+    SpriteVisual,
+};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromPoint, MonitorFromWindow};
 use windows::Win32::Graphics::Dwm::{
@@ -29,7 +33,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
     CS_HREDRAW, CS_VREDRAW, KillTimer, PostMessageW, SetTimer, WM_APP, WM_CHAR, WM_KEYDOWN, WM_TIMER, HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOMOVE, SWP_NOSIZE, CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DestroyWindow, GWLP_USERDATA, GetClientRect, GetCursorPos,
-    GetSystemMetrics, GetWindowLongPtrW, HICON, IDC_ARROW, IMAGE_ICON, IsIconic, LR_DEFAULTCOLOR, LoadCursorW, LoadIconW, LoadImageW, MINMAXINFO,
+    GetSystemMetrics, GetWindowLongPtrW, HICON, IDC_ARROW, IMAGE_ICON, IsIconic, IsWindow, LR_DEFAULTCOLOR, LoadCursorW, LoadIconW, LoadImageW, MINMAXINFO,
     SM_CXSMICON, SM_CYSMICON, RegisterClassExW, SW_RESTORE, SW_SHOWNORMAL,
     SWP_NOACTIVATE, SWP_NOZORDER, SetForegroundWindow, SetWindowLongPtrW, SetWindowPos, SetWindowTextW, ShowWindow, WM_ACTIVATE, WM_CAPTURECHANGED,
     WM_CLOSE, WM_DPICHANGED, WM_GETMINMAXINFO, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCDESTROY,
@@ -65,6 +69,7 @@ const START_H: f32 = 660.0;
 const MIN_W: f32 = 640.0;
 const MIN_H: f32 = 420.0;
 const WM_APP_FRAME: u32 = WM_APP + 51;
+const WM_APP_REVEAL_DONE: u32 = WM_APP + 52;
 #[cfg(feature = "design_lab")]
 const LAB_BAR_H: f32 = 44.0;
 const TOP_BAR_H: f32 = 0.0;
@@ -157,8 +162,13 @@ struct Win {
     dev: RenderDevice,
     tx: crate::events::EventSender,
     _target: DesktopWindowTarget,
+    root: ContainerVisual,
     content: SpriteVisual,
     surface: CompositionDrawingSurface,
+    reveal_old: Option<(SpriteVisual, CompositionDrawingSurface)>,
+    reveal_wave: Option<SpriteVisual>,
+    reveal_gen: u64,
+    last_click_dip: (f32, f32),
     text: TextCache,
     view: View,
     hits: Vec<(RectF, Hit)>,
@@ -242,6 +252,20 @@ pub fn open(dev: &RenderDevice, tx: crate::events::EventSender) {
     }
     if let Err(e) = create(dev, tx) {
         log::debug(&format!("settings window failed: {e}"));
+    }
+}
+
+/// Closes the Settings window if it is currently open.
+pub fn close() {
+    let open = OPEN.with(|o| o.get());
+    if open != 0 {
+        let h = HWND(open as *mut _);
+        unsafe {
+            if IsWindow(Some(h)).as_bool() {
+                let _ = DestroyWindow(h);
+            }
+        }
+        OPEN.with(|o| o.set(0));
     }
 }
 
@@ -389,21 +413,24 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
     if msg == WM_NCDESTROY {
         let p = unsafe { SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0) } as *mut std::cell::RefCell<Win>;
         if !p.is_null() {
-            let win = unsafe { Box::from_raw(p).into_inner() };
-            let dev = win.dev.clone();
+            let mut win = unsafe { Box::from_raw(p).into_inner() };
+            win.finish_reveal();
+            win.frames = None;
+            let _ = win._target.SetRoot(None::<&windows::UI::Composition::Visual>);
             drop(win);
-            // Reclaim Settings window Composition/Direct2D memory right away.
-            dev.trim_memory(true);
         }
         OPEN.with(|o| o.set(0));
         return unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) };
     }
     if msg == WM_CLOSE {
-        #[cfg(feature = "design_lab")]
         if let Some(cell) = state(hwnd)
             && let Ok(mut w) = cell.try_borrow_mut()
         {
+            #[cfg(feature = "design_lab")]
             w.lab.leave();
+            w.finish_reveal();
+            w.frames = None;
+            let _ = w._target.SetRoot(None::<&windows::UI::Composition::Visual>);
         }
         unsafe {
             let _ = DestroyWindow(hwnd);
@@ -444,8 +471,13 @@ impl Win {
             dev,
             tx,
             _target: target,
+            root,
             content,
             surface,
+            reveal_old: None,
+            reveal_wave: None,
+            reveal_gen: 0,
+            last_click_dip: (START_W * 0.5, START_H * 0.5),
             text: TextCache::default(),
             view: {
                 let cfg = crate::config::load_or_default();
@@ -506,6 +538,7 @@ impl Win {
             }
             WM_LBUTTONDOWN => {
                 let at = self.dip(lparam);
+                self.last_click_dip = at;
                 #[cfg(feature = "design_lab")]
                 if self.view.cfg.general.dev_mode && self.lab.active.is_some() && at.1 >= LAB_BAR_H {
                     let area = RectF { x: 0.0, y: LAB_BAR_H, w: self.view.size.0.max(160.0), h: (self.view.size.1 - LAB_BAR_H).max(160.0) };
@@ -666,6 +699,11 @@ impl Win {
                     }
                     self.glide.wheel(delta, WHEEL_STEP, max_s);
                     self.start_frames();
+                }
+            }
+            WM_APP_REVEAL_DONE => {
+                if wparam.0 as u64 == self.reveal_gen {
+                    self.finish_reveal();
                 }
             }
             WM_APP_FRAME => {
@@ -915,6 +953,7 @@ impl Win {
         }
         let (pw, ph) = ((r.right - r.left).max(1) as f32, (r.bottom - r.top).max(1) as f32);
         if (pw, ph) != self.surface_px {
+            self.finish_reveal();
             if let Err(e) = self.resize(pw, ph) {
                 log::debug(&format!("settings resize failed: {e}"));
                 return;
@@ -929,6 +968,165 @@ impl Win {
         if self.frames.is_none() {
             self.last_frame = Some(Instant::now());
             self.frames = Some(Frames::start(self.hwnd.0 as isize, WM_APP_FRAME));
+        }
+    }
+
+    fn finish_reveal(&mut self) {
+        let _ = self.content.SetClip(None::<&CompositionClip>);
+        if let Ok(kids) = self.root.Children() {
+            if let Some(wave_vis) = self.reveal_wave.take() {
+                let _ = kids.Remove(&wave_vis);
+            }
+            if let Some((old_vis, _old_surf)) = self.reveal_old.take() {
+                let _ = kids.Remove(&old_vis);
+            }
+        } else {
+            self.reveal_wave = None;
+            self.reveal_old = None;
+        }
+    }
+
+    /// Applies a theme or visual style change with a 2-layer GPU-accelerated
+    /// organic ("Venom" symbiote) clip reveal expanding from the last click point.
+    fn apply_with_venom_reveal(&mut self, mutate: impl FnOnce(&mut Self)) {
+        let (pw, ph) = self.surface_px;
+        if !crate::ui::hover::animations_on() || pw < 4.0 || ph < 4.0 {
+            mutate(self);
+            return;
+        }
+        self.finish_reveal();
+        let c = self.dev.compositor.clone();
+        let Ok(new_surf) = self.dev.create_surface(pw, ph) else {
+            mutate(self);
+            return;
+        };
+        let Ok(new_brush) = c.CreateSurfaceBrushWithSurface(&new_surf) else {
+            mutate(self);
+            return;
+        };
+        let _ = new_brush.SetStretch(CompositionStretch::None);
+        let _ = new_brush.SetHorizontalAlignmentRatio(0.0);
+        let _ = new_brush.SetVerticalAlignmentRatio(0.0);
+        let old_surf = std::mem::replace(&mut self.surface, new_surf);
+        let _ = self.content.SetBrush(&new_brush);
+
+        let Ok(old_vis) = c.CreateSpriteVisual() else {
+            mutate(self);
+            return;
+        };
+        let Ok(old_brush) = c.CreateSurfaceBrushWithSurface(&old_surf) else {
+            mutate(self);
+            return;
+        };
+        let _ = old_brush.SetStretch(CompositionStretch::None);
+        let _ = old_brush.SetHorizontalAlignmentRatio(0.0);
+        let _ = old_brush.SetVerticalAlignmentRatio(0.0);
+        let _ = old_vis.SetBrush(&old_brush);
+        let _ = old_vis.SetSize(Vector2 { x: pw, y: ph });
+        if let Ok(kids) = self.root.Children() {
+            let _ = kids.InsertAtBottom(&old_vis);
+        }
+
+        // Paint the new theme/style onto `self.content` while `old_vis` holds the previous frame underneath.
+        mutate(self);
+        let wave_accent = self.view.cfg.active_theme().accent;
+
+        let cx = (self.last_click_dip.0 * self.scale).clamp(0.0, pw);
+        let cy = (self.last_click_dip.1 * self.scale).clamp(0.0, ph);
+        let max_r = [(0.0f32, 0.0f32), (pw, 0.0), (0.0, ph), (pw, ph)]
+            .into_iter()
+            .map(|(px, py)| (px - cx).hypot(py - cy))
+            .fold(0.0f32, f32::max)
+            * 2.15;
+
+        let mut created_wave: Option<SpriteVisual> = None;
+        let setup = (|| -> Result<()> {
+            let blob = crate::render::shoulder::venom_blob_points(72);
+            let path = crate::render::shoulder::composition_path(&self.dev.d2d_factory, &blob)?;
+
+            let geo = c.CreatePathGeometryWithPath(&path)?;
+            let clip = c.CreateGeometricClipWithGeometry(&geo)?;
+            clip.SetCenterPoint(Vector2 { x: 0.0, y: 0.0 })?;
+            clip.SetOffset(Vector2 { x: cx, y: cy })?;
+            clip.SetScale(Vector2 { x: 0.01, y: 0.01 })?;
+            clip.SetRotationAngleInDegrees(-24.0)?;
+            self.content.SetClip(&clip)?;
+
+            // Luminous leading-edge symbiote wave slightly ahead of the new theme reveal.
+            let wave_vis = c.CreateSpriteVisual()?;
+            let wave_col = windows::UI::Color { A: 0x90, R: wave_accent.0, G: wave_accent.1, B: wave_accent.2 };
+            wave_vis.SetBrush(&c.CreateColorBrushWithColor(wave_col)?)?;
+            wave_vis.SetSize(Vector2 { x: pw, y: ph })?;
+            let wave_geo = c.CreatePathGeometryWithPath(&path)?;
+            let wave_clip = c.CreateGeometricClipWithGeometry(&wave_geo)?;
+            wave_clip.SetCenterPoint(Vector2 { x: 0.0, y: 0.0 })?;
+            wave_clip.SetOffset(Vector2 { x: cx, y: cy })?;
+            wave_clip.SetScale(Vector2 { x: 0.015, y: 0.015 })?;
+            wave_clip.SetRotationAngleInDegrees(-28.0)?;
+            wave_vis.SetClip(&wave_clip)?;
+            self.root.Children()?.InsertBelow(&wave_vis, &self.content)?;
+            created_wave = Some(wave_vis.clone());
+
+            let ease = c.CreateCubicBezierEasingFunction(Vector2 { x: 0.42, y: 0.0 }, Vector2 { x: 0.16, y: 1.0 })?;
+            let dur = TimeSpan { duration: 620 * 10_000 };
+
+            let scale_anim = c.CreateVector2KeyFrameAnimation()?;
+            scale_anim.InsertKeyFrame(0.0, Vector2 { x: 0.01, y: 0.01 })?;
+            scale_anim.InsertKeyFrameWithEasingFunction(1.0, Vector2 { x: max_r, y: max_r }, &ease)?;
+            scale_anim.SetDuration(dur)?;
+
+            let rot_anim = c.CreateScalarKeyFrameAnimation()?;
+            rot_anim.InsertKeyFrame(0.0, -24.0)?;
+            rot_anim.InsertKeyFrameWithEasingFunction(1.0, 36.0, &ease)?;
+            rot_anim.SetDuration(dur)?;
+
+            let wscale_anim = c.CreateVector2KeyFrameAnimation()?;
+            wscale_anim.InsertKeyFrame(0.0, Vector2 { x: 0.015, y: 0.015 })?;
+            wscale_anim.InsertKeyFrameWithEasingFunction(1.0, Vector2 { x: max_r * 1.09, y: max_r * 1.09 }, &ease)?;
+            wscale_anim.SetDuration(dur)?;
+
+            let wrot_anim = c.CreateScalarKeyFrameAnimation()?;
+            wrot_anim.InsertKeyFrame(0.0, -28.0)?;
+            wrot_anim.InsertKeyFrameWithEasingFunction(1.0, 42.0, &ease)?;
+            wrot_anim.SetDuration(dur)?;
+
+            let wop_anim = c.CreateScalarKeyFrameAnimation()?;
+            wop_anim.InsertKeyFrame(0.0, 0.95)?;
+            wop_anim.InsertKeyFrame(0.65, 0.85)?;
+            wop_anim.InsertKeyFrame(1.0, 0.0)?;
+            wop_anim.SetDuration(dur)?;
+
+            self.reveal_gen = self.reveal_gen.wrapping_add(1);
+            let reveal_id = self.reveal_gen;
+            let hwnd = self.hwnd.0 as isize;
+
+            let batch = c.CreateScopedBatch(CompositionBatchTypes::Animation)?;
+            clip.StartAnimation(&HSTRING::from("Scale"), &scale_anim)?;
+            clip.StartAnimation(&HSTRING::from("RotationAngleInDegrees"), &rot_anim)?;
+            wave_clip.StartAnimation(&HSTRING::from("Scale"), &wscale_anim)?;
+            wave_clip.StartAnimation(&HSTRING::from("RotationAngleInDegrees"), &wrot_anim)?;
+            wave_vis.StartAnimation(&HSTRING::from("Opacity"), &wop_anim)?;
+            batch.End()?;
+            batch.Completed(&TypedEventHandler::new(move |_, _| {
+                unsafe {
+                    let _ = PostMessageW(Some(HWND(hwnd as _)), WM_APP_REVEAL_DONE, WPARAM(reveal_id as usize), LPARAM(0));
+                }
+                Ok(())
+            }))?;
+            Ok(())
+        })();
+
+        if setup.is_ok() {
+            self.reveal_old = Some((old_vis, old_surf));
+            self.reveal_wave = created_wave;
+        } else {
+            let _ = self.content.SetClip(None::<&CompositionClip>);
+            if let Ok(kids) = self.root.Children() {
+                if let Some(wv) = created_wave {
+                    let _ = kids.Remove(&wv);
+                }
+                let _ = kids.Remove(&old_vis);
+            }
         }
     }
 
@@ -954,7 +1152,8 @@ impl Win {
         if self.view.size.0 < 1.0 || self.view.size.1 < 1.0 {
             return;
         }
-        let accent = self.view.cfg.active_theme().accent;
+        let active_t = self.view.cfg.active_theme().clone();
+        let accent = active_t.accent;
         let theme = Theme { text: WHITE, subtext: faint(0x9E), accent: Rgba(accent.0, accent.1, accent.2, 0xFF), ..Theme::default() };
         let mut hits = Vec::new();
         let surface = self.surface.clone();
@@ -965,15 +1164,25 @@ impl Win {
         #[cfg(feature = "design_lab")]
         let lab = &mut self.lab;
         let res = draw_on(&surface, &dwrite, &self.text, &theme, self.scale, |p| {
+            let (w, h) = view.size;
+            if !blur {
+                p.round_rect(RectF { x: 0.0, y: 0.0, w, h }, 0.0, SOLID);
+            }
+            // Atmosphere wash so switching themes/styles visibly transforms the Settings window.
+            let tint_a = if active_t.tint.is_light() {
+                0x20
+            } else if blur {
+                0x66
+            } else {
+                0xE8
+            };
+            p.round_rect(RectF { x: 0.0, y: 0.0, w, h }, 0.0, active_t.tint.with_alpha(tint_a));
+            p.glow(w * 0.86, 0.0, w.max(h) * 0.65, accent.with_alpha(0x28));
             #[cfg(feature = "design_lab")]
             {
-                let (w, h) = view.size;
                 let dev_mode = view.cfg.general.dev_mode;
                 if !dev_mode && lab.active.is_some() {
                     lab.leave();
-                }
-                if !blur {
-                    p.round_rect(RectF { x: 0.0, y: 0.0, w, h }, 0.0, SOLID);
                 }
                 if dev_mode {
                     draw_top_tabs(p, w, lab.active, &view.ptr, &mut hits);
@@ -1167,15 +1376,19 @@ impl Win {
                 }
             },
             Hit::Style(s) => {
-                crate::config::style::set_current(s);
-                let sig = s.signature_theme();
-                if let Err(e) = super::edit::save_keys("", &[("style", &toml_string(s.code())), ("theme", &toml_string(sig))]) {
-                    log::debug(&format!("save style failed: {e}"));
-                }
-                self.view.cfg = crate::config::load_or_default();
-                self.redraw();
+                self.apply_with_venom_reveal(|w| {
+                    crate::config::style::set_current(s);
+                    let sig = s.signature_theme();
+                    if let Err(e) = super::edit::save_keys("", &[("style", &toml_string(s.code())), ("theme", &toml_string(sig))]) {
+                        log::debug(&format!("save style failed: {e}"));
+                    }
+                    w.view.cfg = crate::config::load_or_default();
+                    w.redraw();
+                });
             }
-            Hit::Theme(name) => self.write("", "theme", &toml_string(&name)),
+            Hit::Theme(name) => {
+                self.apply_with_venom_reveal(|w| w.write("", "theme", &toml_string(&name)));
+            }
             Hit::Language(code) => self.write("general", "language", &toml_string(code)),
             Hit::Unmute(app) => {
                 let list: Vec<String> = self.view.cfg.notifications.muted_apps.iter().filter(|a| **a != app).cloned().collect();

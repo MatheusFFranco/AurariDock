@@ -17,7 +17,7 @@ use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetKeyState, VK_ESCAPE, VK_SHIFT};
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, GWLP_USERDATA, GetCursorPos, GetWindowLongPtrW, HWND_TOPMOST,
-    IDC_CROSS, LoadCursorW, PostMessageW, RegisterClassExW, SWP_SHOWWINDOW, SetForegroundWindow, SetWindowLongPtrW,
+    IDC_CROSS, IsWindow, LoadCursorW, PostMessageW, RegisterClassExW, SWP_SHOWWINDOW, SetForegroundWindow, SetWindowLongPtrW,
     SetWindowPos, WA_INACTIVE, WM_ACTIVATE, WM_CLOSE, WM_KEYDOWN, WM_LBUTTONDOWN, WM_MOUSEMOVE, WM_NCDESTROY,
     WM_RBUTTONUP, WNDCLASSEXW, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
@@ -228,6 +228,20 @@ fn state(hwnd: HWND) -> Option<&'static mut PickerWin> {
     unsafe { p.as_mut() }
 }
 
+/// Closes the color picker overlay if it is currently open.
+pub fn close() {
+    let open = OPEN.with(|o| o.get());
+    if open != 0 {
+        let h = HWND(open as *mut _);
+        unsafe {
+            if IsWindow(Some(h)).as_bool() {
+                let _ = DestroyWindow(h);
+            }
+        }
+        OPEN.with(|o| o.set(0));
+    }
+}
+
 unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     if msg == WM_CLOSE {
         unsafe {
@@ -239,9 +253,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
         let p = unsafe { SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0) } as *mut PickerWin;
         if !p.is_null() {
             let win = unsafe { Box::from_raw(p) };
-            let dev = win.dev.clone();
             drop(win);
-            dev.trim_memory(true);
         }
         OPEN.with(|o| o.set(0));
         return unsafe { DefWindowProcW(hwnd, msg, wp, lp) };

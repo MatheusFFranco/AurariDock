@@ -41,6 +41,8 @@ pub const WM_APP_PINS: u32 = WM_APP + 13;
 pub const WM_APP_NET: u32 = WM_APP + 14;
 /// The display's next frame, while something glides (`ui::glide::Frames`).
 pub const WM_APP_FRAME: u32 = WM_APP + 15;
+/// Posted when a dual-layer Island tab carousel transition completes.
+pub const WM_APP_TAB_DONE: u32 = WM_APP + 16;
 
 #[derive(Debug)]
 pub enum AppEvent {

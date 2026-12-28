@@ -82,6 +82,14 @@ pub fn add(dev: &RenderDevice, aumid: String, size: (u32, u32), pixels: &[u8]) {
     };
 }
 
+/// Drops all cached Direct2D bitmaps and stops the loader channel before the
+/// graphics device and process tear down (avoids `DXGI_ERROR_INVALID_CALL`
+/// inside `LdrShutdownProcess`).
+pub fn shutdown() {
+    ICONS.with_borrow_mut(HashMap::clear);
+    ASK.with_borrow_mut(|a| *a = None);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

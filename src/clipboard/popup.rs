@@ -26,7 +26,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 use windows::Win32::UI::WindowsAndMessaging::{
     ASFW_ANY, AllowSetForegroundWindow, CS_HREDRAW, CS_VREDRAW, CreateWindowExW, DefWindowProcW,
     DestroyWindow, GWLP_USERDATA, GetClientRect, GetForegroundWindow, GetWindowLongPtrW,
-    HWND_TOPMOST, IDC_ARROW, LoadCursorW, PostMessageW, RegisterClassExW, SWP_NOACTIVATE,
+    HWND_TOPMOST, IDC_ARROW, IsWindow, LoadCursorW, PostMessageW, RegisterClassExW, SWP_NOACTIVATE,
     SWP_SHOWWINDOW, SetForegroundWindow, SetWindowLongPtrW, SetWindowPos, WA_INACTIVE,
     WM_ACTIVATE, WM_CHAR, WM_CLOSE, WM_KEYDOWN, WM_LBUTTONDOWN, WM_MOUSEMOVE, WM_MOUSEWHEEL,
     WM_NCDESTROY, WM_RBUTTONUP, WNDCLASSEXW, WS_EX_NOREDIRECTIONBITMAP, WS_EX_TOOLWINDOW,
@@ -299,14 +299,26 @@ fn create(dev: &RenderDevice, tx: EventSender, cfg: &crate::config::Config) -> R
     Ok(())
 }
 
+/// Closes the Clips popup if it is currently open.
+pub fn close() {
+    let open = OPEN.with(|o| o.get());
+    if open != 0 {
+        let h = HWND(open as *mut _);
+        unsafe {
+            if IsWindow(Some(h)).as_bool() {
+                let _ = DestroyWindow(h);
+            }
+        }
+        OPEN.with(|o| o.set(0));
+    }
+}
+
 extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     if msg == WM_NCDESTROY {
         let p = unsafe { SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0) } as *mut std::cell::RefCell<ClipPopup>;
         if !p.is_null() {
             let win = unsafe { Box::from_raw(p).into_inner() };
-            let dev = win.dev.clone();
             drop(win);
-            dev.trim_memory(true);
         }
         OPEN.with(|o| o.set(0));
         return unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) };

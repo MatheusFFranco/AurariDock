@@ -199,9 +199,7 @@ extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM)
         let p = unsafe { SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0) } as *mut std::cell::RefCell<PinWin>;
         if !p.is_null() {
             let win = unsafe { Box::from_raw(p).into_inner() };
-            let dev = win.dev.clone();
             drop(win);
-            dev.trim_memory(true);
         }
         return unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) };
     }

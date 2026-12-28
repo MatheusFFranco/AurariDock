@@ -72,6 +72,9 @@ impl RenderDevice {
     /// surfaces or slowing down subsequent frames.
     pub fn trim_gpu(&self) {
         unsafe {
+            if self.d3d.GetDeviceRemovedReason().is_err() {
+                return;
+            }
             self.d2d.ClearResources(0);
             if let Ok(dxgi3) = self.d3d.cast::<IDXGIDevice3>() {
                 dxgi3.Trim();

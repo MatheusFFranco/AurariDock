@@ -1197,17 +1197,18 @@ impl Painter<'_> {
                 self.glow(r.x + r.w - 8.0, r.y + 8.0, rad, Rgba(sec.0, sec.1, sec.2, 0x22));
             }
         }
+        let sheen_r = if hang.is_some() { 0.0 } else { radius };
         if spec.sheen_alpha > 0 {
             if spec.style == crate::config::VisualStyle::Spatial {
                 self.round_rect_gradient(
-                    expanded,
-                    radius,
+                    r,
+                    sheen_r,
                     Rgba(0xFF, 0xFF, 0xFF, spec.sheen_alpha),
                     Rgba(0xFF, 0xFF, 0xFF, 0x0A),
                     false,
                 );
             } else {
-                self.sheen(RectF { h: (r.h * 0.45).min(64.0), ..expanded }, radius, Rgba(0xFF, 0xFF, 0xFF, 0xFF), spec.sheen_alpha);
+                self.sheen(RectF { h: (r.h * 0.45).min(64.0), ..r }, sheen_r, Rgba(0xFF, 0xFF, 0xFF, 0xFF), spec.sheen_alpha);
             }
         }
         self.pop_clip();

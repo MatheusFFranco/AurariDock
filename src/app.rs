@@ -24,7 +24,7 @@ use windows::core::{HSTRING, Result, w};
 use crate::i18n::{tr, trf};
 use crate::config::{self, Config, ConfigHolder, Dodge, FollowMode};
 use crate::events::{
-    AppEvent, EventSender, WM_APP_ANIM_DONE, WM_APP_EVENT, WM_APP_FOREGROUND, WM_APP_FRAME, WM_APP_PICKER, WM_APP_PREVIEW, WM_APP_QUIT, WM_APP_SHOW, WM_APP_TRAY,
+    AppEvent, EventSender, WM_APP_ANIM_DONE, WM_APP_EVENT, WM_APP_FOREGROUND, WM_APP_FRAME, WM_APP_PICKER, WM_APP_PREVIEW, WM_APP_QUIT, WM_APP_SHOW, WM_APP_TAB_DONE, WM_APP_TRAY,
 };
 use crate::layout::{RectF, RectI, SizeClass, frame_rect, island_rect, island_size_for};
 use crate::log;
@@ -1472,8 +1472,11 @@ impl App {
         if !matches!(self.tab_drag, Some((_, _, true))) {
             let dir = if idx > self.active { 1.0 } else { -1.0 };
             self.tab_slide.start(self.active, idx, Self::now_ms());
-            if let Err(e) = self.visual.nudge_content(dir * 14.0 * self.monitor.scale) {
-                log::debug(&format!("tab nudge failed: {e}"));
+            if crate::ui::hover::animations_on() {
+                let bar_h = (crate::ui::tabs::TAB_ROW_HEIGHT + 2.0) * self.monitor.scale;
+                if let Err(e) = self.visual.begin_tab_transition(&self.dev, dir * 34.0 * self.monitor.scale, bar_h) {
+                    log::debug(&format!("tab transition failed: {e}"));
+                }
             }
         }
         self.active = idx;
@@ -2329,6 +2332,10 @@ impl App {
                 self.finish_shrink();
                 Some(LRESULT(0))
             }
+            WM_APP_TAB_DONE => {
+                self.visual.finish_tab_transition_if(wparam.0 as u64);
+                Some(LRESULT(0))
+            }
             WM_APP_FOREGROUND => {
                 // Once more in a moment: some change after they have said so.
                 self.recheck_looks = RECHECK_LOOKS;
@@ -2894,7 +2901,17 @@ impl App {
 
 impl Drop for App {
     fn drop(&mut self) {
+        crate::settings::window::close();
+        crate::settings::onboarding::close();
+        crate::vault::studio::close();
+        crate::search::palette::close();
+        crate::clipboard::popup::close();
+        crate::tools::color_picker::close();
+        crate::tools::ruler::close();
         taskbar::shutdown();
+        crate::ui::app_icons::shutdown();
+        taskbar::winwatch::clear_uia();
+        crate::clipboard::caret::clear_uia();
         tools::convert::end();
         foreground::stop();
         popup::osd::stop();

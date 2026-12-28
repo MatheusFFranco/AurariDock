@@ -359,6 +359,13 @@ thread_local! {
     static START_CARD_CACHE: Cell<Option<CachedStartCard>> = const { Cell::new(None) };
 }
 
+/// Releases the thread-local UI Automation COM interface before shutdown so it
+/// is never dropped inside `LdrShutdownProcess`.
+pub fn clear_uia() {
+    UIA.with_borrow_mut(|u| *u = None);
+    START_CARD_CACHE.set(None);
+}
+
 /// Responsive fallback Start card width in DIPs when UIA hasn't populated yet:
 /// Windows 11 24H2/25H2 (build 26100+) switches between the 8-column (~836 DIP)
 /// layout on wide displays and the 6-column (~640 DIP) layout on narrower/scaled

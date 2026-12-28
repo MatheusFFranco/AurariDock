@@ -25,6 +25,12 @@ thread_local! {
     static UIA: RefCell<Option<IUIAutomation>> = const { RefCell::new(None) };
 }
 
+/// Releases the thread-local UI Automation COM interface before shutdown so it
+/// is never dropped inside `LdrShutdownProcess`.
+pub fn clear_uia() {
+    UIA.with_borrow_mut(|u| *u = None);
+}
+
 fn on_virtual_screen(x: i32, y: i32) -> bool {
     let left = unsafe { GetSystemMetrics(SM_XVIRTUALSCREEN) };
     let top = unsafe { GetSystemMetrics(SM_YVIRTUALSCREEN) };

@@ -139,16 +139,37 @@ pub fn shoulder_stroke_piece(edge: Edge, s: f32, t: f32, first: bool) -> Vec<Vec
     pts.into_iter().map(map).collect()
 }
 
-fn path(factory: &ID2D1Factory1, pts: &[Vector2]) -> Result<CompositionPath> {
+/// Builds a closed `CompositionPath` from polygon vertices for compositor geometric clips.
+pub fn composition_path(factory: &ID2D1Factory1, pts: &[Vector2]) -> Result<CompositionPath> {
     let geo = polygon(&factory.cast()?, pts)?;
     let source: IGeometrySource2D = GeometrySource { geo, pts: pts.to_vec() }.into();
     CompositionPath::Create(&source)
+}
+
+/// Unit-radius organic blob polygon (symbiote/ink lobes) centered at `(0, 0)`
+/// for GPU-accelerated `CompositionGeometricClip` reveal transitions.
+pub fn venom_blob_points(steps: usize) -> Vec<Vector2> {
+    let n = steps.max(24);
+    let mut pts = Vec::with_capacity(n);
+    for i in 0..n {
+        let theta = std::f32::consts::TAU * (i as f32) / (n as f32);
+        let r = 1.0
+            + 0.24 * (5.0 * theta).sin()
+            + 0.14 * (7.0 * theta - 0.5).cos()
+            + 0.09 * (11.0 * theta + 1.2).sin()
+            + 0.05 * (17.0 * theta).cos();
+        let (s, c) = theta.sin_cos();
+        pts.push(Vector2 { x: r * c, y: r * s });
+    }
+    pts
 }
 
 struct Piece {
     root: ContainerVisual,
     backdrop: SpriteVisual,
     tint: SpriteVisual,
+    halo: SpriteVisual,
+    wash: SpriteVisual,
     stroke: SpriteVisual,
 }
 
@@ -159,6 +180,7 @@ pub struct Shoulders {
     pieces: [Piece; 2],
     size_px: f32,
     edge: Edge,
+    last_accent: crate::config::Rgba,
 }
 
 impl Shoulders {
@@ -168,7 +190,9 @@ impl Shoulders {
             root.SetIsVisible(false)?;
             let backdrop = c.CreateSpriteVisual()?;
             let tint = c.CreateSpriteVisual()?;
-            for v in [&backdrop, &tint] {
+            let halo = c.CreateSpriteVisual()?;
+            let wash = c.CreateSpriteVisual()?;
+            for v in [&backdrop, &tint, &halo, &wash] {
                 v.SetRelativeSizeAdjustment(Vector2 { x: 1.0, y: 1.0 })?;
                 root.Children()?.InsertAtTop(v)?;
             }
@@ -176,15 +200,86 @@ impl Shoulders {
             let stroke = c.CreateSpriteVisual()?;
             stroke.SetIsVisible(false)?;
             parent.Children()?.InsertAtTop(&stroke)?;
-            Ok(Piece { root, backdrop, tint, stroke })
+            Ok(Piece { root, backdrop, tint, halo, wash, stroke })
         };
-        Ok(Self { c: c.clone(), factory: factory.clone(), island: island.clone(), pieces: [piece()?, piece()?], size_px: 0.0, edge: Edge::Top })
+        Ok(Self {
+            c: c.clone(),
+            factory: factory.clone(),
+            island: island.clone(),
+            pieces: [piece()?, piece()?],
+            size_px: 0.0,
+            edge: Edge::Top,
+            last_accent: crate::config::Rgba(0xD9, 0xB9, 0xAE, 0xFF),
+        })
     }
 
     pub fn set_brushes(&self, backdrop: &CompositionBrush, tint: Option<&CompositionBrush>) -> Result<()> {
         for p in &self.pieces {
             p.backdrop.SetBrush(backdrop)?;
             p.tint.SetBrush(tint)?;
+        }
+        Ok(())
+    }
+
+    /// Updates the curved shoulder stroke colour and matching sheen/halo wash layers
+    /// so shoulders blend seamlessly into the Island body for every `VisualStyle`.
+    pub fn refresh_overlay(&mut self, accent: crate::config::Rgba) -> Result<()> {
+        self.last_accent = accent;
+        self.refresh_stroke()?;
+        let spec = crate::config::style::current_spec();
+        let tokens = crate::config::tokens::get();
+
+        let sheen_a = ((spec.sheen_alpha as f32) * tokens.effective_sheen_scale()).round().clamp(0.0, 255.0) as u8;
+        let glow_scale = tokens.effective_glow_intensity();
+        let halo_alpha = |base: u8| ((base as f32) * glow_scale).round().clamp(0.0, 255.0) as u8;
+
+        for (i, p) in self.pieces.iter().enumerate() {
+            // 1. Corner halo layer (matches draw_surface_chrome_hanging left/right glows).
+            if spec.corner_halos {
+                let (rgb, a) = if i == 0 {
+                    (accent, halo_alpha(0x26))
+                } else if let Some(sec) = spec.accent_secondary {
+                    (sec, halo_alpha(0x22))
+                } else {
+                    (accent, halo_alpha(0x22))
+                };
+                if a > 0 {
+                    let col = windows::UI::Color { A: a, R: rgb.0, G: rgb.1, B: rgb.2 };
+                    let b: CompositionBrush = self.c.CreateColorBrushWithColor(col)?.cast()?;
+                    p.halo.SetBrush(&b)?;
+                } else {
+                    p.halo.SetBrush(None::<&CompositionBrush>)?;
+                }
+            } else {
+                p.halo.SetBrush(None::<&CompositionBrush>)?;
+            }
+
+            // 2. Top glass wash / sheen gradient (matches Painter::sheen / Spatial wash).
+            if sheen_a > 0 && self.edge == Edge::Top {
+                let grad = self.c.CreateLinearGradientBrush()?;
+                grad.SetStartPoint(Vector2 { x: 0.0, y: 0.0 })?;
+                grad.SetEndPoint(Vector2 { x: 0.0, y: 1.0 })?;
+                let top_col = windows::UI::Color { A: sheen_a, R: 0xFF, G: 0xFF, B: 0xFF };
+                let bot_a = if spec.style == crate::config::VisualStyle::Spatial {
+                    ((0x16u8 as f32) * tokens.effective_sheen_scale()).round().clamp(0.0, 255.0) as u8
+                } else {
+                    ((sheen_a as f32) * 0.35).round().clamp(0.0, 255.0) as u8
+                };
+                let bot_col = windows::UI::Color { A: bot_a, R: 0xFF, G: 0xFF, B: 0xFF };
+                let s0 = self.c.CreateColorGradientStopWithOffsetAndColor(0.0, top_col)?;
+                let s1 = self.c.CreateColorGradientStopWithOffsetAndColor(1.0, bot_col)?;
+                let stops = grad.ColorStops()?;
+                stops.Append(&s0)?;
+                stops.Append(&s1)?;
+                let brush: CompositionBrush = grad.cast()?;
+                p.wash.SetBrush(&brush)?;
+            } else if sheen_a > 0 {
+                let col = windows::UI::Color { A: sheen_a, R: 0xFF, G: 0xFF, B: 0xFF };
+                let b: CompositionBrush = self.c.CreateColorBrushWithColor(col)?.cast()?;
+                p.wash.SetBrush(&b)?;
+            } else {
+                p.wash.SetBrush(None::<&CompositionBrush>)?;
+            }
         }
         Ok(())
     }
@@ -229,7 +324,7 @@ impl Shoulders {
             for (i, p) in self.pieces.iter().enumerate() {
                 let first = i == 0;
                 p.root.SetSize(Vector2 { x: s, y: s })?;
-                let geo = self.c.CreatePathGeometryWithPath(&path(&self.factory, &shoulder_piece(edge, s, first))?)?;
+                let geo = self.c.CreatePathGeometryWithPath(&composition_path(&self.factory, &shoulder_piece(edge, s, first))?)?;
                 p.root.SetClip(&self.c.CreateGeometricClipWithGeometry(&geo)?)?;
                 let (ax, ay) = shoulder_corner(edge, first);
                 let a = self.c.CreateExpressionAnimationWithExpression(&HSTRING::from(EXPR))?;
@@ -240,7 +335,7 @@ impl Shoulders {
                 p.root.StartAnimation(&HSTRING::from("Offset"), &a)?;
 
                 p.stroke.SetSize(Vector2 { x: sw, y: sh })?;
-                let sgeo = self.c.CreatePathGeometryWithPath(&path(&self.factory, &shoulder_stroke_piece(edge, s, t, first))?)?;
+                let sgeo = self.c.CreatePathGeometryWithPath(&composition_path(&self.factory, &shoulder_stroke_piece(edge, s, t, first))?)?;
                 p.stroke.SetClip(&self.c.CreateGeometricClipWithGeometry(&sgeo)?)?;
                 let sa = self.c.CreateExpressionAnimationWithExpression(&HSTRING::from(STROKE_EXPR))?;
                 sa.SetReferenceParameter(&HSTRING::from("island"), &self.island)?;
@@ -253,7 +348,7 @@ impl Shoulders {
             self.size_px = s;
             self.edge = edge;
         }
-        let _ = self.refresh_stroke();
+        let _ = self.refresh_overlay(self.last_accent);
         for p in &self.pieces {
             p.root.SetIsVisible(true)?;
             p.stroke.SetIsVisible(true)?;
@@ -352,5 +447,20 @@ mod tests {
         for (a, b) in l.iter().zip(&r) {
             assert!((a.x - ((s + t) - b.x)).abs() < 1e-4 && (a.y - b.y).abs() < 1e-4);
         }
+    }
+
+    #[test]
+    fn venom_blob_is_bounded_and_organic() {
+        let pts = venom_blob_points(72);
+        assert_eq!(pts.len(), 72);
+        let mut min_r = f32::MAX;
+        let mut max_r = 0.0f32;
+        for p in pts {
+            let r = (p.x * p.x + p.y * p.y).sqrt();
+            assert!((0.45..=1.55).contains(&r), "radius out of range: {r}");
+            min_r = min_r.min(r);
+            max_r = max_r.max(r);
+        }
+        assert!(max_r - min_r > 0.55, "blob should have dramatic organic tendrils: {min_r}..{max_r}");
     }
 }
