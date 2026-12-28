@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://matheusffranco.github.io/AurariDock/sitemap.xml
